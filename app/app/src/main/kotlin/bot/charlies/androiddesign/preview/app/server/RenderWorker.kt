@@ -3,6 +3,7 @@ package bot.charlies.androiddesign.preview.app.server
 import bot.charlies.androiddesign.preview.domain.ViewCheck
 import bot.charlies.androiddesign.preview.model.BoardMeta
 import bot.charlies.androiddesign.preview.model.BoardSurface
+import bot.charlies.androiddesign.preview.model.Brightness
 import bot.charlies.androiddesign.preview.model.DesignSystem
 import bot.charlies.androiddesign.preview.model.LayoutTree
 import bot.charlies.androiddesign.preview.model.ThemeOverride
@@ -35,13 +36,14 @@ data class CompiledBoardData(
   val boardTheme: ThemeOverride? = null,
 )
 
-/** One target screen/overlay/view tuple planned for a check or board render. */
+/** One target screen/overlay/view/brightness tuple planned for a check or board render. */
 data class CheckTargetSpec(
   val direction: String,
   val screenId: String,
   val prefix: String,
   val overlayId: String?,
   val view: ViewSpec,
+  val brightness: Brightness = view.brightness,
 )
 
 data class BackendCompileOutput(
@@ -91,6 +93,7 @@ data class WorkerTargetOutput(
   val screen: String,
   val viewName: String,
   val overlayId: String? = null,
+  val brightness: Brightness = Brightness.Light,
   val renderMs: Long = 0L,
   val tree: LayoutTree? = null,
   val endTree: LayoutTree? = null,

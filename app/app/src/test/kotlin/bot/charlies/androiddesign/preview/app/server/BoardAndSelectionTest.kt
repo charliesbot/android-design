@@ -184,14 +184,14 @@ class BoardAndSelectionTest {
       readerThread.start()
       assertTrue(connected.await(5, TimeUnit.SECONDS), "SSE client did not connect")
 
-      // Report focus on Cards / desktop (NOT the first direction or first view).
+      // Report focus on Cards / large (NOT the first direction or first view).
       val (focusStatus, _) =
         post(
           rec.port,
           "/api/board/focus",
           headers =
             mapOf("X-View-Token" to rec.viewToken, "Origin" to "http://127.0.0.1:${rec.port}"),
-          body = """{"direction":"Cards","screen":"home","view":"desktop"}""",
+          body = """{"direction":"Cards","screen":"home","view":"large"}""",
         )
       assertEquals(200, focusStatus)
 
@@ -217,7 +217,7 @@ class BoardAndSelectionTest {
           events[firstViewIdx].second,
         )
       assertEquals("Cards", firstUpdated.direction)
-      assertEquals("desktop", firstUpdated.view)
+      assertEquals("large", firstUpdated.view)
     } finally {
       server.stop()
       tmp.toFile().deleteRecursively()
@@ -256,7 +256,7 @@ class BoardAndSelectionTest {
             callChain = listOf("Column"),
             direction = "Editorial",
             screen = "home",
-            view = "light",
+            view = "compact",
             bounds = Bounds(16f, 40f, 120f, 56f),
             contentHash = snap1.contentHash,
           ),
@@ -293,7 +293,7 @@ class BoardAndSelectionTest {
       val tree2 =
         LayoutTree(
           screen = "home",
-          view = Views.Light,
+          view = Views.Compact,
           nodes =
             listOf(
               LayoutNode("col", "Column", bounds = Bounds(0f, 0f, 400f, 800f)),
@@ -314,7 +314,7 @@ class BoardAndSelectionTest {
         direction = "Editorial",
         screen = "home",
         overlay = null,
-        view = "light",
+        view = "compact",
         tree = tree2,
         sourceLines = lines2,
       )
@@ -334,7 +334,7 @@ class BoardAndSelectionTest {
       val tree3 =
         LayoutTree(
           screen = "home",
-          view = Views.Light,
+          view = Views.Compact,
           nodes =
             listOf(
               LayoutNode("col", "Column", bounds = Bounds(0f, 0f, 400f, 800f)),
@@ -368,7 +368,7 @@ class BoardAndSelectionTest {
         direction = "Editorial",
         screen = "home",
         overlay = null,
-        view = "light",
+        view = "compact",
         tree = tree3,
         sourceLines = identicalLines,
       )

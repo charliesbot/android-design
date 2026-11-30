@@ -19,7 +19,7 @@ import bot.charlies.androiddesign.preview.model.Views
 
 internal const val FLEX = "Google Sans Flex"
 
-internal fun tree(view: ViewSpec = Views.Light, vararg nodes: LayoutNode) =
+internal fun tree(view: ViewSpec = Views.Compact, vararg nodes: LayoutNode) =
   LayoutTree(screen = "home", view = view, nodes = nodes.toList(), findings = emptyList())
 
 internal fun node(

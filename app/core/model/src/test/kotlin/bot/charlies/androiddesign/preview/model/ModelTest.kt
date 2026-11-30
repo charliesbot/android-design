@@ -80,32 +80,54 @@ class ModelTest {
   }
 
   @Test
-  fun `size classes break at 600 and 840`() {
+  fun `size classes break at 600, 840, 1200, and 1600`() {
     assertEquals(SizeClass.Compact, SizeClass.forWidth(599))
     assertEquals(SizeClass.Medium, SizeClass.forWidth(600))
     assertEquals(SizeClass.Medium, SizeClass.forWidth(839))
     assertEquals(SizeClass.Expanded, SizeClass.forWidth(840))
+    assertEquals(SizeClass.Expanded, SizeClass.forWidth(1199))
+    assertEquals(SizeClass.Large, SizeClass.forWidth(1200))
+    assertEquals(SizeClass.Large, SizeClass.forWidth(1599))
+    assertEquals(SizeClass.ExtraLarge, SizeClass.forWidth(1600))
   }
 
   @Test
-  fun `the five views match the brief`() {
+  fun `the four breakpoint views and brightness axis match the brief`() {
     assertEquals(
-      listOf("light", "dark", "foldable", "tablet", "desktop"),
+      listOf("compact", "medium", "expanded", "large"),
       Views.all.map { it.name },
     )
     assertEquals(
-      ViewSpec("foldable", Device.Foldable, 802, 802, false, SizeClass.Medium),
-      Views.Foldable,
+      ViewSpec("medium", Device.Foldable, 802, 802, false, SizeClass.Medium),
+      Views.Medium,
     )
-    assertTrue(Views.Dark.dark && Views.Dark.device == Device.Phone)
-    assertEquals(Views.Dark, Views.of(Device.Phone, dark = true))
-    assertEquals("tablet-dark", Views.of(Device.Tablet, dark = true).name)
+    assertEquals(Brightness.Light, Views.Compact.brightness)
+    val compactDark = Views.Compact.withBrightness(Brightness.Dark)
+    assertTrue(compactDark.dark && compactDark.brightness == Brightness.Dark)
+    assertEquals(Views.Watch, Views.Watch.withBrightness(Brightness.Light))
+    assertEquals(
+      listOf(
+        Views.Compact to Brightness.Light,
+        Views.Compact to Brightness.Dark,
+        Views.Medium to Brightness.Light,
+        Views.Expanded to Brightness.Light,
+        Views.Large to Brightness.Light,
+      ),
+      Views.defaultTargets(Views.all, BoardSurface.Phone),
+    )
+    assertEquals(
+      listOf(Views.Watch to Brightness.Dark, Views.WatchLarge to Brightness.Dark),
+      Views.defaultTargets(Views.wear, BoardSurface.Wear),
+    )
   }
 
-  /** A layout that adapts at 600 and 840 dp is checked in every size class it can take. */
+  /** A layout that adapts across breakpoints matches its width size class. */
   @Test
-  fun `every size class has a view`() {
-    assertEquals(SizeClass.entries.toSet(), Views.all.map { it.sizeClass }.toSet())
+  fun `every phone view matches its width size class`() {
+    assertEquals(
+      setOf(SizeClass.Compact, SizeClass.Medium, SizeClass.Expanded, SizeClass.Large),
+      Views.all.map { it.sizeClass }.toSet(),
+    )
     Views.all.forEach { assertEquals(SizeClass.forWidth(it.width), it.sizeClass, it.name) }
     assertTrue(WearSurface.views.all { it.round && it.dark && it.sizeClass == SizeClass.Compact })
   }
@@ -115,7 +137,7 @@ class ModelTest {
     val tree =
       LayoutTree(
         screen = "plates",
-        view = Views.Light,
+        view = Views.Compact,
         nodes =
           listOf(
             LayoutNode(
@@ -143,7 +165,7 @@ class ModelTest {
       )
     val text = PreviewJson.compact.encodeToString(LayoutTree.serializer(), tree)
     assertEquals(
-      """{"screen":"plates","view":{"name":"light","device":"phone","width":411,"height":923,"dark":false,"sizeClass":"compact"},"nodes":[{"id":"open_plate","type":"Button","parent":"body","primary":true,"bounds":[16,108,84,40],"touch":[16,104,84,48],"text":{"value":"Cook","lines":1,"overflow":false,"truncated":false,"font":"Google Sans Flex"},"roles":{"container":"primary","content":"onPrimary","type":"labelLarge","shape":"full"},"colors":{"container":"#B5523B","content":"#FFFFFF"},"a11y":{"role":"Button","label":"Cook","actions":["click"]}}],"findings":[{"id":"desc","rule":"text-truncated","severity":"info","detail":"1 line, ellipsized"}]}""",
+      """{"screen":"plates","view":{"name":"compact","device":"phone","width":411,"height":923,"dark":false,"sizeClass":"compact"},"nodes":[{"id":"open_plate","type":"Button","parent":"body","primary":true,"bounds":[16,108,84,40],"touch":[16,104,84,48],"text":{"value":"Cook","lines":1,"overflow":false,"truncated":false,"font":"Google Sans Flex"},"roles":{"container":"primary","content":"onPrimary","type":"labelLarge","shape":"full"},"colors":{"container":"#B5523B","content":"#FFFFFF"},"a11y":{"role":"Button","label":"Cook","actions":["click"]}}],"findings":[{"id":"desc","rule":"text-truncated","severity":"info","detail":"1 line, ellipsized"}]}""",
       text,
     )
     assertEquals(tree, PreviewJson.compact.decodeFromString(LayoutTree.serializer(), text))
@@ -180,7 +202,7 @@ class ModelTest {
     assertEquals(emptySet(), WearSurface.horizontalScrollers)
     assertTrue(WearSurface.overlayNames.containsAll(WearSurface.modalNames))
     assertEquals(WearSurface, SurfaceSpecs.forView(Views.Watch))
-    assertEquals(PhoneSurface, SurfaceSpecs.forView(Views.Light))
+    assertEquals(PhoneSurface, SurfaceSpecs.forView(Views.Compact))
   }
 
   @Test
@@ -188,7 +210,7 @@ class ModelTest {
     val tree =
       LayoutTree(
         "s",
-        Views.Light,
+        Views.Compact,
         emptyList(),
         listOf(Finding("b", FindingRule.TouchTarget, Severity.Error)),
       )
@@ -214,7 +236,7 @@ class ModelTest {
         startScreen = "home",
         screens = listOf("home"),
       )
-    val meta = BoardMeta(directions = listOf(dir), views = listOf(Views.Light))
+    val meta = BoardMeta(directions = listOf(dir), views = listOf(Views.Compact))
 
     val compact = PreviewJson.compact.encodeToString(BoardMeta.serializer(), meta)
     assertTrue("\"overlays\":[]" in compact, "compact JSON omitted empty overlays: $compact")
@@ -226,7 +248,7 @@ class ModelTest {
     assertEquals(JsonArray(emptyList()), prettyDir["overlays"])
 
     val legacyJson =
-      """{"directions":[{"name":"Editorial","surface":"phone","startScreen":"home","screens":["home"]}],"views":[{"name":"light","device":"phone","width":411,"height":923,"dark":false,"sizeClass":"compact"}]}"""
+      """{"directions":[{"name":"Editorial","surface":"phone","startScreen":"home","screens":["home"]}],"views":[{"name":"compact","device":"phone","width":411,"height":923,"dark":false,"sizeClass":"compact"}]}"""
     assertEquals(meta, PreviewJson.compact.decodeFromString(BoardMeta.serializer(), legacyJson))
   }
 }

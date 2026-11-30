@@ -36,7 +36,7 @@ class ComposeBoardRendererTest {
           board = phoneBoard,
           direction = phoneBoard.directions.single(),
           screenId = "home",
-          view = Views.Light,
+          view = Views.Compact,
           sourceFile = "Phone.explore.kt",
           sourceText = "",
           density = 2f,
@@ -44,14 +44,14 @@ class ComposeBoardRendererTest {
         ),
       )
     assertTrue(phonePrepared.effectiveView.dark)
-    assertEquals(Views.Light.width * 2, phonePrepared.widthPx)
-    assertEquals(Views.Light.height * 2, phonePrepared.heightPx)
+    assertEquals(Views.Compact.width * 2, phonePrepared.widthPx)
+    assertEquals(Views.Compact.height * 2, phonePrepared.heightPx)
     assertEquals(320, phonePrepared.dpi)
     assertEquals(2, phonePrepared.perimeterPx)
 
     val (_, phoneCfg) = phonePrepared.createOverrideContext(RuntimeEnvironment.getApplication())
-    assertEquals(Views.Light.width, phoneCfg.screenWidthDp)
-    assertEquals(Views.Light.height, phoneCfg.screenHeightDp)
+    assertEquals(Views.Compact.width, phoneCfg.screenWidthDp)
+    assertEquals(Views.Compact.height, phoneCfg.screenHeightDp)
     assertEquals(1f, phoneCfg.fontScale, 0.001f)
     assertEquals(
       Configuration.UI_MODE_NIGHT_YES,

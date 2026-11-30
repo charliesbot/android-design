@@ -1,6 +1,9 @@
 package bot.charlies.androiddesign.preview.domain
 
+import bot.charlies.androiddesign.preview.model.Brightness
 import bot.charlies.androiddesign.preview.model.ValidationError
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 
 /** The merged DESIGN.md and proposal theme as the render used it. */
@@ -13,10 +16,12 @@ import kotlinx.serialization.Serializable
  * while [png] shows its top; [endPng] and [endTree] are the list scrolled to its end, and null for
  * any other screen.
  */
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class RenderEntry(
   val screen: String,
   val view: String,
+  @EncodeDefault(EncodeDefault.Mode.ALWAYS) val brightness: Brightness = Brightness.Light,
   val png: String?,
   val tree: String?,
   val pass: Boolean,
@@ -35,10 +40,12 @@ data class RenderEntry(
       files: String?,
       check: ViewCheck,
       endFiles: String? = null,
+      brightness: Brightness = Brightness.Light,
     ) =
       RenderEntry(
         screen = screen,
         view = view,
+        brightness = brightness,
         png = files?.let { "$it.png" },
         tree = files?.let { "$it.tree.json" },
         pass = check.pass,

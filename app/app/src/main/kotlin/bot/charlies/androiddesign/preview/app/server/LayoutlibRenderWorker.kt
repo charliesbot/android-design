@@ -3,6 +3,7 @@ package bot.charlies.androiddesign.preview.app.server
 import bot.charlies.androiddesign.preview.app.android.AndroidExplorationCompiler
 import bot.charlies.androiddesign.preview.domain.bootstrap.BootstrapMeta
 import bot.charlies.androiddesign.preview.domain.image.FastPngEncoder
+import bot.charlies.androiddesign.preview.model.Brightness
 import bot.charlies.androiddesign.preview.model.ClassBundleCodec
 import bot.charlies.androiddesign.preview.model.ValidationError
 import bot.charlies.androiddesign.preview.model.WorkerBatchRequest
@@ -242,6 +243,7 @@ class LayoutlibRenderWorker(
           frame.screen,
           frame.overlayId,
           frame.viewName,
+          frame.brightness,
           frame.isEndFrame,
         )] = frame
     }
@@ -249,16 +251,33 @@ class LayoutlibRenderWorker(
     val outputs =
       resp.results.map { res ->
         val mainFrame =
-          framesByKey[FrameKey(res.direction, res.screen, res.overlayId, res.viewName, false)]
+          framesByKey[
+              FrameKey(
+                res.direction,
+                res.screen,
+                res.overlayId,
+                res.viewName,
+                res.brightness,
+                false,
+              )]
             ?.toPngWorkerFrame()
         val endFrame =
-          framesByKey[FrameKey(res.direction, res.screen, res.overlayId, res.viewName, true)]
+          framesByKey[
+              FrameKey(
+                res.direction,
+                res.screen,
+                res.overlayId,
+                res.viewName,
+                res.brightness,
+                true,
+              )]
             ?.toPngWorkerFrame()
         WorkerTargetOutput(
           direction = res.direction,
           screen = res.screen,
           viewName = res.viewName,
           overlayId = res.overlayId,
+          brightness = res.brightness,
           renderMs = res.renderMs.toLong(),
           tree = res.tree,
           endTree = res.endTree,
@@ -476,6 +495,7 @@ class LayoutlibRenderWorker(
     val screen: String,
     val overlayId: String?,
     val viewName: String,
+    val brightness: Brightness,
     val isEndFrame: Boolean,
   )
 

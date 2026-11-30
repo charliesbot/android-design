@@ -101,6 +101,7 @@ object WorkerPipeCodec {
       WireFraming.writeUtf8(out, frame.screen)
       WireFraming.writeUtf8(out, frame.viewName)
       WireFraming.writeUtf8(out, frame.overlayId ?: "")
+      WireFraming.writeUtf8(out, frame.brightness.wire)
       out.writeBoolean(frame.isEndFrame)
       out.writeInt(frame.widthPx)
       out.writeInt(frame.heightPx)
@@ -128,6 +129,8 @@ object WorkerPipeCodec {
           val screen = WireFraming.readUtf8(inp, MAX_JSON_BYTES)
           val viewName = WireFraming.readUtf8(inp, MAX_JSON_BYTES)
           val overlayRaw = WireFraming.readUtf8(inp, MAX_JSON_BYTES)
+          val brightnessRaw = WireFraming.readUtf8(inp, MAX_JSON_BYTES)
+          val brightness = Brightness.fromWire(brightnessRaw) ?: Brightness.Light
           val isEndFrame = inp.readBoolean()
           val widthPx = inp.readInt()
           val heightPx = inp.readInt()
@@ -138,6 +141,7 @@ object WorkerPipeCodec {
               screen = screen,
               viewName = viewName,
               overlayId = overlayRaw.ifEmpty { null },
+              brightness = brightness,
               isEndFrame = isEndFrame,
               widthPx = widthPx,
               heightPx = heightPx,

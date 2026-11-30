@@ -3,6 +3,7 @@ package bot.charlies.androiddesign.preview.render
 import bot.charlies.androiddesign.preview.app.android.AndroidExplorationCompiler
 import bot.charlies.androiddesign.preview.domain.ViewCheck
 import bot.charlies.androiddesign.preview.domain.bootstrap.BootstrapMeta
+import bot.charlies.androiddesign.preview.model.BoardSurface
 import bot.charlies.androiddesign.preview.model.ClassBundleCodec
 import bot.charlies.androiddesign.preview.model.Views
 import bot.charlies.androiddesign.preview.model.WorkerBatchRequest
@@ -112,15 +113,17 @@ class LayoutlibWorkerProcessTest {
       assertTrue(preload.ok, "Preload failed: ${preload.error}")
       val boardMeta = checkNotNull(preload.boardMeta)
 
+      val defaultPairs = Views.defaultTargets(boardMeta.views, BoardSurface.Phone)
       val targets =
         boardMeta.directions.flatMap { dir ->
           val baseTargets =
             dir.screens.flatMap { screen ->
-              boardMeta.views.map { view ->
+              defaultPairs.map { (view, brightness) ->
                 WorkerRenderTarget(
                   direction = dir.name,
                   screen = screen,
                   viewName = view.name,
+                  darkOverride = brightness.isDark,
                   includeFrame = false,
                 )
               }
@@ -128,11 +131,12 @@ class LayoutlibWorkerProcessTest {
           val overlayTargets =
             dir.overlays.flatMap { ovl ->
               val scr = ovl.screen ?: dir.startScreen
-              boardMeta.views.map { view ->
+              defaultPairs.map { (view, brightness) ->
                 WorkerRenderTarget(
                   direction = dir.name,
                   screen = scr,
                   viewName = view.name,
+                  darkOverride = brightness.isDark,
                   overlayId = ovl.id,
                   includeFrame = false,
                 )
@@ -166,7 +170,7 @@ class LayoutlibWorkerProcessTest {
         val check = ViewCheck.of(checkNotNull(res.tree))
         assertTrue(
           check.errors.isEmpty(),
-          "Expected zero finding errors on ${res.direction}/${res.screen}/${res.viewName}, got: ${check.errors}",
+          "Expected zero finding errors on ${res.direction}/${res.screen}/${res.viewName}/${res.brightness.wire}, got: ${check.errors}",
         )
       }
     }
@@ -369,25 +373,25 @@ class LayoutlibWorkerProcessTest {
 
       val targets =
         listOf(
-          WorkerRenderTarget(dirName, "home", Views.Light.name, includeFrame = true),
+          WorkerRenderTarget(dirName, "home", Views.Compact.name, includeFrame = true),
           WorkerRenderTarget(
             dirName,
             "home",
-            Views.Light.name,
+            Views.Compact.name,
             overlayId = "dialog",
             includeFrame = true,
           ),
           WorkerRenderTarget(
             dirName,
             "home",
-            Views.Light.name,
+            Views.Compact.name,
             overlayId = "sheet",
             includeFrame = true,
           ),
           WorkerRenderTarget(
             dirName,
             "home",
-            Views.Light.name,
+            Views.Compact.name,
             overlayId = "popup",
             includeFrame = true,
           ),
@@ -452,8 +456,8 @@ class LayoutlibWorkerProcessTest {
         for (node in matchingNodes) {
           assertTrue(node.bounds.x >= 0f && node.bounds.y >= 0f, "Out of bounds: $node")
           assertTrue(
-            node.bounds.x + node.bounds.width <= Views.Light.width.toFloat() &&
-              node.bounds.y + node.bounds.height <= Views.Light.height.toFloat(),
+            node.bounds.x + node.bounds.width <= Views.Compact.width.toFloat() &&
+              node.bounds.y + node.bounds.height <= Views.Compact.height.toFloat(),
             "Exceeds view bounds: $node",
           )
         }

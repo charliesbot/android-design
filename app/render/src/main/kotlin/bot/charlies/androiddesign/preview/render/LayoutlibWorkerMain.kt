@@ -276,6 +276,7 @@ internal class LayoutlibWorkerSession(private val sdk: PaparazziSdk) {
       )
 
     val viewName = rendered.target.effectiveView.name
+    val brightness = rendered.target.effectiveView.brightness
     val payloads = mutableListOf<WorkerWireFrame>()
     val endFrame = rendered.endFrame
     if (target.includeFrame) {
@@ -285,6 +286,7 @@ internal class LayoutlibWorkerSession(private val sdk: PaparazziSdk) {
           screen = target.screen,
           viewName = viewName,
           overlayId = target.overlayId,
+          brightness = brightness,
           isEndFrame = false,
           widthPx = rendered.frame.width,
           heightPx = rendered.frame.height,
@@ -297,6 +299,7 @@ internal class LayoutlibWorkerSession(private val sdk: PaparazziSdk) {
             screen = target.screen,
             viewName = viewName,
             overlayId = target.overlayId,
+            brightness = brightness,
             isEndFrame = true,
             widthPx = endFrame.width,
             heightPx = endFrame.height,
@@ -310,6 +313,7 @@ internal class LayoutlibWorkerSession(private val sdk: PaparazziSdk) {
       screen = target.screen,
       viewName = target.viewName,
       overlayId = target.overlayId,
+      brightness = brightness,
       renderMs = rendered.renderMs,
       tree = rendered.tree,
       endTree = rendered.endTree,

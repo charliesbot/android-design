@@ -49,11 +49,18 @@ def failed_rules(render):
     return rules or ["failed"]
 
 
+def _render_name(render):
+    brightness = render.get("brightness")
+    if brightness:
+        return f"{render.get('screen')}/{render.get('view')}/{brightness}"
+    return f"{render.get('screen')}/{render.get('view')}"
+
+
 def check_review(report):
     renders = report.get("renders")
     if not isinstance(renders, list) or not renders:
         return result(False, "no renders: nothing was reviewed")
-    failed = [f"{r.get('screen')}/{r.get('view')}: {rule}"
+    failed = [f"{_render_name(r)}: {rule}"
               for r in renders if r.get("pass") is not True for rule in failed_rules(r)]
     return result(not failed, "; ".join(failed)[:MAX_DETAIL])
 

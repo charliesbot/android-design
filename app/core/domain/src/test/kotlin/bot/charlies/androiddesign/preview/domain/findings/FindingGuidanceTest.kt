@@ -41,7 +41,7 @@ class FindingGuidanceTest {
             truncated = false,
           ),
       )
-    val tree = LayoutTree("home", Views.Desktop, listOf(wideLine), emptyList())
+    val tree = LayoutTree("home", Views.Large, listOf(wideLine), emptyList())
     val findings = FindingRules.evaluate(tree)
     val lineFinding = findings.firstOrNull { it.rule == FindingRule.LineLength }
     assertNotNull(lineFinding, "expected line-length finding, got $findings")

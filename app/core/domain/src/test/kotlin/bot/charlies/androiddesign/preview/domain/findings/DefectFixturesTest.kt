@@ -21,7 +21,7 @@ class DefectFixturesTest {
   private val onSurfaceVariant = "#49454F"
 
   /** The starter at [view]: a compact view gets the floating toolbar, wider ones the rail. */
-  private fun starter(view: ViewSpec = Views.Light): List<LayoutNode> {
+  private fun starter(view: ViewSpec = Views.Compact): List<LayoutNode> {
     val width = view.width.toFloat()
     val compact = view.width < 840
     val nodes = mutableListOf<LayoutNode>()
@@ -121,7 +121,7 @@ class DefectFixturesTest {
   fun `control-offscreen`() {
     val skip = node("skip", "Box", x = -9999f, y = 0f, w = 100f, h = 48f)
     val drawer = node("drawer", "Box", x = -280f, y = 0f, w = 280f, h = 923f)
-    assertEquals(emptyList(), findings(Views.Light, skip, drawer))
+    assertEquals(emptyList(), findings(Views.Compact, skip, drawer))
   }
 
   // endregion
@@ -131,20 +131,20 @@ class DefectFixturesTest {
   @Test
   fun `tiny-target`() {
     val tiny = node("tiny", "IconButton", x = 16f, y = 230f, w = 32f, h = 32f, parent = "screen")
-    assertOnly(FindingRule.TouchTarget, findings(Views.Light, tiny), Regex("32 x 32"))
+    assertOnly(FindingRule.TouchTarget, findings(Views.Compact, tiny), Regex("32 x 32"))
   }
 
   @Test
   fun `control-slider`() {
     // Compose's whole 48 dp Slider is the touch target.
     val slider = node("volume", "Slider", x = 16f, y = 230f, w = 280f, h = 48f, parent = "screen")
-    assertEquals(emptyList(), findings(Views.Light, slider))
+    assertEquals(emptyList(), findings(Views.Compact, slider))
   }
 
   @Test
   fun `slider-short`() {
     val slider = node("volume", "Slider", x = 16f, y = 230f, w = 280f, h = 44f, parent = "screen")
-    assertOnly(FindingRule.TouchTarget, findings(Views.Light, slider), Regex("280 x 44"))
+    assertOnly(FindingRule.TouchTarget, findings(Views.Compact, slider), Regex("280 x 44"))
   }
 
   @Test
@@ -171,7 +171,7 @@ class DefectFixturesTest {
         parent = "screen",
         text = text("Short note"),
       )
-    assertEquals(emptyList(), findings(Views.Light, amount, note))
+    assertEquals(emptyList(), findings(Views.Compact, amount, note))
   }
 
   // endregion
@@ -183,7 +183,7 @@ class DefectFixturesTest {
     val georgia = starter().first { it.id == "supporting" }.copy(text = text(font = "Georgia"))
     assertOnly(
       FindingRule.Font,
-      findings(Views.Light, replace = mapOf("supporting" to georgia)),
+      findings(Views.Compact, replace = mapOf("supporting" to georgia)),
       Regex("Georgia is not a bundled font"),
     )
   }
@@ -193,7 +193,7 @@ class DefectFixturesTest {
     val small = starter().first { it.id == "supporting" }.copy(text = text(font = "Fraunces"))
     assertOnly(
       FindingRule.Font,
-      findings(Views.Light, replace = mapOf("supporting" to small)),
+      findings(Views.Compact, replace = mapOf("supporting" to small)),
       Regex("Fraunces is for display, headline and large title text"),
     )
   }
@@ -213,7 +213,7 @@ class DefectFixturesTest {
         typeRole = "displayLarge",
         content = onSurface,
       )
-    assertEquals(emptyList(), findings(Views.Light, display))
+    assertEquals(emptyList(), findings(Views.Compact, display))
   }
 
   // endregion
@@ -229,7 +229,7 @@ class DefectFixturesTest {
         .let { it.copy(colors = it.colors?.copy(content = "#ECE6F0")) }
     assertOnly(
       FindingRule.Contrast,
-      findings(Views.Light, replace = mapOf("supporting" to faint)),
+      findings(Views.Compact, replace = mapOf("supporting" to faint)),
       Regex("needs 4.5:1"),
     )
   }
@@ -250,7 +250,7 @@ class DefectFixturesTest {
         typeRole = "headlineSmall",
         content = "#F3EDF7",
       )
-    val found = findings(Views.Light, sheet, title)
+    val found = findings(Views.Compact, sheet, title)
     assertOnly(FindingRule.Contrast, found)
     assertEquals(listOf("queue_title"), found.map { it.id })
   }
@@ -273,7 +273,7 @@ class DefectFixturesTest {
         typeRole = "bodyMedium",
         content = "#E0DAE4",
       )
-    val found = findings(Views.Light, dialog, body)
+    val found = findings(Views.Compact, dialog, body)
     assertOnly(FindingRule.Contrast, found)
     assertEquals(listOf("credits_body"), found.map { it.id })
   }
@@ -283,47 +283,47 @@ class DefectFixturesTest {
   // region overflow and clipping
 
   @Test
-  fun `desktop-only`() {
+  fun `large-only`() {
     val wide =
-      starter(Views.Desktop)
+      starter(Views.Large)
         .first { it.id == "add" }
         .let { it.copy(bounds = it.bounds.copy(width = 2400f)) }
     assertOnly(
       FindingRule.Offscreen,
-      findings(Views.Desktop, replace = mapOf("add" to wide)),
+      findings(Views.Large, replace = mapOf("add" to wide)),
       Regex("ends at 2416 dp"),
     )
     // The same proposal fits every smaller view.
-    listOf(Views.Light, Views.Dark, Views.Foldable, Views.Tablet).forEach {
+    listOf(Views.Compact, Views.Medium, Views.Expanded).forEach {
       assertEquals(emptyList(), findings(it), it.name)
     }
   }
 
   @Test
-  fun `foldable-only`() {
+  fun `medium-only`() {
     val wide =
-      starter(Views.Foldable)
+      starter(Views.Medium)
         .first { it.id == "add" }
         .let { it.copy(bounds = it.bounds.copy(width = 2000f)) }
     assertOnly(
       FindingRule.Offscreen,
-      findings(Views.Foldable, replace = mapOf("add" to wide)),
+      findings(Views.Medium, replace = mapOf("add" to wide)),
       Regex("ends at 2016 dp"),
     )
-    assertEquals(emptyList(), findings(Views.Tablet))
-    assertEquals(emptyList(), findings(Views.Desktop))
+    assertEquals(emptyList(), findings(Views.Expanded))
+    assertEquals(emptyList(), findings(Views.Large))
   }
 
   @Test
   fun `fixed-right`() {
     val pin = node("pin", "Box", x = 411f - 160f + 40f, y = 880f, w = 160f, h = 40f)
-    assertOnly(FindingRule.Offscreen, findings(Views.Light, pin), Regex("ends at 451 dp"))
+    assertOnly(FindingRule.Offscreen, findings(Views.Compact, pin), Regex("ends at 451 dp"))
   }
 
   @Test
   fun `fixed-left`() {
     val pin = node("pin", "Box", x = -40f, y = 880f, w = 160f, h = 40f)
-    assertOnly(FindingRule.Offscreen, findings(Views.Light, pin), Regex("starts at -40 dp"))
+    assertOnly(FindingRule.Offscreen, findings(Views.Compact, pin), Regex("starts at -40 dp"))
   }
 
   @Test
@@ -341,7 +341,7 @@ class DefectFixturesTest {
         typeRole = "bodyLarge",
         content = onSurface,
       )
-    assertOnly(FindingRule.TextClipped, findings(Views.Light, clipped))
+    assertOnly(FindingRule.TextClipped, findings(Views.Compact, clipped))
   }
 
   @Test
@@ -373,7 +373,7 @@ class DefectFixturesTest {
         typeRole = "bodyLarge",
         content = onSurface,
       )
-    val found = findings(Views.Light, oneLine, clamp)
+    val found = findings(Views.Compact, oneLine, clamp)
     assertEquals(listOf(FindingRule.TextTruncated), found.rules())
     assertTrue(tree(nodes = emptyArray()).copy(findings = found).pass)
   }
@@ -392,7 +392,7 @@ class DefectFixturesTest {
       label.copy(
         text = text("Open packing list for the whole trip", overflow = true, truncated = true),
       )
-    assertOnly(FindingRule.LabelTruncated, findings(Views.Light, truncated))
+    assertOnly(FindingRule.LabelTruncated, findings(Views.Compact, truncated))
   }
 
   @Test
@@ -409,7 +409,7 @@ class DefectFixturesTest {
         touch = Bounds(16f, 222f, 100f, 48f),
         text = text("Everything", overflow = true, truncated = true),
       )
-    assertOnly(FindingRule.LabelTruncated, findings(Views.Light, chip))
+    assertOnly(FindingRule.LabelTruncated, findings(Views.Compact, chip))
   }
 
   // endregion
@@ -465,7 +465,7 @@ class DefectFixturesTest {
       )
     assertOnly(
       FindingRule.PrimaryLargest,
-      findings(Views.Light, fab),
+      findings(Views.Compact, fab),
       Regex("shorter than compose"),
     )
   }
@@ -473,7 +473,7 @@ class DefectFixturesTest {
   @Test
   fun `control-primary-with-slider`() {
     val slider = node("volume", "Slider", x = 16f, y = 230f, w = 379f, h = 96f, parent = "screen")
-    assertEquals(emptyList(), findings(Views.Light, slider))
+    assertEquals(emptyList(), findings(Views.Compact, slider))
   }
 
   @Test
@@ -488,26 +488,26 @@ class DefectFixturesTest {
         h = 120f,
         touch = Bounds(0f, 0f, 96f, 120f),
       )
-    assertEquals(emptyList(), findings(Views.Light, rail, item))
+    assertEquals(emptyList(), findings(Views.Compact, rail, item))
   }
 
   @Test
   fun `control-primary-with-content`() {
     val row = node("row", "ListItem", x = 0f, y = 230f, w = 411f, h = 88f, parent = "screen")
     val card = node("card", "Card", x = 16f, y = 330f, w = 379f, h = 200f, parent = "screen")
-    assertEquals(emptyList(), findings(Views.Light, row, card))
+    assertEquals(emptyList(), findings(Views.Compact, row, card))
   }
 
   @Test
   fun `control-primary-equal-buttons`() {
     val peer = button("cancel", x = 130f, y = 170f, h = 40f, parent = "screen", label = "Cancel")
-    assertEquals(emptyList(), findings(Views.Light, peer))
+    assertEquals(emptyList(), findings(Views.Compact, peer))
   }
 
   @Test
   fun `control-primary-default-with-toolbar`() {
     // The starter itself: a 40 dp primary beside 48 dp toolbar toggles.
-    assertEquals(emptyList(), findings(Views.Light))
+    assertEquals(emptyList(), findings(Views.Compact))
   }
 
   @Test
@@ -522,7 +522,7 @@ class DefectFixturesTest {
         parent = "screen",
         label = "Cancel the whole itinerary",
       )
-    assertEquals(emptyList(), findings(Views.Light, peer))
+    assertEquals(emptyList(), findings(Views.Compact, peer))
   }
 
   @Test
@@ -539,7 +539,7 @@ class DefectFixturesTest {
         parent = "screen",
         touch = Bounds(296f, 166f, 48f, 48f),
       )
-    assertEquals(emptyList(), findings(Views.Light, icon))
+    assertEquals(emptyList(), findings(Views.Compact, icon))
   }
 
   // endregion
@@ -564,7 +564,7 @@ class DefectFixturesTest {
         content = onSurface,
       )
     val close = button("queue_close", y = 600f, parent = "queue", label = "Close")
-    assertEquals(emptyList(), findings(Views.Light, sheet, title, close))
+    assertEquals(emptyList(), findings(Views.Compact, sheet, title, close))
   }
 
   @Test
@@ -585,7 +585,7 @@ class DefectFixturesTest {
         content = onSurface,
       )
     val ok = button("credits_ok", x = 300f, y = 460f, w = 64f, parent = "credits", label = "OK")
-    assertEquals(emptyList(), findings(Views.Light, dialog, body, ok))
+    assertEquals(emptyList(), findings(Views.Compact, dialog, body, ok))
   }
 
   @Test
@@ -606,7 +606,7 @@ class DefectFixturesTest {
         typeRole = "labelLarge",
         content = onSurface,
       )
-    assertEquals(emptyList(), findings(Views.Light, menu, edit))
+    assertEquals(emptyList(), findings(Views.Compact, menu, edit))
   }
 
   @Test
@@ -625,7 +625,7 @@ class DefectFixturesTest {
         typeRole = "bodyLarge",
         content = onSurface,
       )
-    val found = findings(Views.Light, sheet, long)
+    val found = findings(Views.Compact, sheet, long)
     assertOnly(FindingRule.TextClipped, found)
     assertEquals(listOf("queue_note"), found.map { it.id })
   }

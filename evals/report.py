@@ -3,8 +3,8 @@ import html
 import statistics
 from pathlib import Path
 
-# The view a case's baseline image and report lead with, by surface.
-PRIMARY = {"phone": "light", "wear": "watch"}
+# The (view, brightness) pair a case's baseline image and report lead with, by surface.
+PRIMARY = {"phone": ("compact", "light"), "wear": ("watch", "dark")}
 
 METRIC_KEYS = (
     "backend",
@@ -74,13 +74,20 @@ def score(items):
 
 
 def label(render):
-    """`screen/view`; `screen+overlay/view` with an overlay open; `(end of list)` for the scrolled list's end."""
-    return f"{render.get('screen')}/{render.get('view')}" + (" (end of list)" if render.get("end") else "")
+    """`screen/view/brightness` (or `screen/view` when legacy omits brightness); `(end of list)` for scrolled Wear ends."""
+    brightness = render.get("brightness")
+    base = f"{render.get('screen')}/{render.get('view')}/{brightness}" if brightness else f"{render.get('screen')}/{render.get('view')}"
+    return base + (" (end of list)" if render.get("end") else "")
 
 
 def primary_first(renders, surface):
-    """Renders with the surface's primary view first, otherwise in report order."""
-    return sorted(renders, key=lambda r: r["view"] != PRIMARY[surface])
+    """Renders with the surface's primary (view, brightness) first, otherwise in report order."""
+    primary = PRIMARY[surface]
+    default_brightness = "dark" if surface == "wear" else "light"
+    return sorted(
+        renders,
+        key=lambda r: (r.get("view"), r.get("brightness", default_brightness)) != primary,
+    )
 
 
 def failures(items):

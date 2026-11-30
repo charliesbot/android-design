@@ -284,7 +284,7 @@
           <select id="ctrl-overlay"></select>
         </div>
         <div class="field">
-          <label for="ctrl-view">Device</label>
+          <label for="ctrl-view" id="lbl-ctrl-view">Breakpoint</label>
           <select id="ctrl-view"></select>
         </div>
         <div class="field">
@@ -351,7 +351,7 @@
       screen: null,
       overlay: "",
       view: null,
-      dark: null,
+      brightness: null,
       seed: null,
       variant: null,
       showBoxes: true,
@@ -383,6 +383,7 @@
       ctrlVariant: document.getElementById("ctrl-variant"),
       ctrlScreen: document.getElementById("ctrl-screen"),
       ctrlOverlay: document.getElementById("ctrl-overlay"),
+      lblCtrlView: document.getElementById("lbl-ctrl-view"),
       ctrlView: document.getElementById("ctrl-view"),
       btnToggleBoxes: document.getElementById("btn-toggle-boxes"),
       btnScrollFrame: document.getElementById("btn-scroll-frame"),
@@ -397,8 +398,12 @@
       toast: document.getElementById("toast"),
     };
 
-    function viewKey(direction, screen, overlay, view) {
-      return [direction || "", screen || "", overlay || "", view || ""].join("\0");
+    function effectiveBrightness() {
+      return state.board?.surface === "wear" ? "dark" : (state.brightness || "light");
+    }
+
+    function viewKey(direction, screen, overlay, view, brightness) {
+      return [direction || "", screen || "", overlay || "", view || "", brightness || "light"].join("\0");
     }
 
     function showToast(text) {
@@ -426,7 +431,7 @@
 
     function reportFocus() {
       if (!state.board?.sourcePath) return;
-      const defaultView = state.board.surface === "wear" ? "watch" : "light";
+      const defaultView = state.board.surface === "wear" ? "watch" : "compact";
       apiPost("/api/board/focus", {
         ...(REPO_ID ? { repo: REPO_ID } : {}),
         path: state.board.sourcePath,
@@ -434,6 +439,7 @@
         screen: state.screen || currentDirectionMeta()?.startScreen || "",
         overlay: state.overlay || null,
         view: state.view || defaultView,
+        brightness: effectiveBrightness(),
       }).catch(() => {});
     }
 
@@ -478,6 +484,7 @@
           screen: render.screen || state.screen || "",
           overlay: render.overlay || null,
           view: render.view || state.view || "",
+          brightness: render.brightness || effectiveBrightness(),
           bounds: [rectBounds.x, rectBounds.y, rectBounds.width, rectBounds.height],
           contentHash: state.board.contentHash || "",
         }).catch(() => {});
@@ -608,8 +615,9 @@
       els.ctrlVariant.value = state.variant || b.theme?.variant || "tonal-spot";
 
       const isWear = b.surface === "wear";
-      const activeViewSpec = views.find((v) => v.name === state.view);
-      const effectiveDark = isWear ? true : (state.dark ?? activeViewSpec?.dark ?? false);
+      els.lblCtrlView.textContent = isWear ? "Size" : "Breakpoint";
+      const activeBrightness = effectiveBrightness();
+      const effectiveDark = activeBrightness === "dark";
       els.btnLight.disabled = isWear;
       els.btnLight.classList.toggle("active", !effectiveDark);
       els.btnDark.classList.toggle("active", effectiveDark);
@@ -620,9 +628,10 @@
       els.gridView.innerHTML = "";
       if (!b || !b.valid || !b.boardMeta) return;
 
-      const defaultView = b.surface === "wear" ? "watch" : "light";
+      const defaultView = b.surface === "wear" ? "watch" : "compact";
+      const defaultBrightness = b.surface === "wear" ? "dark" : "light";
       for (const dir of b.boardMeta.directions) {
-        const cardKey = viewKey(dir.name, dir.startScreen, "", defaultView);
+        const cardKey = viewKey(dir.name, dir.startScreen, "", defaultView, defaultBrightness);
         const cached = state.viewsByKey.get(cardKey);
         const isStale = state.staleKeys.has(cardKey);
 
@@ -679,6 +688,7 @@
             direction: dir.name,
             screen: dir.startScreen,
             view: defaultView,
+            brightness: defaultBrightness,
           }).then((res) => {
             state.viewsByKey.set(cardKey, res);
             state.staleKeys.delete(cardKey);
@@ -859,7 +869,8 @@
       if (b64) els.stageImg.src = "data:" + mime + ";base64," + b64;
       els.btnScrollFrame.classList.toggle("hidden", !render.endPngBase64);
       els.btnScrollFrame.textContent = state.showEndFrame ? "Scrolled End" : "Top Frame";
-      els.renderMeta.textContent = render.view + " | " + render.renderMs + " ms";
+      els.renderMeta.textContent =
+        render.view + " (" + (render.brightness || effectiveBrightness()) + ") | " + render.renderMs + " ms";
       renderStageOverlay(render);
       renderStageFindings(render);
     }
@@ -867,15 +878,16 @@
     async function refreshStageRender() {
       if (!state.board?.valid || !state.direction) return;
       try {
+        const brightness = effectiveBrightness();
         const params = {
           ...(REPO_ID ? { repo: REPO_ID } : {}),
           direction: state.direction,
           screen: state.screen,
           ...(state.overlay ? { overlay: state.overlay } : {}),
           ...(state.view ? { view: state.view } : {}),
+          brightness,
           ...(state.seed ? { seed: state.seed } : {}),
           ...(state.variant ? { variant: state.variant } : {}),
-          ...(state.dark !== null && state.board.surface !== "wear" ? { dark: state.dark } : {}),
         };
         const render = await apiPost("/api/board/render", params);
         applyStageRender(render);
@@ -897,12 +909,12 @@
       }
       if (Array.isArray(board.staleViews)) {
         for (const v of board.staleViews) {
-          state.staleKeys.add(viewKey(v.direction, v.screen, v.overlay || "", v.view));
+          state.staleKeys.add(viewKey(v.direction, v.screen, v.overlay || "", v.view, v.brightness));
         }
       }
       if (Array.isArray(board.renders)) {
         for (const r of board.renders) {
-          const k = viewKey(r.direction, r.screen, r.overlay || "", r.view);
+          const k = viewKey(r.direction, r.screen, r.overlay || "", r.view, r.brightness);
           state.viewsByKey.set(k, r);
           state.staleKeys.delete(k);
         }
@@ -920,14 +932,16 @@
       if (keys.length === 0) {
         for (const k of state.viewsByKey.keys()) state.staleKeys.add(k);
       } else {
-        for (const v of keys) state.staleKeys.add(viewKey(v.direction, v.screen, v.overlay || "", v.view));
+        for (const v of keys) {
+          state.staleKeys.add(viewKey(v.direction, v.screen, v.overlay || "", v.view, v.brightness));
+        }
       }
       els.frameBox.classList.add("is-stale");
       renderDirectionGrid();
     }
 
     function applyViewUpdated(render) {
-      const k = viewKey(render.direction, render.screen, render.overlay || "", render.view);
+      const k = viewKey(render.direction, render.screen, render.overlay || "", render.view, render.brightness);
       state.viewsByKey.set(k, render);
       state.staleKeys.delete(k);
       if (state.board && render.contentHash) {
@@ -940,7 +954,8 @@
         render.screen === state.screen &&
         (render.overlay || "") === (state.overlay || "") &&
         render.view === state.view &&
-        !state.seed && !state.variant && state.dark === null;
+        (render.brightness || "light") === effectiveBrightness() &&
+        !state.seed && !state.variant;
       if (matchesStage) {
         applyStageRender(render);
       }
@@ -960,13 +975,15 @@
         refreshStageRender();
       };
       els.btnLight.onclick = () => {
-        state.dark = false;
+        state.brightness = "light";
         syncControlsFromBoard();
+        reportFocus();
         refreshStageRender();
       };
       els.btnDark.onclick = () => {
-        state.dark = true;
+        state.brightness = "dark";
         syncControlsFromBoard();
+        reportFocus();
         refreshStageRender();
       };
       els.ctrlSeedPicker.oninput = () => {
@@ -984,8 +1001,9 @@
       els.btnSeedReset.onclick = () => {
         state.seed = null;
         state.variant = null;
-        state.dark = null;
+        state.brightness = null;
         syncControlsFromBoard();
+        reportFocus();
         refreshStageRender();
       };
       els.ctrlVariant.onchange = () => {

@@ -5,6 +5,7 @@ import bot.charlies.androiddesign.preview.domain.ViewCheck
 import bot.charlies.androiddesign.preview.domain.design.DesignSystemResolver
 import bot.charlies.androiddesign.preview.domain.layout.ViewLayout
 import bot.charlies.androiddesign.preview.model.BoardSurface
+import bot.charlies.androiddesign.preview.model.Brightness
 import bot.charlies.androiddesign.preview.model.PhoneSurface
 import bot.charlies.androiddesign.preview.model.SurfaceSpec
 import bot.charlies.androiddesign.preview.model.ViewSpec
@@ -86,6 +87,7 @@ class CheckExecutor(val worker: RenderWorker) : AutoCloseable {
             surface = entry.surface,
             overlayId = t.overlayId,
             viewName = t.view.name,
+            brightness = t.brightness,
           )
         WorkerRenderTarget(
           direction = t.direction,
@@ -93,6 +95,7 @@ class CheckExecutor(val worker: RenderWorker) : AutoCloseable {
           viewName = t.view.name,
           overlayId = t.overlayId,
           densityScale = densityScale.toFloat(),
+          darkOverride = if (entry.surface == BoardSurface.Phone) t.brightness.isDark else null,
           includeFrame = wantFrame,
           includeEndFrame = wantFrame,
         )
@@ -139,9 +142,8 @@ class CheckExecutor(val worker: RenderWorker) : AutoCloseable {
     return evaluated.map { ev ->
       val t = ev.spec
       val key = targetKey(t)
-      val mainFrame =
-        framesByKey[FrameKey(t.direction, t.screenId, t.overlayId, t.view.name, false)]
-      val endFrame = framesByKey[FrameKey(t.direction, t.screenId, t.overlayId, t.view.name, true)]
+      val mainFrame = framesByKey[frameKey(t, isEndFrame = false)]
+      val endFrame = framesByKey[frameKey(t, isEndFrame = true)]
       val artName = artifactName(t.prefix, t.overlayId)
       buildRenderArtifact(
         contentHash = entry.contentHash,
@@ -176,18 +178,19 @@ class CheckExecutor(val worker: RenderWorker) : AutoCloseable {
   ): List<RenderArtifact> {
     if (targets.isEmpty()) return emptyList()
     val surfaceSpec = surfaceSpecFor(entry.surface)
-    val workerTargets =
-      orderTargetsForBatchRender(targets).map { t ->
-        WorkerRenderTarget(
-          direction = t.direction,
-          screen = t.screenId,
-          viewName = t.view.name,
-          overlayId = t.overlayId,
-          densityScale = densityScale.toFloat(),
-          includeFrame = true,
-          includeEndFrame = true,
-        )
-      }
+    val orderedTargets = orderTargetsForBatchRender(targets)
+    val workerTargets = orderedTargets.map { t ->
+      WorkerRenderTarget(
+        direction = t.direction,
+        screen = t.screenId,
+        viewName = t.view.name,
+        overlayId = t.overlayId,
+        densityScale = densityScale.toFloat(),
+        darkOverride = if (entry.surface == BoardSurface.Phone) t.brightness.isDark else null,
+        includeFrame = true,
+        includeEndFrame = true,
+      )
+    }
 
     val resultsByKey = LinkedHashMap<TargetKey, WorkerTargetOutput>(targets.size)
     val framesByKey = LinkedHashMap<FrameKey, WorkerFrame>(targets.size * 2)
@@ -201,14 +204,8 @@ class CheckExecutor(val worker: RenderWorker) : AutoCloseable {
       } catch (e: Exception) {
         if (workerTargets.size <= 1) throw e
         // Isolate per-target crashes so healthy screens are still written to the report.
-        for (singleTarget in workerTargets) {
-          val singleKey =
-            TargetKey(
-              singleTarget.direction,
-              singleTarget.screen,
-              singleTarget.overlayId,
-              singleTarget.viewName,
-            )
+        for ((spec, singleTarget) in orderedTargets.zip(workerTargets)) {
+          val singleKey = targetKey(spec)
           try {
             val singleBatch = worker.renderTargets(entry, listOf(singleTarget), rendersRoot)
             collectBatchOutputs(singleBatch.targets, resultsByKey, framesByKey)
@@ -222,6 +219,7 @@ class CheckExecutor(val worker: RenderWorker) : AutoCloseable {
                 direction = singleTarget.direction,
                 screen = singleTarget.screen,
                 viewName = singleTarget.viewName,
+                brightness = spec.brightness,
                 overlayId = singleTarget.overlayId,
                 error = singleErr.message ?: singleErr::class.simpleName ?: "Render failed",
               )
@@ -245,9 +243,8 @@ class CheckExecutor(val worker: RenderWorker) : AutoCloseable {
     val evaluated = evaluateTargets(targets, resultsByKey, surfaceSpec)
     return evaluated.map { ev ->
       val t = ev.spec
-      val mainFrame =
-        framesByKey[FrameKey(t.direction, t.screenId, t.overlayId, t.view.name, false)]
-      val endFrame = framesByKey[FrameKey(t.direction, t.screenId, t.overlayId, t.view.name, true)]
+      val mainFrame = framesByKey[frameKey(t, isEndFrame = false)]
+      val endFrame = framesByKey[frameKey(t, isEndFrame = true)]
       val artName = artifactName(t.prefix, t.overlayId)
       buildRenderArtifact(
         contentHash = entry.contentHash,
@@ -278,7 +275,9 @@ class CheckExecutor(val worker: RenderWorker) : AutoCloseable {
         viewName = request.view.name,
         overlayId = request.overlayId,
         densityScale = request.densityScale.toFloat(),
-        darkOverride = request.darkOverride,
+        darkOverride =
+          request.darkOverride
+            ?: if (entry.surface == BoardSurface.Phone) request.view.dark else null,
         seedOverride = request.seedOverride,
         variantOverride = request.variantOverride,
         includeFrame = request.includeFrame,
@@ -310,7 +309,14 @@ class CheckExecutor(val worker: RenderWorker) : AutoCloseable {
         pngBytes = null,
         endPngBytes = null,
         pngSha256 = null,
-        entry = RenderEntry.of(artName, request.view.name, null, failed),
+        entry =
+          RenderEntry.of(
+            artName,
+            request.view.name,
+            null,
+            failed,
+            brightness = request.view.brightness,
+          ),
       )
     }
 
@@ -347,7 +353,8 @@ class CheckExecutor(val worker: RenderWorker) : AutoCloseable {
       val res = resultsByKey[targetKey(t)]
       val tree = res?.tree
       if (res != null && res.error == null && tree != null) {
-        baseChecks[BaseKey(t.direction, t.screenId, t.view.name)] = ViewCheck.of(tree, surfaceSpec)
+        baseChecks[BaseKey(t.direction, t.screenId, t.view.name, t.brightness)] =
+          ViewCheck.of(tree, surfaceSpec)
       }
     }
     val evaluated = ArrayList<EvaluatedTarget>(targets.size)
@@ -357,18 +364,20 @@ class CheckExecutor(val worker: RenderWorker) : AutoCloseable {
       val check: ViewCheck
       val layout: ViewLayout?
       if (res == null || res.error != null || tree == null) {
-        val msg = res?.error ?: "Missing result for ${t.direction}/${t.screenId}/${t.view.name}"
+        val msg =
+          res?.error
+            ?: "Missing result for ${t.direction}/${t.screenId}/${t.view.name}/${t.brightness.wire}"
         check = ViewCheck.renderError(RuntimeException(msg))
         layout = null
       } else if (t.overlayId == null) {
         val full =
-          baseChecks[BaseKey(t.direction, t.screenId, t.view.name)]
+          baseChecks[BaseKey(t.direction, t.screenId, t.view.name, t.brightness)]
             ?: ViewCheck.of(tree, surfaceSpec)
         check = full
         layout = full.layout
       } else {
         val full = ViewCheck.of(tree, surfaceSpec)
-        val base = baseChecks[BaseKey(t.direction, t.screenId, t.view.name)]
+        val base = baseChecks[BaseKey(t.direction, t.screenId, t.view.name, t.brightness)]
         check = if (base == null) full else full.overlaying(base)
         layout = null
       }
@@ -402,6 +411,7 @@ class CheckExecutor(val worker: RenderWorker) : AutoCloseable {
           viewName = spec.view.name,
           overlayId = spec.overlayId,
           densityScale = densityScale.toFloat(),
+          darkOverride = if (entry.surface == BoardSurface.Phone) spec.brightness.isDark else null,
           includeFrame = true,
           includeEndFrame = true,
         )
@@ -438,7 +448,7 @@ class CheckExecutor(val worker: RenderWorker) : AutoCloseable {
         pngBytes = null,
         endPngBytes = null,
         pngSha256 = null,
-        entry = RenderEntry.of(artName, t.view.name, null, failedCheck),
+        entry = RenderEntry.of(artName, t.view.name, null, failedCheck, brightness = t.brightness),
       )
     }
   }
@@ -462,12 +472,14 @@ class CheckExecutor(val worker: RenderWorker) : AutoCloseable {
   ): RenderArtifact {
     val mainBytes = mainFrame?.bytes?.takeIf { it.isNotEmpty() }
     val endBytes = endFrame?.bytes?.takeIf { it.isNotEmpty() }
+    val brightnessWire = view.brightness.wire
     var pngPath: Path? = null
     var endPngPath: Path? = null
     if (writeFiles && mainBytes != null) {
       val hashDir = rendersRoot.resolve(contentHash.take(12))
       Files.createDirectories(hashDir)
-      val baseFile = "${sanitizeFileName(artifactName)}-${view.name}-${densityScale}x"
+      val baseFile =
+        "${sanitizeFileName(artifactName)}-${view.name}-$brightnessWire-${densityScale}x"
       pngPath = hashDir.resolve("$baseFile.png").toAbsolutePath().normalize()
       Files.write(pngPath, mainBytes)
       if (endBytes != null) {
@@ -476,8 +488,8 @@ class CheckExecutor(val worker: RenderWorker) : AutoCloseable {
       }
     }
     val sha = mainBytes?.let(ContentHasher::sha256Hex)
-    val baseName = if (pngPath != null) "$artifactName-${view.name}" else null
-    val endName = if (endPngPath != null) "$artifactName-${view.name}-end" else null
+    val baseName = if (pngPath != null) "$artifactName-${view.name}-$brightnessWire" else null
+    val endName = if (endPngPath != null) "$artifactName-${view.name}-$brightnessWire-end" else null
     return RenderArtifact(
       direction = direction,
       screen = screenId,
@@ -495,7 +507,15 @@ class CheckExecutor(val worker: RenderWorker) : AutoCloseable {
       pngBytes = mainBytes,
       endPngBytes = endBytes,
       pngSha256 = sha,
-      entry = RenderEntry.of(artifactName, view.name, baseName, check, endName),
+      entry =
+        RenderEntry.of(
+          artifactName,
+          view.name,
+          baseName,
+          check,
+          endName,
+          brightness = view.brightness,
+        ),
       endTree = output?.endTree,
     )
   }
@@ -506,7 +526,7 @@ class CheckExecutor(val worker: RenderWorker) : AutoCloseable {
     framesByKey: MutableMap<FrameKey, WorkerFrame>,
   ) {
     for (r in targets) {
-      resultsByKey[TargetKey(r.direction, r.screen, r.overlayId, r.viewName)] = r
+      resultsByKey[TargetKey(r.direction, r.screen, r.overlayId, r.viewName, r.brightness)] = r
       storeFrames(r, framesByKey)
     }
   }
@@ -517,11 +537,25 @@ class CheckExecutor(val worker: RenderWorker) : AutoCloseable {
   ) {
     output.frame?.let { f ->
       framesByKey[
-        FrameKey(output.direction, output.screen, output.overlayId, output.viewName, false)] = f
+        FrameKey(
+          output.direction,
+          output.screen,
+          output.overlayId,
+          output.viewName,
+          output.brightness,
+          false,
+        )] = f
     }
     output.endFrame?.let { ef ->
       framesByKey[
-        FrameKey(output.direction, output.screen, output.overlayId, output.viewName, true)] = ef
+        FrameKey(
+          output.direction,
+          output.screen,
+          output.overlayId,
+          output.viewName,
+          output.brightness,
+          true,
+        )] = ef
     }
   }
 
@@ -532,10 +566,10 @@ class CheckExecutor(val worker: RenderWorker) : AutoCloseable {
     overlayId?.let { ViewCheck.renderOverlayName(prefix, it) } ?: prefix
 
   private fun targetKey(t: CheckTargetSpec): TargetKey =
-    TargetKey(t.direction, t.screenId, t.overlayId, t.view.name)
+    TargetKey(t.direction, t.screenId, t.overlayId, t.view.name, t.brightness)
 
   private fun frameKey(t: CheckTargetSpec, isEndFrame: Boolean): FrameKey =
-    FrameKey(t.direction, t.screenId, t.overlayId, t.view.name, isEndFrame)
+    FrameKey(t.direction, t.screenId, t.overlayId, t.view.name, t.brightness, isEndFrame)
 
   private fun sanitizeFileName(raw: String): String =
     raw.replace(Regex("""[^A-Za-z0-9._+-]+"""), "_").ifBlank { "render" }
@@ -545,12 +579,14 @@ class CheckExecutor(val worker: RenderWorker) : AutoCloseable {
     val screen: String,
     val overlayId: String?,
     val viewName: String,
+    val brightness: Brightness,
   )
 
   private data class BaseKey(
     val direction: String,
     val screen: String,
     val viewName: String,
+    val brightness: Brightness,
   )
 
   private data class FrameKey(
@@ -558,6 +594,7 @@ class CheckExecutor(val worker: RenderWorker) : AutoCloseable {
     val screen: String,
     val overlayId: String?,
     val viewName: String,
+    val brightness: Brightness,
     val isEndFrame: Boolean,
   )
 

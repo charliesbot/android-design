@@ -8,6 +8,7 @@ import bot.charlies.androiddesign.preview.app.cli.ReportTheme
 import bot.charlies.androiddesign.preview.domain.ViewCheck
 import bot.charlies.androiddesign.preview.domain.design.DesignSystemResolver
 import bot.charlies.androiddesign.preview.model.BoardSurface
+import bot.charlies.androiddesign.preview.model.Brightness
 import bot.charlies.androiddesign.preview.model.DesignSystem
 import bot.charlies.androiddesign.preview.model.LayoutTree
 import bot.charlies.androiddesign.preview.model.PhoneSurface
@@ -41,6 +42,7 @@ object ReportRenderer {
     explicitDesign: Path?,
     requestedViews: List<String>?,
     requestedScreens: List<String>?,
+    requestedBrightness: Brightness? = null,
     compile: (ContentHasher.Snapshot) -> CompileEntry,
     renderBatch: (CompileEntry, List<CheckTargetSpec>) -> List<RenderArtifact>,
   ): Result {
@@ -154,7 +156,13 @@ object ReportRenderer {
     val planned =
       when (
         val resolved =
-          TargetResolver.resolveReportTargets(meta, surface, requestedViews, requestedScreens)
+          TargetResolver.resolveReportTargets(
+            meta,
+            surface,
+            requestedViews,
+            requestedScreens,
+            requestedBrightness,
+          )
       ) {
         is TargetResolution.Ok -> resolved.value
         is TargetResolution.Error ->
@@ -179,7 +187,7 @@ object ReportRenderer {
         planned.map { spec ->
           val artifactName =
             spec.overlayId?.let { ViewCheck.renderOverlayName(spec.prefix, it) } ?: spec.prefix
-          RenderEntry.of(artifactName, spec.view.name, null, failed)
+          RenderEntry.of(artifactName, spec.view.name, null, failed, brightness = spec.brightness)
         }
       }
 
@@ -195,7 +203,7 @@ object ReportRenderer {
     val failures =
       entries
         .filter { !it.pass }
-        .map { e -> "${e.screen}/${e.view}: ${e.failures.joinToString("; ")}" }
+        .map { e -> "${e.screen}/${e.view}/${e.brightness.wire}: ${e.failures.joinToString("; ")}" }
     return Result(
       ok = report.pass,
       valid = report.valid,
@@ -212,13 +220,14 @@ object ReportRenderer {
   ): RenderEntry {
     val artifactName = artifact.artifactName
     val viewName = artifact.view.name
+    val brightness = artifact.view.brightness
     val tree = artifact.tree
     val png = artifact.pngBytes
     if (tree == null || png == null || png.isEmpty()) {
-      return RenderEntry.of(artifactName, viewName, null, artifact.check)
+      return RenderEntry.of(artifactName, viewName, null, artifact.check, brightness = brightness)
     }
 
-    val filesBase = "$artifactName-$viewName"
+    val filesBase = "$artifactName-$viewName-${brightness.wire}"
     writeArtifacts(outDir, filesBase, png, tree)
     val endPng = artifact.endPngBytes
     val endTree = artifact.endTree
@@ -230,7 +239,14 @@ object ReportRenderer {
       } else {
         null
       }
-    return RenderEntry.of(artifactName, viewName, filesBase, artifact.check, endFiles)
+    return RenderEntry.of(
+      artifactName,
+      viewName,
+      filesBase,
+      artifact.check,
+      endFiles,
+      brightness = brightness,
+    )
   }
 
   private fun writeArtifacts(dir: Path, base: String, png: ByteArray, tree: LayoutTree) {

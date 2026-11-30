@@ -16,7 +16,7 @@ class LayoutSummaryTest {
   private val phoneDetail =
     tree(
       "plate_detail",
-      "light",
+      "compact",
       node("root", "Scaffold", w = 411f),
       node("bar", "TopAppBar", w = 411f, parent = "root"),
       node("body", "Column", w = 411f, parent = "root"),
@@ -27,7 +27,7 @@ class LayoutSummaryTest {
   private val tabletDetail =
     tree(
       "plate_detail",
-      "tablet",
+      "large",
       node("@pane/plates/root", "Scaffold", x = 0f, w = 412f),
       node("@pane/plates/body", "List", x = 0f, w = 412f, parent = "@pane/plates/root"),
       node("@pane/plates/row[0]", "ListItem", x = 0f, w = 412f, parent = "@pane/plates/body"),
@@ -101,7 +101,7 @@ class LayoutSummaryTest {
     val crowded =
       tree(
         "plate_detail",
-        "light",
+        "compact",
         node("root", "Scaffold"),
         node("body", "Column", parent = "root"),
       )
@@ -130,7 +130,7 @@ class LayoutSummaryTest {
     val tree =
       tree(
         "plate_detail",
-        "light",
+        "compact",
         node("root", "Column", w = 411f),
         node("title", "Text", w = 300f, parent = "root"),
       )

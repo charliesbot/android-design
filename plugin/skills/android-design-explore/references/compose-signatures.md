@@ -41,7 +41,7 @@ FlexibleBottomAppBar(modifier = Modifier, horizontalArrangement = ..., content =
 HorizontalFloatingToolbar(expanded = true, floatingActionButton = { FloatingToolbarDefaults.StandardFloatingActionButton(...) }, colors = FloatingToolbarDefaults.vibrantFloatingToolbarColors()) { ... }
 VerticalFloatingToolbar(expanded = true, colors = FloatingToolbarDefaults.standardFloatingToolbarColors()) { ... }
 
-// Navigation (phone bar -> foldable/tablet rail; railExpanded = false fits default 96.dp rail width)
+// Navigation (compact bar -> medium/expanded/large rail; railExpanded = false fits default 96.dp rail width)
 ShortNavigationBar { ShortNavigationBarItem(selected = ..., onClick = {}, icon = { ... }, label = { Text(...) }, iconPosition = NavigationItemIconPosition.Top) }
 WideNavigationRail(state = rememberWideNavigationRailState(), header = { ... }) { WideNavigationRailItem(railExpanded = false, icon = { ... }, label = { Text(...) }, selected = ..., onClick = {}, colors = WideNavigationRailItemDefaults.colors()) }
 ModalWideNavigationRail(state = rememberWideNavigationRailState(), hideOnCollapse = false, header = { ... }) { ... }
@@ -81,7 +81,7 @@ Modifier.clip(MaterialShapes.Cookie9Sided.toShape()) // shapes below
 Modifier.blur(radius = 8.dp, edgeTreatment = BlurredEdgeTreatment(RoundedCornerShape(16.dp))) // uniform (images/cards); or BlurredEdgeTreatment.Unbounded
 Modifier.blur(radiusX = 10.dp, radiusY = 2.dp, edgeTreatment = BlurredEdgeTreatment(RoundedCornerShape(16.dp))) // directional (both > 0.dp)
 Modifier.blur(blurRadiusSpec = BlurRadiusSpec.verticalGradient(startRadius = 0.dp, endRadius = 8.dp), edgeTreatment = BlurredEdgeTreatment(RoundedCornerShape(24.dp))) // or horizontalGradient
-Modifier.blur(blurRadiusSpec = BlurRadiusSpec.verticalGradient(stops = listOf(BlurStop(0f, 18.dp), BlurStop(0.24f, 8.dp), BlurStop(0.42f, 0.dp), BlurStop(0.58f, 0.dp), BlurStop(0.76f, 8.dp), BlurStop(1f, 18.dp))), edgeTreatment = BlurredEdgeTreatment.Rectangle) // multi-stop (desktop: Rectangle on bounded pane)
+Modifier.blur(blurRadiusSpec = BlurRadiusSpec.verticalGradient(stops = listOf(BlurStop(0f, 18.dp), BlurStop(0.24f, 8.dp), BlurStop(0.42f, 0.dp), BlurStop(0.58f, 0.dp), BlurStop(0.76f, 8.dp), BlurStop(1f, 18.dp))), edgeTreatment = BlurredEdgeTreatment.Rectangle) // multi-stop (large: Rectangle on bounded pane)
 Modifier.blur { blurRadiusSpec = BlurRadiusSpec.linearGradient(DpOffset.Zero, DpOffset(size.width, size.height), stops = listOf(BlurStop(0f, 0.dp), BlurStop(0.5f, 0.dp), BlurStop(0.75f, 14.dp), BlurStop(1f, 28.dp))); edgeTreatment = BlurredEdgeTreatment(RoundedCornerShape(24.dp)) } // BlurScope: also radialGradient, uniform, shader
 
 // Text Fields & Search (state-based TextFieldState; SecureTextField / OutlinedSecureTextField for passwords)
@@ -89,7 +89,7 @@ TextField(state = rememberTextFieldState(), label = { Text(...) }, shape = TextF
 OutlinedTextField(state = rememberTextFieldState(), label = { Text(...) }, shape = OutlinedTextFieldDefaults.roundedShape, colors = OutlinedTextFieldDefaults.tonalColors(), labelPosition = TextFieldLabelPosition.Inside())
 OutlinedSecureTextField(state = rememberTextFieldState(), label = { Text("Password") }) // or SecureTextField(...)
 val searchState = rememberSearchBarState(); SearchBar(state = searchState, inputField = { SearchBarDefaults.InputField(textFieldState = rememberTextFieldState(), searchBarState = searchState, onSearch = {}) })
-ExpandedDockedSearchBarWithGap(state = searchState, inputField = { ... }) { ... } // tablet; phone: ExpandedFullScreenContainedSearchBar(...)
+ExpandedDockedSearchBarWithGap(state = searchState, inputField = { ... }) { ... } // expanded/large; compact: ExpandedFullScreenContainedSearchBar(...)
 AppBarWithSearch(state = searchState, inputField = { ... })
 
 // Sheets, Scrim, Carousels & Tooltips
@@ -128,11 +128,11 @@ ConfirmationDialog(visible = ..., onDismissRequest = {}, curvedText = { confirma
 
 ## First-Pass Check Rules
 
-1. `line-length`: cap reading text, `Card`, and `ListItem` panes to `Modifier.widthIn(max = 420.dp)` at tablet/desktop widths (`<= 60` chars/line).
+1. `line-length`: cap reading text, `Card`, and `ListItem` panes to `Modifier.widthIn(max = 420.dp)` at expanded/large widths (`<= 60` chars/line).
 2. `contrast`: use `onSurface` or `onSurfaceVariant` for text on surfaces, never `outline` or `outlineVariant` (`>= 4.5:1` body, `>= 3:1` large).
 3. `primary-largest`: tag one CTA with `Modifier.testTag("ad:primary")` and size its height `>=` peer buttons/chips (`EdgeButtonSize.Medium` or `Large` on Wear when paired with chips).
 4. `fonts`: follow `BundledFont` role limits above and use `bundledFontFamily(BundledFont.GoogleSansCode)` for inline numerals on Body/Label.
-5. `overflow` & `label-truncated`: keep button/chip/nav labels short (1 to 2 words, single line) and avoid unwrapped multi-badge rows on foldable panes (`FlexBox(config = { wrap(FlexWrap.Wrap); gap(8.dp) })` or compact counts).
+5. `overflow` & `label-truncated`: keep button/chip/nav labels short (1 to 2 words, single line) and avoid unwrapped multi-badge rows on medium panes (`FlexBox(config = { wrap(FlexWrap.Wrap); gap(8.dp) })` or compact counts).
 6. `semantics`: tag section headings with `Modifier.semantics { heading() }`; on toggling/selecting rows lift interaction to the row (`Modifier.toggleable`/`selectable` with `role`, `SegmentedListItem`'s `checked`/`selected` overloads, or `SegmentedListItem(onClick = ...)` with `Modifier.semantics { role = Role.Switch; toggleableState = ToggleableState(checked) }`) and pass `null` to the child `Switch`/`Checkbox`/`RadioButton`.
 7. `fields`: build text fields and `SearchBarDefaults.InputField` on `TextFieldState` (`rememberTextFieldState()`); use `SecureTextField` or `OutlinedSecureTextField` for passwords (never value-based `onValueChange` or `PasswordVisualTransformation`).
 8. `visibility` & `blur`: show/hide with `AnimatedVisibility`, `AnimatedContent`, or `if` (never `alpha = 0f` alone); apply `Modifier.blur` only to the blurred layer (`Image`, `LazyColumn`, or `Canvas`) and back text over blurred photos with a tonal `Surface` or gradient scrim.

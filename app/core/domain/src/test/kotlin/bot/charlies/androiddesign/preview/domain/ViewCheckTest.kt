@@ -16,7 +16,7 @@ class ViewCheckTest {
   private fun treeOf(vararg findings: Finding) =
     LayoutTree(
       screen = "plates",
-      view = Views.Light,
+      view = Views.Compact,
       nodes = listOf(node("root", "Scaffold", w = 411f)),
       findings = findings.toList(),
     )

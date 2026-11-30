@@ -29,8 +29,8 @@ REVISIONS = (
     (
         'Layout shift (Editorial split)',
         'In the "Editorial split" direction, turn the featured dish card into a split horizontal hero '
-        'on tablet and desktop widths (photo on the left, title, subtitle, and primary button on the right) '
-        'while keeping the stacked vertical hero on phone and foldable widths.',
+        'on expanded and large widths (photo on the left, title, subtitle, and primary button on the right) '
+        'while keeping the stacked vertical hero on compact and medium widths.',
     ),
     (
         'Typography emphasis (Editorial split)',
@@ -46,13 +46,13 @@ REVISIONS = (
     (
         'Theme and contrast adjustment (shared)',
         'Shift the board seed color from warm terracotta to deep forest olive (#3F6240 / 0xFF3F6240L) with '
-        'PaletteVariant.TonalSpot in designBoard(...), and confirm light and dark views pass '
+        'PaletteVariant.TonalSpot in designBoard(...), and confirm light and dark brightnesses pass '
         'contrast checks.',
     ),
     (
         'Layout shift (Quick pantry)',
         'In the "Quick pantry" direction, make the filter chip row horizontally scrollable and arrange the dish '
-        'rows in a two-column layout on foldable, tablet, and desktop widths while staying single-column on phone.',
+        'rows in a two-column layout on medium, expanded, and large widths while staying single-column on compact.',
     ),
     (
         'Targeted element tweak (Quick pantry)',
@@ -61,8 +61,8 @@ REVISIONS = (
     ),
     (
         'Adaptive fix (Editorial split detail pane)',
-        'In the "Editorial split" detail pane, show the Ingredients card and Steps card side by side on tablet '
-        'and desktop widths (keeping each card capped to 420 dp max width so line length stays under 60 chars) '
+        'In the "Editorial split" detail pane, show the Ingredients card and Steps card side by side on expanded '
+        'and large widths (keeping each card capped to 420 dp max width so line length stays under 60 chars) '
         'while stacking them vertically on narrower widths.',
     ),
     (
@@ -78,7 +78,7 @@ REVISIONS = (
     ),
     (
         'Final polish and full verification',
-        'Tighten spacing rhythm across both directions, verify every view (light, dark, foldable, tablet, desktop) '
+        'Tighten spacing rhythm across both directions, verify every default target (compact light/dark, medium, expanded, large) '
         'passes all checks with zero error findings, and inspect the final renders.',
     ),
 )
@@ -130,7 +130,7 @@ def first_turn_prompt(out_dir, revision_text, total_turns):
 
 def followup_turn_prompt(turn_number, total_turns, title, revision_text):
     verify = (
-        'run ONE unscoped `android-design-preview check` across all views and open its returned `light` and `desktop` PNGs'
+        'run ONE unscoped `android-design-preview check` across all views and open its returned `compact` and `large` PNGs'
         if turn_number == total_turns
         else 'run ONE scoped `android-design-preview check` on the single changed direction, screen (if multiple), and view, and open that single returned PNG to verify the visual change'
     )

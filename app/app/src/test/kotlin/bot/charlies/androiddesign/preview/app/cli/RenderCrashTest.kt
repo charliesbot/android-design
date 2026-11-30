@@ -7,6 +7,7 @@ import bot.charlies.androiddesign.preview.app.server.WorkerBatchResult
 import bot.charlies.androiddesign.preview.app.server.WorkerFrame
 import bot.charlies.androiddesign.preview.app.server.WorkerTargetOutput
 import bot.charlies.androiddesign.preview.domain.image.FastPngEncoder
+import bot.charlies.androiddesign.preview.model.Brightness
 import bot.charlies.androiddesign.preview.model.DirectionMeta
 import bot.charlies.androiddesign.preview.model.LayoutTree
 import bot.charlies.androiddesign.preview.model.OverlayMeta
@@ -51,11 +52,15 @@ class RenderCrashTest {
           ),
         views = PhoneSurface.views,
         targetBuilder = { target ->
-          val view = Views.byName(target.viewName) ?: Views.Light
+          val baseView = Views.byName(target.viewName) ?: Views.Compact
+          val brightness =
+            if (target.darkOverride == true || baseView.dark) Brightness.Dark else Brightness.Light
+          val view = baseView.withBrightness(brightness)
           WorkerTargetOutput(
             direction = target.direction,
             screen = target.screen,
             viewName = target.viewName,
+            brightness = brightness,
             overlayId = target.overlayId,
             renderMs = 5L,
             tree =
@@ -75,7 +80,7 @@ class RenderCrashTest {
         targets: List<WorkerRenderTarget>,
         stageRoot: Path,
       ): WorkerBatchResult {
-        if (targets.any { it.screen == "detail" && it.viewName == "dark" }) {
+        if (targets.any { it.screen == "detail" && it.darkOverride == true }) {
           error("boom\nsecond line")
         }
         return real.renderTargets(entry, targets, stageRoot)
@@ -142,8 +147,6 @@ class RenderCrashTest {
               source.toString(),
               "--out",
               out.toString(),
-              "--views",
-              "light,dark",
               "--screens",
               "home,detail",
             ),
@@ -159,18 +162,30 @@ class RenderCrashTest {
       assertEquals(ExitCode.FINDINGS_FAILED, code)
       assertEquals(
         listOf(
-          "home/light",
-          "home/dark",
-          "home+info/light",
-          "home+info/dark",
-          "detail/light",
-          "detail/dark",
+          "home/compact/light",
+          "home/compact/dark",
+          "home/medium/light",
+          "home/expanded/light",
+          "home/large/light",
+          "home+info/compact/light",
+          "home+info/compact/dark",
+          "home+info/medium/light",
+          "home+info/expanded/light",
+          "home+info/large/light",
+          "detail/compact/light",
+          "detail/compact/dark",
+          "detail/medium/light",
+          "detail/expanded/light",
+          "detail/large/light",
         ),
-        report.renders.map { "${it.screen}/${it.view}" },
+        report.renders.map { "${it.screen}/${it.view}/${it.brightness.wire}" },
       )
       val broken =
         report.renders.single { !it.pass && it.failures.any { f -> "render-error" in f } }
-      assertEquals("detail/dark", "${broken.screen}/${broken.view}")
+      assertEquals(
+        "detail/compact/dark",
+        "${broken.screen}/${broken.view}/${broken.brightness.wire}",
+      )
       assertEquals(listOf("render-error: boom"), broken.failures)
       assertNull(broken.png)
       assertNull(broken.tree)
@@ -178,7 +193,7 @@ class RenderCrashTest {
       for (entry in report.renders - broken) {
         assertTrue(Files.size(out.resolve(assertNotNull(entry.png))) > 1000, entry.toString())
       }
-      assertTrue("detail/dark: render-error: boom" in err.toString(), err.toString())
+      assertTrue("detail/compact/dark: render-error: boom" in err.toString(), err.toString())
     } finally {
       dir.toFile().deleteRecursively()
     }
