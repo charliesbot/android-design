@@ -33,8 +33,8 @@ fun WearAppTheme(content: @Composable () -> Unit) {
 
 - **Build from black, dark theme only:** Wear OS uses only dark theme. Keep the `background` role pure black; color lives inside components, never as a tinted page. Container roles are fills, never text or icon colors.
 - Dynamic themes derive from two watch-face seed colors (primary and tertiary) and meet WCAG AAA. Pair only `X` with `onX`.
-- Roles: `Primary` (main action, edge button), `PrimaryDim` (distinct, lower demand), `Secondary` (supporting dense UI), `Tertiary` (standout feedback, goal reached), `ErrorDim` (emergencies, stop).
-- Fill only the primary action ([Primary action](#primary-action)); keep supporting actions and cards in neutral or container roles (`SecondaryContainer`, `PrimaryDim`).
+- Roles: `primary` (main action, edge button), `primaryDim` (distinct, lower demand), `secondary` (supporting dense UI), `tertiary` (standout feedback, goal reached), `errorDim` (emergencies, stop).
+- Fill only the primary action ([Primary action](#primary-action)); keep supporting actions and cards in neutral or container roles (`secondaryContainer`, `primaryDim`).
 - Color carries meaning: red for errors, green for success.
 
 ## Typography
@@ -61,7 +61,7 @@ One prominent action per screen, filled `primary`:
 
 - **Scrolling screens:** usually the **edge button** at the bottom of the list, taking either a short glanceable label or a single clear icon (never both).
 - **Non-scrolling screens:** an edge button when space allows, otherwise one filled icon button among lower-emphasis neighbors (`tonal`, `outlined`, or child buttons; stack multiple bottom actions or use a two-icon button group).
-- **Recommended pairings:** Primary + PrimaryDim (main plus complementary), PrimaryDim + Tertiary (highlight plus feedback), Primary + SecondaryContainer (main leads, rest recedes), or Tertiary + Primary + SecondaryContainer when there is no single main action.
+- **Recommended pairings:** `primary` + `primaryDim` (main plus complementary), `primaryDim` + `tertiary` (highlight plus feedback), `primary` + `secondaryContainer` (main leads, rest recedes), or `tertiary` + `primary` + `secondaryContainer` when there is no single main action.
 
 ## Expressive components
 

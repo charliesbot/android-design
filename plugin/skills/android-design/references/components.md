@@ -91,8 +91,10 @@ Rules for both (`HorizontalFloatingToolbar`, `VerticalFloatingToolbar`, `Flexibl
 
 ### Navigation bar and rail
 
-- **Bar:** `ShortNavigationBar` + `ShortNavigationBarItem(iconPosition = NavigationItemIconPosition.Top)` (`Start` on medium windows) for 3 to 5 top destinations on compact/small tablets (use tabs for fewer than 3; omit on desktop). Always show 1 to 2 word single-line labels, fixed positions, filled icon for active; keep FAB above, never over, the bar; skip swiping between destinations and scroll to top on reselect.
-- **Rail:** `WideNavigationRail(state = rememberWideNavigationRailState())`, `WideNavigationRailItem(railExpanded = ...)`, `ModalWideNavigationRail` for 3 to 7 destinations on medium+ windows, leading edge outside panes (expanded rail replaces the deprecated navigation drawer). Use `NavigationSuiteScaffold` to swap bar and rail automatically; keep one navigation component per screen.
+For which component each breakpoint uses (`ShortNavigationBar`, `WideNavigationRail`, `NavigationSuiteScaffold`), read [layout.md, Navigation by size](layout.md#navigation-by-size).
+
+- **Bar:** 3 to 5 top destinations on compact/small tablets (use tabs for fewer than 3; omit on desktop). Always show 1 to 2 word single-line labels, fixed positions, filled icon for active; keep FAB above, never over, the bar; skip swiping between destinations and scroll to top on reselect.
+- **Rail:** `WideNavigationRail(state = rememberWideNavigationRailState())`, `WideNavigationRailItem(railExpanded = ...)`, `ModalWideNavigationRail` for 3 to 7 destinations on medium+ windows, leading edge outside panes (expanded rail replaces the deprecated navigation drawer). Keep one navigation component per screen.
 
 ### Tabs
 
@@ -187,4 +189,4 @@ Use Material Symbols in one style (outlined, rounded, or sharp) app-wide:
 2. Remove `android:tint="?attr/colorControlNormal"` from `<vector>` (keeping `>`) so Compose `Icon` applies color.
 3. Draw with `Icon(painterResource(R.drawable.ic_favorite), contentDescription = "Like", tint = ...)`, leaving `tint` at `LocalContentColor` inside components so **role pairs** stay intact.
 
-Treat `material-icons-extended` (frozen at 1.7.8) as prototype-only; production code uses Material Symbols drawables. Read [references/component-snippets.md](component-snippets.md) when writing production Compose code.
+Treat `material-icons-extended` (frozen at 1.7.8) as prototype-only; production code uses Material Symbols drawables.

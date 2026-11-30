@@ -70,7 +70,11 @@ FloatingActionButtonMenu(
     button = {
         ToggleFloatingActionButton(checked = open, onCheckedChange = { open = it }) {
             val icon = if (checkedProgress > 0.5f) Icons.Rounded.Close else Icons.Rounded.Add
-            Icon(icon, contentDescription = null, modifier = Modifier.animateIcon({ checkedProgress }))
+            Icon(
+                icon,
+                contentDescription = if (open) "Close menu" else "Add",
+                modifier = Modifier.animateIcon({ checkedProgress }),
+            )
         }
     },
 ) {

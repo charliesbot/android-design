@@ -5,7 +5,7 @@ Read this only after the user approves a direction in `design/<slug>.explore.kt`
 ## 1. Map the app target and theme
 
 - Inspect the target project's module structure (`:app`, `:feature:*`, `:core:designsystem`), navigation graph, ViewModel/state holders, and Compose Material 3 version.
-- Port shared tokens (`DESIGN.md` + `designBoard` `seed`, `variant`, and `brandFont`) into the app's theme (`MaterialExpressiveTheme` + `MotionScheme.expressive()` on phone/tablet/desktop; Wear Material 3 `MaterialTheme` + `AppTheme` on Wear OS). Keep Google Sans Flex for plain text and at most one bundled brand face for Display, Headline, and Title Large.
+- Port shared tokens (`DESIGN.md` + `designBoard` `seed`, `variant`, and `brandFont`) into the app's theme (`MaterialExpressiveTheme` + `MotionScheme.expressive()` on phone/tablet/desktop; Wear Material 3 `MaterialTheme` on Wear OS). Keep Google Sans Flex for plain text and at most one bundled brand face for Display, Headline, and Title Large.
 
 ## 2. Move composables and replace kit helpers
 
