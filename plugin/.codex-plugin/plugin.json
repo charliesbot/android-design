@@ -1,6 +1,6 @@
 {
   "name": "android-design",
-  "version": "0.7.5",
+  "version": "0.7.6",
   "description": "Material 3 Expressive design judgment and live Compose board explorations for Android phone, foldable, tablet, desktop, and Wear OS screens.",
   "skills": "./skills/"
 }
