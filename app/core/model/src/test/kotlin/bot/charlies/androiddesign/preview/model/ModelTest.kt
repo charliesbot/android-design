@@ -94,7 +94,7 @@ class ModelTest {
       Views.all.map { it.name },
     )
     assertEquals(
-      ViewSpec("foldable", Device.Foldable, 704, 933, false, SizeClass.Medium),
+      ViewSpec("foldable", Device.Foldable, 802, 802, false, SizeClass.Medium),
       Views.Foldable,
     )
     assertTrue(Views.Dark.dark && Views.Dark.device == Device.Phone)

@@ -78,7 +78,7 @@ def prepare(case, case_dir):
 # covers, and how to read its layout summaries. Phone-size cases cover the window size classes; Wear cases cover the two round watches.
 SURFACE_PROMPT = {
     'phone': {
-        'TARGET': 'The screen must work and adapt across phone (411x923), foldable (704x933), tablet (1280x800), and desktop (1920x1080) windows, in light and dark, using `designBoard(...)` and `androidx.compose.material3.*`.',
+        'TARGET': 'The screen must work and adapt across phone (411x923), foldable (802x802), tablet (1280x800), and desktop (1920x1080) windows, in light and dark, using `designBoard(...)` and `androidx.compose.material3.*`.',
         'VIEWS': 'all five views',
         'RENDER_VIEWS': '`light` and `desktop`',
         'LAYOUT': "Read each view's `layout` summary in `android-design-preview check`. Confirm larger views reveal what your adaptation answer promised rather than rearranging phone content, verify `colors` has one strong fill, and open and inspect the returned `light` and `desktop` PNG paths once checks pass.",
