@@ -56,6 +56,7 @@ Moving up a breakpoint, ask five questions (reflowing controls and revealing con
 ## Density and text
 
 - Density is a user choice, never an automatic breakpoint change; keep menus, dialogs, and snackbars at standard density.
+- Wrap text by default so glyphs never clip or collapse to zero width; give containers enough width or line budget, and ellipsize only when full text is reachable (tooltip, link, or expanded view).
 
 ## Grids and max widths
 

@@ -9,7 +9,7 @@ description: >
 
 # Visual design exploration
 
-Follow `android-design` for every design decision: design questions, **emphasis budget**, **role pairs**, **reveal, not stretch**, components, theming, layout, and visual criteria. This skill owns the exploration loop and chat workflow. Phone, foldable, tablet, desktop, and Wear OS app screens are in scope; Wear tiles, watch faces, and widgets are out of scope.
+Follow `android-design` for every design decision: design questions, **emphasis budget**, **role pairs**, **reveal, not stretch**, components, theming, layout, and visual criteria. This skill owns the exploration loop and chat workflow.
 
 ## Tooling
 
@@ -20,13 +20,15 @@ Run `android-design-preview` from the shell (`android-design-preview <command> -
 
 ## 1. Brief
 
-When an app exists, read its relevant screens, theme, assets, and any `DESIGN.md` and `design/*.explore.kt` first. Answer `android-design`'s seven design questions in your reply before writing code:
+When an app exists, read its relevant screens, theme, assets, and any `DESIGN.md` and `design/*.explore.kt` first. Answer `android-design`'s seven design questions before writing code (include them in your reply when running the full exploration in one turn):
 
 - Pick one seed color from the brand or subject (a dish, an album, a trip), never the default `#6750A4`.
 - Name the three or more layered tactics for any hero moment.
 - Keep app code and dependencies unchanged.
 - Use representative, non-sensitive data and assets. Use image generation only for files inside `design/assets/`, never as a substitute for a Compose board.
 - For alternatives, place multiple `direction("...")` blocks inside one `.explore.kt` file so they compare side by side, each a distinct composition rather than a recoloring.
+
+Done when all seven design questions, seed color, and hero tactics (if any) are decided.
 
 ## 2. Write
 
@@ -35,13 +37,13 @@ Work in the app's repository root or the folder the user names; write outside th
 - Keep board tokens on `designBoard(seed = ..., variant = ..., brandFont = ...)` (or `wearBoard(seed = ...)`). Read any existing `DESIGN.md` as a constraint without editing it until the user approves a direction (step 6).
 - Author `design/<slug>.explore.kt` (`design/<slug>-wear.explore.kt` for Wear OS using `wearBoard(...)`).
 - Read [references/compose-signatures.md](references/compose-signatures.md) for pinned Material 3 Expressive, Wear M3, and Exploration Kit signatures.
-- Follow the kit rules: tag the single primary CTA with `Modifier.testTag("ad:primary")`; use `MaterialTheme.colorScheme.*` **role pairs** (no raw `Color(...)` hex literals or `.copy(alpha = ...)` in screen code); use `SymbolIcon(...)` and `designPainter("assets/...")`; author one adaptive screen (`listDetail`, `supportingPane`, or `BoxWithConstraints`) instead of duplicating per-breakpoint screens (aim for ~150 to 300 lines per direction).
+- Follow the kit rules: tag the single primary CTA with `Modifier.testTag("ad:primary")`; keep **role pairs** strict; use `SymbolIcon(...)` and `designPainter("assets/...")`; author one adaptive screen (`listDetail`, `supportingPane`, or `BoxWithConstraints`) instead of duplicating per-breakpoint screens (aim for ~150 to 300 lines per direction).
 
-Done when `design/<slug>.explore.kt` compiles cleanly with all requested `direction(...)` blocks and kit rules applied.
+Done when `design/<slug>.explore.kt` is written with all requested `direction(...)` blocks and kit rules applied.
 
 ## 3. Iterate and check
 
-Every `check` writes PNGs on disk and returns their paths in `images`, plus `boardUrl`, layout summaries, and findings (each with a fix `hint` and `reference` anchor in `android-design/references/`). Read a reference section when a finding points to it instead of pre-reading every reference file.
+Every `check` compiles the board, writes PNGs on disk, and returns their paths in `images`, plus `boardUrl`, layout summaries, and findings (each with a fix `hint` and `reference` anchor in `android-design/references/`). Read a reference section when a finding points to it instead of pre-reading every reference file.
 
 1. **First draft (full check):** run `android-design-preview check <file>` (unscoped) to check every direction, screen, overlay, and view (`light`, `dark`, `foldable`, `tablet`, `desktop`, or `watch` and `watch-large` on Wear).
 2. **Targeted fixes (scoped loop):** edit the file, then run one bare `android-design-preview check <file> --direction <d> --view <v>` (add `--screen <s>` when a direction has multiple screens) for the single direction and view you changed. Keep each shell call to a single bare command (never pipe, chain, or loop across views during iteration). Scoped checks always return a 1x PNG path whether findings pass or fail. Call `android-design-preview tree <file> --direction <d> --view <v>` only when a finding needs exact bounds or `file:line`.
@@ -66,7 +68,7 @@ Run `android-design-preview open <file>` on interactive runs (or share `boardUrl
 
 ## 6. Approve, port, or delete
 
-- **Record the approved direction:** when the user approves a direction, write its seed, scheme variant, and brand font into `DESIGN.md` at the repo root (create it when missing; update only those shared defaults).
+- **Record the approved direction:** when the user approves a direction, read [references/design-md.md](references/design-md.md) and write its seed, scheme variant, and brand font into `DESIGN.md` at the repo root (create it when missing; update only those shared defaults).
 - **Explore-only:** after recording `DESIGN.md`, approval ends the task; leave app source code untouched.
 - **Build / port:** once the user approves a direction for implementation, read [references/porting.md](references/porting.md) and follow the host project's planning, branch, verification, and review workflow.
 - **Delete:** remove `design/<slug>.explore.kt` (or `-wear.explore.kt`) when asked; keep `DESIGN.md` unless asked to remove it too.

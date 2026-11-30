@@ -5,7 +5,7 @@ Read this when `android-design-preview` cannot be found (neither on `PATH` nor b
 ## Prerequisites
 
 - **macOS or Linux** (Windows is unsupported)
-- **Java 21+** (JDK on `PATH`, `JAVA_HOME`, `/usr/libexec/java_home -v 21`, or Android Studio's bundled JBR)
+- **Java 21+** (JDK on `PATH`, `JAVA_HOME`, `/usr/libexec/java_home -v 21+`, or Android Studio's bundled JBR)
 - **Android SDK** (`ANDROID_HOME` or `ANDROID_SDK_ROOT`) and **`git`**
 - **Optional for `open --live`:** `adb` and an Android emulator (`android` CLI) or USB device, needed only for opt-in live interaction (`start`, `check`, `tree`, `render`, and plain `open` never boot or contact a device)
 
@@ -31,6 +31,6 @@ network_access = true
 writable_roots = ["~/.cache/android-design-preview", "~/.gradle"]
 ```
 
-## Local development override
+## Local development override (contributors only)
 
 To run against a local checkout (`./gradlew :host:exportBootstrap`), set `ANDROID_DESIGN_PREVIEW_SRC` to the repository root path (`<path-to-repo>`), or run `./scripts/install_local_plugin.sh` from your clone to run `:host:exportBootstrap` and link `app/` into `~/.cache/android-design-preview/<version>/src/app`.

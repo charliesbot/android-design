@@ -5,7 +5,7 @@
     {
       "name": "android-design",
       "version": "0.7.4",
-      "description": "Material 3 Expressive design judgment and live Compose board explorations for Android phone, tablet, desktop, and Wear OS screens.",
+      "description": "Material 3 Expressive design judgment and live Compose board explorations for Android phone, foldable, tablet, desktop, and Wear OS screens.",
       "source": "./plugin"
     }
   ]

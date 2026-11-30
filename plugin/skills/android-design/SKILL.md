@@ -14,7 +14,7 @@ Material 3 Expressive design decisions for Jetpack Compose.
 
 Three ideas govern every screen. **Emphasis budget**: rank what the screen is for, then spend scale, fill, color contrast, shape, type, containment, and motion on the primary goal, less on secondary goals, and almost none on the rest (uniform emphasis creates a **template**). **Role pairs**: color strictly through `X` / `onX` pairs (and `onSurfaceVariant` for lower emphasis), keeping raw hex literals and `.copy(alpha = ...)` out of screen code. **Reveal, not stretch**: larger windows reveal a second pane, expanded rail, or more detail instead of stretching phone UI wider.
 
-Defaults can bend when the direction justifies it; all other rules hold.
+Rules marked `(default)` can bend when the direction justifies it; all other rules hold.
 
 **Surfaces.** Phone, tablet, desktop, and Wear OS app screens. For Wear OS, read [references/wear-os.md](references/wear-os.md) first (it overrides this file where they differ); use `wear-compose-m3` for scaffolding and migration. Wear tiles, watch faces, and home screen widgets belong to `wear-widgets` and Glance skills.
 
@@ -22,9 +22,8 @@ Defaults can bend when the direction justifies it; all other rules hold.
 
 1. **Route** the request: proposal first, or straight to code ([Route](#route)).
 2. **Answer the [design questions](#design-questions)** in your reply before any code.
-3. **[Compose the screen](#compose-the-screen)** from those answers.
-4. **Build** with the [reference](#reference) below until the screen compiles and renders.
-5. **Run the [screen check](#screen-check)** on the rendered result.
+3. **Build** with [composition guidance](#compose-the-screen) and the [reference](#reference) below until the screen compiles and renders.
+4. **Run the [screen check](#screen-check)** on the rendered result.
 
 ### Route
 
@@ -51,10 +50,10 @@ Components come last; compose from direction and content first:
 1. **One element leads.** Pick what fills the most space (content, primary control, or key summary) and surround it with empty space to focus attention.
 2. **Space follows rank.** Give the lead scale, ample space, and the brightest surface mapping; pack supporting data compactly; put tertiary details at edges or behind a tap.
 3. **Type can be the structure.** Anchor editorial moments with a card-free display title or numeral shaped by weight, size, color, and spacing.
-4. **Group deliberately by spacing or containers.** Proximity and alignment keep flowing lists open; containers and surface steps group units that read or tap together. On action-list screens (habits, inbox), gather actionable items under one heading and container group, and put completed items as plain rows under their own heading so contained and flat rows stay grouped rather than alternating.
+4. **Group deliberately by spacing or containers.** Proximity and alignment keep flowing lists open; containers and surface steps group units that read or tap together.
 5. **Vary form by information type.** Match grid to content: hierarchical for editorial/detail, modular for equal items, column for flowing lists ([references/layout.md](references/layout.md)). Vary container forms across groups to avoid the template look.
 6. **Let content set color.** When an image or subject leads, derive screen color from it ([Color](#color)) instead of adding unrelated accents.
-7. **Focus with surface blur (optional).** For photo depth of field, motion streaks, progressive photo-hero blur, sharp-center bands on scrolling lyrics, scales, pickers, or carousels, radial spotlights, or shader masks, read [blur](references/theming.md#blur-shadows-and-gradients).
+7. **Focus with surface blur (optional).** For photo depth of field, motion streaks, progressive photo-hero blur, sharp-center bands on scrolling lyrics, scales, pickers, or carousels, radial spotlights, or shader masks, read [references/blur.md](references/blur.md).
 
 For shipped examples (metric card, editorial header, pill hero control), read [references/components.md](references/components.md#patterns-from-shipped-expressive-apps) after choosing the composition.
 
@@ -62,7 +61,7 @@ For shipped examples (metric card, editorial header, pill hero control), read [r
 
 For an exploration, run `android-design-explore`'s Check step instead of rendering here.
 
-**Visual gate:** judge the rendered screen, not the code. Render via `compose-preview` (or `compose-ui-builder` for UI Builder outputs). If rendering is unavailable or fails, report `"visual quality unverified"` and point to this repo's README setup instead of guessing from code. Verify every item:
+**Visual gate:** judge the rendered screen, not the code. Render via `compose-preview` (or `compose-ui-builder` for UI Builder outputs). If rendering is unavailable or fails, report `"visual quality unverified"` and tell the user how to configure `compose-preview` (or `android-design-explore`'s `references/setup.md` for explorations) instead of guessing from code. Verify every item:
 
 - Does the eye land on the primary goal immediately?
 - Does every expressive choice serve the direction?
@@ -74,7 +73,7 @@ For an exploration, run `android-design-explore`'s Check step instead of renderi
 
 Fix the largest mismatch and re-capture; for stateful screens, also capture the alternate state that changes emphasis or layout. Stop after two fix rounds and report what remains.
 
-**Code gate** (every item checked):
+**Code gate** (every item checked; for Wear OS screens, apply [references/wear-os.md](references/wear-os.md) overrides for theme, Roboto Flex, and Wear components):
 - [ ] `MaterialExpressiveTheme` with chosen color source, Google Sans Flex for plain text, and at most one bundled brand face on Display, Headline, and Title Large.
 - [ ] Components from the right column of [Components](#components).
 - [ ] **Role pairs** only: zero raw hex colors, zero `.copy(alpha = ...)`.
@@ -87,7 +86,7 @@ Fix the largest mismatch and re-capture; for stateful screens, also capture the 
 
 ### Theme setup
 
-Wrap the app in `MaterialExpressiveTheme` with `MotionScheme.expressive()`, the chosen color scheme, and the type scale from [Typography](#typography). Requires `androidx.compose.material3:material3` **1.5.0** or later (Compose BOM `2026.11.01`). Read [references/theming.md](references/theming.md) for theme code, toolchain requirements, opt-in APIs, seed schemes, type voices, shape morphing, motion specs, blur, shadows, and spacing.
+Wrap the app in `MaterialExpressiveTheme` with `MotionScheme.expressive()`, the chosen color scheme, and the type scale from [Typography](#typography). Requires `androidx.compose.material3:material3` **1.5.0** or later (Compose BOM `2026.11.01`). Read [references/theming.md](references/theming.md) for theme code, toolchain requirements, opt-in APIs, seed schemes, type voices, shape morphing, and motion specs; read [references/blur.md](references/blur.md) for blur, shadows, and gradients.
 
 ### Emphasis and hierarchy
 
@@ -96,7 +95,7 @@ Worked example across four screens: [references/components.md](references/compon
 - **Size is relative:** start the primary CTA at default size with the strongest fill (small button; medium FAB by default) and grow only enough to lead peer actions (content like a summary card or list row can be larger). Grouped actions share one size by default, with the primary leading by fill, width, or shape. Reserve XL for control-led hero screens (player, breathing session). Keep button labels to 1 to 3 words on a single line; give more room or step down a size across breakpoints so labels stay unclipped.
 - **Placement:** put the key action where hands and eyes already are (low in vertical flow or above the keyboard) based on the interaction and content space (default).
 - **Color contrast across roles:** keep the strongest fill on the primary action only; secondary actions use tonal or standard, and toggles show state via filled icon or tonal container. Use `primary` for the main action, `secondary` / `secondaryContainer` for supporting controls, and `tertiary` for status or accents.
-- **Summaries support the task:** on action-list screens, keep actionable rows in clear containers, let completed items recede (quieter color, surface container or flat row), and reserve selection highlights for user choice rather than completion.
+- **Summaries support the task:** on action-list screens (habits, inbox), gather actionable items under one heading and container group, let completed items recede as plain rows under their own heading (quieter color, surface container or flat row), and reserve selection highlights for user choice rather than completion.
 - **Order of work:** establish hierarchy first (size, color, spacing, placement, containment), then layer unique emphasis (shape, scale, morph).
 
 ### Hero moments and restraint
@@ -114,7 +113,7 @@ Read [references/theming.md](references/theming.md#color-schemes) for scheme gen
 - **Color source:** Dynamic (wallpaper) for personalization; Brand via Material Theme Builder or MaterialKolor at default `TonalSpot` (keep `PaletteStyle.Expressive` out, since it shifts hues away from the brand); Content-based from a visible on-screen image (cap a screen at two color sources); `expressiveLightColorScheme()` only as the light fallback.
 - **Surfaces cover most of the screen:** build hierarchy with `surface`, `surfaceContainer` (navigation), and `surfaceContainerLowest` to `Highest` (brightest on the most important container). Reserve accent containers for elements with a job.
 - **Role pairs only:** pair `onX` on `X`; `onSurface`, `onSurfaceVariant`, and `primary` on surfaces; `inverseOnSurface` and `inversePrimary` on `inverseSurface` (one standout element such as a snackbar or key total). Use `outlineVariant` for dividers, `outline` for text field borders, and `onSurfaceVariant` for quieter emphasis. Keep semantic error/success colors consistent app-wide.
-- **One strong fill (default):** give saturated fill to the hero or one coherent group. Hero screens may mix two or three distinct accent container roles (`primaryContainer`, `secondaryContainer`, `tertiaryContainer`, or inverse) for key elements with distinct jobs while everything else stays on surfaces. Inspect rendered hex via `android-design-preview check` (`colors`) or `tree`.
+- **One strong fill (default):** give saturated fill to the hero or one coherent group. Hero screens may mix two or three distinct accent container roles (`primaryContainer`, `secondaryContainer`, `tertiaryContainer`, or inverse) for key elements with distinct jobs while everything else stays on surfaces.
 
 ### Typography
 
@@ -138,7 +137,7 @@ Read [references/theming.md](references/theming.md#shapes) and [shape library](r
 Read [references/theming.md](references/theming.md#motion) for spring values, API selection, and `ReducedMotionScheme`.
 
 - **Spring physics via `MotionScheme`:** use `MaterialTheme.motionScheme` instead of `tween()`. Spatial specs (position, size, rotation, corners) overshoot and settle; Effects specs (color, opacity) never overshoot. Speeds: fast (small controls), default (sheets, rails, partial screen), slow (full screen). Default to `MotionScheme.expressive()`; use `MotionScheme.standard()` for utilitarian products.
-- **Simple screen transitions:** container transform only for hero moments in shallow hierarchies; platform forward/backward for everyday hierarchy; quick fade-out then fade-in between top-level destinations (keep transitions free of lateral slides, and slide bottom sheets without fading).
+- **Simple screen transitions:** container transform only for hero moments in shallow hierarchies; platform forward/backward for everyday hierarchy; quick fade-out then fade-in between top-level destinations; slide bottom sheets without fading.
 
 ### Spacing and layout
 
@@ -173,8 +172,8 @@ Read [references/components.md](references/components.md) when choosing, writing
 ### Accessibility and writing
 
 - **Contrast and targets:** 4.5:1 small text, 3:1 large text, icons, and controls; honor system contrast ([contrast levels](references/theming.md#contrast-levels)); pair color with icon, label, or underline. Keep touch targets at least 48dp with 8dp separation.
-- **Wrapping:** wrap text by default; ellipsize only when full text is reachable (tooltip, link, expanded view).
-- **Compose semantics:** section titles take `Modifier.semantics { heading() }`. Toggle/select rows carry row-level `toggleable` or `selectable` with a `role` (or `SegmentedListItem(onClick = ...)` with `Modifier.semantics { role = Role.Switch; toggleableState = ToggleableState(checked) }` for switch rows, or its `checked` / `selected` overloads) and pass `null` as the child `Checkbox`/`Switch`/`RadioButton` callback. Rely on built-in merging on clickables, buttons, and `ListItem`. Hide decorative or repeated text via `hideFromAccessibility()`; use `clearAndSetSemantics` only when merging cannot describe the control; add semantics manually to custom `Canvas` controls.
+- **Wrapping:** wrap text by default; ellipsize only when full text is reachable (tooltip, link, expanded view) ([layout.md, Density and text](references/layout.md#density-and-text)).
+- **Compose semantics:** section titles take `Modifier.semantics { heading() }`. Toggle/select rows carry row-level `toggleable` or `selectable` with a `role` (or `SegmentedListItem`'s `checked` / `selected` overloads, or switch semantics per [components.md, Lists](references/components.md#lists)) and pass `null` as the child `Checkbox`/`Switch`/`RadioButton` callback. Rely on built-in merging on clickables, buttons, and `ListItem`. Hide decorative or repeated text via `hideFromAccessibility()`; use `clearAndSetSemantics` only when merging cannot describe the control; add semantics manually to custom `Canvas` controls.
 - **Writing:** content descriptions state purpose ("Voice search"), not appearance or role. Sentence case, second person, contractions, no periods on single-sentence labels, exclamation points only for real celebrations.
 
 ### Android conventions

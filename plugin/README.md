@@ -4,10 +4,13 @@ Material 3 Expressive design judgment (`android-design`) and live Jetpack Compos
 
 ## Prerequisites
 
-- **Node.js 18+** (runs `scripts/android-design-preview.js`)
-- **Java 17+** (system JDK or Android Studio's bundled JBR)
+- **macOS or Linux** (Windows is unsupported)
+- **Java 21+** (JDK on `PATH`, `JAVA_HOME`, or Android Studio's bundled JBR)
+- **Android SDK** (`ANDROID_HOME` or `ANDROID_SDK_ROOT`) and **`git`**
 
-## Included skills and MCP tools
+See [skills/android-design-explore/references/setup.md](skills/android-design-explore/references/setup.md) for setup details and optional `open --live` device prerequisites.
+
+## Included skills
 
 - `skills/android-design/`: design judgment, tokens, layout adaptation, and expressive components.
-- `skills/android-design-explore/`: writes `design/<slug>.explore.kt` Compose boards and checks them via `android_design_preview` (`check_design`, `get_tree`) plus the localhost HTML/CSS/SVG board (`127.0.0.1`).
+- `skills/android-design-explore/`: writes `design/<slug>.explore.kt` Compose boards and checks them via `skills/android-design-explore/scripts/android-design-preview` (`check`, `tree`, `open`).
