@@ -114,7 +114,7 @@ class LayoutlibRenderWorkerTest {
       )
       val boardData = assertNotNull(compiled.compiledData)
       assertTrue(boardData.classHash.isNotBlank())
-      assertEquals(5, compiled.boardMeta.views.size)
+      assertEquals(4, compiled.boardMeta.views.size)
       assertEquals(2, compiled.boardMeta.directions.size)
 
       val entry =
@@ -147,8 +147,14 @@ class LayoutlibRenderWorkerTest {
       val screenName = compiled.boardMeta.directions.first().startScreen
       val targets =
         listOf(
-          WorkerRenderTarget(dirName, screenName, Views.Light.name, includeFrame = true),
-          WorkerRenderTarget(dirName, screenName, Views.Dark.name, includeFrame = false),
+          WorkerRenderTarget(dirName, screenName, Views.Compact.name, includeFrame = true),
+          WorkerRenderTarget(
+            dirName,
+            screenName,
+            Views.Compact.name,
+            includeFrame = false,
+            darkOverride = true,
+          ),
         )
       val batch = worker.renderTargets(entry, targets, tmp)
       assertTrue(batch.ok, batch.error)
@@ -217,7 +223,7 @@ class LayoutlibRenderWorkerTest {
     val entry = fakeCompiledEntry(src)
     val target =
       listOf(
-        WorkerRenderTarget("Main", "home", Views.Light.name, includeFrame = false),
+        WorkerRenderTarget("Main", "home", Views.Compact.name, includeFrame = false),
       )
 
     LayoutlibRenderWorker(
@@ -261,7 +267,7 @@ class LayoutlibRenderWorkerTest {
         val firstPid = assertNotNull(worker.currentWorkerPid())
         val target =
           listOf(
-            WorkerRenderTarget("Main", "home", Views.Light.name, includeFrame = true),
+            WorkerRenderTarget("Main", "home", Views.Compact.name, includeFrame = true),
           )
         val first = worker.renderTargets(entry, target, tmp)
         assertFalse(first.ok, "Timed-out batch must return ok=false")
@@ -293,7 +299,7 @@ class LayoutlibRenderWorkerTest {
         val pid1 = assertNotNull(worker.currentWorkerPid())
         val target =
           listOf(
-            WorkerRenderTarget("Main", "home", Views.Light.name, includeFrame = false),
+            WorkerRenderTarget("Main", "home", Views.Compact.name, includeFrame = false),
           )
         val b1 = worker.renderTargets(entry, target, tmp)
         assertTrue(b1.ok, b1.error)
@@ -427,7 +433,7 @@ exit 99
               "--direction",
               dirName,
               "--view",
-              "light",
+              "compact",
             ),
             PrintStream(treeOut),
             PrintStream(ByteArrayOutputStream()),
@@ -444,7 +450,7 @@ exit 99
         bot.charlies.androiddesign.preview.app.cli
           .RenderCommand(client = client)
           .run(
-            listOf(boardFile.toString(), "--out", renderOutDir.toString(), "--views", "light"),
+            listOf(boardFile.toString(), "--out", renderOutDir.toString(), "--views", "compact"),
             PrintStream(renderOut),
             PrintStream(ByteArrayOutputStream()),
           )
@@ -473,7 +479,7 @@ exit 99
       conn.setRequestProperty("Origin", "http://127.0.0.1:${ready.record.port}")
       conn.setRequestProperty("Content-Type", "application/json; charset=utf-8")
       val screenId = assertNotNull(treeResp.screen)
-      val body = """{"direction":"$dirName","screen":"$screenId","view":"light"}""".toByteArray()
+      val body = """{"direction":"$dirName","screen":"$screenId","view":"compact"}""".toByteArray()
       conn.outputStream.use { it.write(body) }
       assertEquals(200, conn.responseCode)
       val cardResp =

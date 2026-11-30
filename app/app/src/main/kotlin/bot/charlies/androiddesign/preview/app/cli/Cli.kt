@@ -88,13 +88,13 @@ object Cli {
   private val commandUsages =
     listOf(
       "start [<dir>] [--help]",
-      "check <file> [--direction d] [--screen s] [--view v] [--design path] [--help]",
-      "tree <file> --direction d --view v [--screen s] [--overlay o] [--max-depth n] [--help]",
+      "check <file> [--direction d] [--screen s] [--view v] [--brightness light|dark] [--design path] [--help]",
+      "tree <file> --direction d --view v [--screen s] [--overlay o] [--brightness light|dark] [--max-depth n] [--help]",
       "selection <file> [--help]",
       "open [<file>] [--live] [--serial <id>] [--avd <name>] [--help]",
       "status [<file-or-dir>] [--help]",
       "stop [<file-or-dir>] [--help]",
-      "render <exploration.explore.kt> --out <dir> [--design <DESIGN.md>] [--views light,dark,...] [--screens a,b]",
+      "render <exploration.explore.kt> --out <dir> [--design <DESIGN.md>] [--views compact,medium,...] [--brightness light|dark] [--screens a,b]",
       "install [--bin-dir <dir>] [--help]",
     )
 

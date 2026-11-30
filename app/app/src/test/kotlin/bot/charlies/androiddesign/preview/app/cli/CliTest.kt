@@ -10,6 +10,8 @@ import bot.charlies.androiddesign.preview.app.server.WorkerTargetOutput
 import bot.charlies.androiddesign.preview.domain.bootstrap.BootstrapMeta
 import bot.charlies.androiddesign.preview.domain.image.FastPngEncoder
 import bot.charlies.androiddesign.preview.model.BoardMeta
+import bot.charlies.androiddesign.preview.model.Brightness
+import bot.charlies.androiddesign.preview.model.Device
 import bot.charlies.androiddesign.preview.model.DirectionMeta
 import bot.charlies.androiddesign.preview.model.LayoutTree
 import bot.charlies.androiddesign.preview.model.MaterialOverride
@@ -152,7 +154,11 @@ class CliTest {
         }
       },
       targetBuilder = { target ->
-        val view = Views.byName(target.viewName) ?: Views.Light
+        val baseView = Views.byName(target.viewName) ?: Views.Compact
+        val brightness =
+          if (baseView.device == Device.Watch) Brightness.Dark
+          else if (target.darkOverride == true) Brightness.Dark else Brightness.Light
+        val view = baseView.withBrightness(brightness)
         val tree =
           LayoutTree(
             screen = target.screen,
@@ -166,6 +172,7 @@ class CliTest {
           direction = target.direction,
           screen = target.screen,
           viewName = target.viewName,
+          brightness = brightness,
           overlayId = target.overlayId,
           renderMs = 4L,
           tree = tree,
@@ -317,9 +324,12 @@ class CliTest {
       )
       val out = dir.resolve("out")
       val result = runRender(source.toString(), "--out", out.toString())
+      val reportJson = Files.readString(out.resolve("report.json"))
       val report = readReport(out)
 
       assertTrue(report.valid, report.errors.toString())
+      assertTrue("\"brightness\": \"light\"" in reportJson, reportJson)
+      assertTrue("\"brightness\": \"dark\"" in reportJson, reportJson)
       assertEquals(15, report.renders.size, "two screens and one overlay by five views")
       assertEquals(
         setOf("plates", "plates+new_sheet", "plate_detail"),
@@ -331,8 +341,8 @@ class CliTest {
         val tree = assertNotNull(entry.tree)
         assertTrue(Files.size(out.resolve(png)) > 1000, png)
         assertTrue(Files.readString(out.resolve(tree)).contains("\"nodes\""), tree)
-        assertEquals("${entry.screen}-${entry.view}.png", entry.png)
-        assertEquals("${entry.screen}-${entry.view}.tree.json", entry.tree)
+        assertEquals("${entry.screen}-${entry.view}-${entry.brightness.wire}.png", entry.png)
+        assertEquals("${entry.screen}-${entry.view}-${entry.brightness.wire}.tree.json", entry.tree)
       }
       assertEquals(source.toAbsolutePath().normalize().toString(), report.proposal)
       assertEquals(dir.resolve("DESIGN.md").toAbsolutePath().normalize().toString(), report.design)
@@ -357,13 +367,13 @@ class CliTest {
         "--out",
         out.toString(),
         "--views",
-        "light,tablet",
+        "compact,expanded",
         "--screens",
         "plate_detail",
       )
       val report = readReport(out)
       assertEquals(
-        listOf("plate_detail/light", "plate_detail/tablet"),
+        listOf("plate_detail/compact", "plate_detail/expanded"),
         report.renders.map { "${it.screen}/${it.view}" },
       )
     } finally {
@@ -384,7 +394,7 @@ class CliTest {
           )
         }
       val outAll = dir.resolve("out-all")
-      runRender(source.toString(), "--out", outAll.toString(), "--views", "light")
+      runRender(source.toString(), "--out", outAll.toString(), "--views", "compact")
       val reportAll = readReport(outAll)
       assertTrue(reportAll.valid, reportAll.errors.toString())
       assertEquals(
@@ -398,7 +408,7 @@ class CliTest {
         "--out",
         outDetail.toString(),
         "--views",
-        "light",
+        "compact",
         "--screens",
         "plate_detail",
       )
@@ -515,13 +525,13 @@ class CliTest {
 
       assertEquals(listOf("list", "list+sure", "fixed"), report.renders.map { it.screen })
       val list = report.renders.single { it.screen == "list" }
-      assertEquals("list-watch-end.png", list.endPng)
-      assertEquals("list-watch-end.tree.json", list.endTree)
+      assertEquals("list-watch-dark-end.png", list.endPng)
+      assertEquals("list-watch-dark-end.tree.json", list.endTree)
       assertTrue(Files.size(out.resolve(assertNotNull(list.endPng))) > 1000)
 
       val sure = report.renders.single { it.screen == "list+sure" }
-      assertEquals("list+sure-watch.png", sure.png)
-      assertEquals("list+sure-watch.tree.json", sure.tree)
+      assertEquals("list+sure-watch-dark.png", sure.png)
+      assertEquals("list+sure-watch-dark.tree.json", sure.tree)
       assertTrue(Files.size(out.resolve(assertNotNull(sure.png))) > 1000)
       assertNull(sure.endPng, "nothing scrolls behind a dialog")
 
@@ -562,7 +572,7 @@ class CliTest {
         "--design",
         design.toString(),
         "--views",
-        "light",
+        "compact",
       )
       val report = readReport(out)
       assertEquals(design.toAbsolutePath().normalize().toString(), report.design)
@@ -570,7 +580,7 @@ class CliTest {
 
       Files.delete(design)
       val plain = dir.resolve("plain")
-      runRender(source.toString(), "--out", plain.toString(), "--views", "light")
+      runRender(source.toString(), "--out", plain.toString(), "--views", "compact")
       assertEquals("#6750A4", readReport(plain).theme.seed)
     } finally {
       dir.toFile().deleteRecursively()
@@ -610,6 +620,11 @@ class CliTest {
     val version = runCli("--version")
     assertEquals(ExitCode.OK, version.code)
     assertEquals(AppInfo.VERSION, version.out.trim())
+
+    val topHelp = runCli("--help")
+    assertEquals(ExitCode.OK, topHelp.code)
+    assertTrue("--brightness light|dark" in topHelp.out, topHelp.out)
+    assertTrue("--views compact,medium,..." in topHelp.out, topHelp.out)
 
     val openHelp = runCli("open", "--help")
     assertEquals(ExitCode.OK, openHelp.code)

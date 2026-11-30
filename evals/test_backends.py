@@ -178,7 +178,7 @@ class BackendTests(unittest.TestCase):
             }},
             {'type': 'item.completed', 'item': {
                 'id': 'i2', 'type': 'command_execution',
-                'command': 'android-design-preview check design/proposal.explore.kt --direction Main --view light',
+                'command': 'android-design-preview check design/proposal.explore.kt --direction Main --view compact',
                 'aggregated_output': json.dumps({'ok': False, 'valid': True, 'pass': False}),
                 'exit_code': 1, 'status': 'completed',
             }},
@@ -234,7 +234,7 @@ class BackendTests(unittest.TestCase):
                 'step_index': 4, 'state': 'DONE', 'step_type': 'tool', 'tool_name': 'run_command',
                 'tool_info': {
                     'name': 'run_command',
-                    'parameters': {'CommandLine': 'android-design-preview check design/proposal.explore.kt --direction Main --view light'},
+                    'parameters': {'CommandLine': 'android-design-preview check design/proposal.explore.kt --direction Main --view compact'},
                     'output': json.dumps({'ok': False, 'valid': True, 'pass': False}),
                 },
             }},
@@ -280,8 +280,8 @@ class BackendTests(unittest.TestCase):
         self.assertEqual(result['compile_retries'], 1)
 
     def test_agy_transcript_audit_allows_single_preview_cli_and_rejects_other_commands_or_chains(self):
-        self.assertIsNone(backends.audit_agy_shell_command('android-design-preview check design/proposal.explore.kt --direction "Editorial split" --view light'))
-        self.assertIsNone(backends.audit_agy_shell_command('android-design-preview tree design/proposal.explore.kt --direction Main --view desktop'))
+        self.assertIsNone(backends.audit_agy_shell_command('android-design-preview check design/proposal.explore.kt --direction "Editorial split" --view compact'))
+        self.assertIsNone(backends.audit_agy_shell_command('android-design-preview tree design/proposal.explore.kt --direction Main --view large'))
 
         disallowed = [
             'python3 gen.py',
@@ -325,7 +325,7 @@ class BackendTests(unittest.TestCase):
 
     def test_codex_transcript_audit_allows_readonly_and_preview_cli_and_rejects_writes_or_interpreters(self):
         allowed = [
-            'android-design-preview check design/proposal.explore.kt --direction "Editorial split" --view light',
+            'android-design-preview check design/proposal.explore.kt --direction "Editorial split" --view compact',
             '/bin/zsh -lc "cat skills/android-design/SKILL.md"',
             "/bin/zsh -lc \"sed -n '1,80p' skills/android-design/SKILL.md\"",
             'rg -n "TopAppBar|NavigationRail" skills/android-design/references/components.md',
@@ -416,7 +416,7 @@ class BackendTests(unittest.TestCase):
         events = [
             {'type': 'assistant', 'message': {'content': [
                 {'type': 'tool_use', 'id': 'u1', 'name': 'Bash', 'input': {'command': 'android-design-preview check design/proposal.explore.kt'}},
-                {'type': 'tool_use', 'id': 'u2', 'name': 'Bash', 'input': {'command': 'android-design-preview check design/proposal.explore.kt --direction Main --view light'}},
+                {'type': 'tool_use', 'id': 'u2', 'name': 'Bash', 'input': {'command': 'android-design-preview check design/proposal.explore.kt --direction Main --view compact'}},
             ]}},
             {'type': 'user', 'message': {'content': [
                 {'type': 'tool_result', 'tool_use_id': 'u1', 'is_error': True, 'content': json.dumps({'ok': False, 'valid': False, 'errors': [{'message': 'compile error'}]})},

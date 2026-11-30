@@ -221,7 +221,7 @@ class CliEndToEndTest {
           "--direction",
           "Editorial",
           "--view",
-          "light",
+          "compact",
         )
       assertEquals(0, check1.exitCode, "check1 failed: ${check1.stdout} ${check1.stderr}")
       assertEquals(1, check1.stdout.trim().lines().size, "stdout must be one JSON line")
@@ -251,7 +251,7 @@ class CliEndToEndTest {
           "--direction",
           "Editorial",
           "--view",
-          "light",
+          "compact",
         )
       assertEquals(0, treeRes.exitCode, "${treeRes.stdout} ${treeRes.stderr}")
       val treeJson =
@@ -273,7 +273,7 @@ class CliEndToEndTest {
             callChain = listOf("Column"),
             direction = "Editorial",
             screen = "home",
-            view = "light",
+            view = "compact",
             bounds = Bounds(16f, 40f, 100f, 56f),
             contentHash = assertNotNull(r1.contentHash),
           ),
@@ -304,7 +304,7 @@ class CliEndToEndTest {
           "--direction",
           "Editorial",
           "--view",
-          "light",
+          "compact",
         )
       assertEquals(0, checkWithSel.exitCode, checkWithSel.stdout)
       val rSel =
@@ -322,7 +322,7 @@ class CliEndToEndTest {
           "--direction",
           "Editorial",
           "--view",
-          "light",
+          "compact",
         )
       assertEquals(0, checkAfter.exitCode, checkAfter.stdout)
       val rAfter =
@@ -358,12 +358,12 @@ class CliEndToEndTest {
           "--out",
           renderOut.toString(),
           "--views",
-          "light",
+          "compact",
         )
       assertEquals(0, renderCmd.exitCode, renderCmd.stderr)
       assertTrue(Files.isRegularFile(renderOut.resolve("report.json")))
-      assertTrue(Files.isRegularFile(renderOut.resolve("home-light.png")))
-      assertTrue(Files.isRegularFile(renderOut.resolve("home-light.tree.json")))
+      assertTrue(Files.isRegularFile(renderOut.resolve("home-compact-light.png")))
+      assertTrue(Files.isRegularFile(renderOut.resolve("home-compact-light.tree.json")))
 
       // `stop` cleanly shuts down the server, and status then exits 3.
       val stopCmd = execCli(repo, cacheDir, "stop", repo.toString())
@@ -413,7 +413,7 @@ class CliEndToEndTest {
           "--direction",
           "Editorial",
           "--view",
-          "light",
+          "compact",
         )
       assertEquals(1, fastFail.exitCode, fastFail.stdout)
       val resp =
@@ -442,7 +442,7 @@ class CliEndToEndTest {
           "--direction",
           "Editorial",
           "--view",
-          "light",
+          "compact",
         )
       assertEquals(0, check1.exitCode, "emulator check failed: ${check1.stdout} ${check1.stderr}")
 
@@ -456,12 +456,12 @@ class CliEndToEndTest {
           "--out",
           renderOut.toString(),
           "--views",
-          "light",
+          "compact",
         )
       assertEquals(0, renderCmd.exitCode, renderCmd.stderr)
       assertTrue(Files.isRegularFile(renderOut.resolve("report.json")))
-      assertTrue(Files.isRegularFile(renderOut.resolve("home-light.png")))
-      assertTrue(Files.isRegularFile(renderOut.resolve("home-light.tree.json")))
+      assertTrue(Files.isRegularFile(renderOut.resolve("home-compact-light.png")))
+      assertTrue(Files.isRegularFile(renderOut.resolve("home-compact-light.tree.json")))
 
       // Record a timeout for the current hash, verify fast-fail, then edit to clear and recover.
       val stopFirst = execCli(repo, cacheDir, "stop", repo.toString())
@@ -484,7 +484,7 @@ class CliEndToEndTest {
           "--direction",
           "Editorial",
           "--view",
-          "light",
+          "compact",
         )
       assertEquals(1, fastFail.exitCode, fastFail.stdout)
 
@@ -498,7 +498,7 @@ class CliEndToEndTest {
           "--direction",
           "Editorial",
           "--view",
-          "light",
+          "compact",
         )
       assertEquals(0, recovered.exitCode, "${recovered.stdout} ${recovered.stderr}")
     } finally {
@@ -560,7 +560,7 @@ class CliEndToEndTest {
           "--direction",
           "Editorial",
           "--view",
-          "light",
+          "compact",
           extraEnv = mapOf(PreviewClient.CLIENT_TIMEOUT_ENV to "300"),
         )
       assertEquals(1, res.exitCode, res.stdout)
@@ -658,7 +658,7 @@ class CliEndToEndTest {
           "--direction",
           "Editorial",
           "--view",
-          "light",
+          "compact",
         )
       assertEquals(1, res.exitCode, "watchdog drop must exit 1 (timeout), got: ${res.stdout}")
       val parsed =

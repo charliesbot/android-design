@@ -93,7 +93,7 @@ class OverlayingTest {
     val base =
       ViewCheck.of(
         tree(
-          Views.Light,
+          Views.Compact,
           node("screen", "Column", w = 411f, h = 800f),
           node("artist", "Text", y = 120f, parent = "screen", text = artist),
         ),
@@ -102,7 +102,7 @@ class OverlayingTest {
     // the same call in the sheet, at other bounds, is the overlay's own text.
     val overlayTree =
       tree(
-        Views.Light,
+        Views.Compact,
         node("screen", "Column", w = 411f, h = 800f),
         node("artist", "Text", y = 120f, parent = "screen", text = artist),
         node("artist_2", "Text", y = 120f, parent = "screen", text = artist),

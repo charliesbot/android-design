@@ -78,11 +78,11 @@ def prepare(case, case_dir):
 # covers, and how to read its layout summaries. Phone-size cases cover the window size classes; Wear cases cover the two round watches.
 SURFACE_PROMPT = {
     'phone': {
-        'TARGET': 'The screen must work and adapt across phone (411x923), foldable (802x802), tablet (1280x800), and desktop (1920x1080) windows, in light and dark, using `designBoard(...)` and `androidx.compose.material3.*`.',
-        'VIEWS': 'all five views',
-        'RENDER_VIEWS': '`light` and `desktop`',
-        'LAYOUT': "Read each view's `layout` summary in `android-design-preview check`. Confirm larger views reveal what your adaptation answer promised rather than rearranging phone content, verify `colors` has one strong fill, and open and inspect the returned `light` and `desktop` PNG paths once checks pass.",
-        'DONE': 'implement the brief and adapt across all four window sizes',
+        'TARGET': 'The screen must work and adapt across compact (411x923), medium (802x802), expanded (1024x768), and large (1280x800) windows, in light and dark, using `designBoard(...)` and `androidx.compose.material3.*`.',
+        'VIEWS': 'all five targets',
+        'RENDER_VIEWS': '`compact` (light) and `large` (light)',
+        'LAYOUT': "Read each view's `layout` summary in `android-design-preview check`. Confirm larger views reveal what your adaptation answer promised rather than rearranging compact content, verify `colors` has one strong fill, and open and inspect the returned `compact` and `large` PNG paths once checks pass.",
+        'DONE': 'implement the brief and adapt across all four breakpoint window sizes',
     },
     'wear': {
         'TARGET': 'This is a Wear OS exploration using `wearBoard(...)` and `androidx.wear.compose.material3.*`. The previewer draws it on two round, dark watches: small (204x204) and large (227x227). Design for the small one first; the large one may show more but never less.',
@@ -335,7 +335,7 @@ def evaluate_case(case, out, judge_backend=None, judge_model=None, judge_runs=1,
     started = time.time()
     directory = out / case['name']
     images, render_error = render(directory, binary=binary, src=src, bdir=bdir, cache_dir=cache_dir)
-    renders = [{k: r.get(k) for k in ('screen', 'view', 'png', 'pass', 'end') if k in r} for r in report_renders(directory)]
+    renders = [{k: r.get(k) for k in ('screen', 'view', 'brightness', 'png', 'pass', 'end') if k in r} for r in report_renders(directory)]
     checks = run_checks(directory, case['surface'])
     if render_error:
         checks['C-review'] = {'pass': False, 'detail': render_error}

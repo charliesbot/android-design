@@ -47,7 +47,7 @@ class BenchSpeedTests(unittest.TestCase):
             seen_cmds.append(list(args))
             if args[0] == "start":
                 return (50.0, {"ok": True})
-            renders = [{"view": "light"}] if "--view" in args else [{"view": f"v{i}"} for i in range(15)]
+            renders = [{"view": "compact", "brightness": "light"}] if "--view" in args else [{"view": f"v{i}", "brightness": "light"} for i in range(15)]
             return (120.0, {"valid": True, "renders": renders, "images": [], "compileMs": 10, "renderMs": 20})
 
         with tempfile.TemporaryDirectory() as tmp:

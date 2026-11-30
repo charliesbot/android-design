@@ -5,6 +5,7 @@ import bot.charlies.androiddesign.preview.domain.ViewCheck
 import bot.charlies.androiddesign.preview.domain.layout.ViewLayout
 import bot.charlies.androiddesign.preview.model.BoardMeta
 import bot.charlies.androiddesign.preview.model.BoardSurface
+import bot.charlies.androiddesign.preview.model.Brightness
 import bot.charlies.androiddesign.preview.model.LayoutTree
 import bot.charlies.androiddesign.preview.model.ThemeOverride
 import bot.charlies.androiddesign.preview.model.ViewSpec
@@ -25,13 +26,14 @@ enum class QueuePriority(val rank: Int) {
   BOARD_REMAINDER(3),
 }
 
-/** Unique key for one rendered view inside a specific content hash. */
+/** Unique key for one rendered view + brightness inside a specific content hash. */
 data class RenderKey(
   val direction: String,
   val screen: String,
   val overlay: String?,
   val view: String,
   val densityScale: Int,
+  val brightness: Brightness = Brightness.Light,
 ) {
   fun scopeLabel(): String = buildString {
     append(direction)
@@ -43,6 +45,8 @@ data class RenderKey(
     }
     append('/')
     append(view)
+    append('/')
+    append(brightness.wire)
     append('@')
     append(densityScale)
     append('x')
@@ -148,7 +152,14 @@ class RenderQueue(
     fun store(
       art: RenderArtifact,
       key: RenderKey =
-        RenderKey(art.direction, art.screen, art.overlay, art.view.name, art.densityScale),
+        RenderKey(
+          art.direction,
+          art.screen,
+          art.overlay,
+          art.view.name,
+          art.densityScale,
+          art.view.brightness,
+        ),
     ) {
       if (!art.check.isRenderError) rendered[key] = art
     }
@@ -406,7 +417,14 @@ class RenderQueue(
       if (current != null && current.contentHash == entry.contentHash) {
         val cached = targets.mapNotNull { t ->
           current.rendered[
-              RenderKey(t.direction, t.screenId, t.overlayId, t.view.name, batchDensity)]
+              RenderKey(
+                t.direction,
+                t.screenId,
+                t.overlayId,
+                t.view.name,
+                batchDensity,
+                t.brightness,
+              )]
         }
         if (
           cached.size == targets.size &&
@@ -497,6 +515,7 @@ class RenderQueue(
                 t.overlayId,
                 t.view.name,
                 CheckExecutor.CHECK_DENSITY_SCALE,
+                t.brightness,
               ),
             ]
             ?.takeIf { art ->
@@ -584,7 +603,8 @@ class RenderQueue(
       return CompletableFuture.failedFuture(ServerReplacedException(it))
     }
     val key = FileCacheKey(canonicalKey(entry.repoRoot), canonicalKey(entry.sourcePath))
-    val renderKey = RenderKey(direction, screenId, overlayId, view.name, densityScale)
+    val renderKey =
+      RenderKey(direction, screenId, overlayId, view.name, densityScale, view.brightness)
     if (entry.compiledData == null && entry.boardMeta == null) {
       return CompletableFuture.failedFuture(IllegalStateException("Exploration is not compiled"))
     }
@@ -673,7 +693,9 @@ class RenderQueue(
     }
     val key = FileCacheKey(canonicalKey(entry.repoRoot), canonicalKey(entry.sourcePath))
     val future = CompletableFuture<RenderArtifact>()
-    val scope = RenderKey(direction, screenId, overlayId, view.name, densityScale).scopeLabel()
+    val scope =
+      RenderKey(direction, screenId, overlayId, view.name, densityScale, view.brightness)
+        .scopeLabel()
     val job =
       object :
         QueueJob(
@@ -832,6 +854,7 @@ class RenderQueue(
                   writeFiles = writeFiles,
                   rendersRoot = rendersRootForRepo(entry.repoRoot),
                   includeFrame = includeFrame,
+                  darkOverride = if (entry.surface == BoardSurface.Phone) view.dark else null,
                 ),
             )
           }

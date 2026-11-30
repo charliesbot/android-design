@@ -14,6 +14,7 @@ import bot.charlies.androiddesign.preview.app.server.ServerPaths
 import bot.charlies.androiddesign.preview.app.server.TreeRequest
 import bot.charlies.androiddesign.preview.app.server.TreeResponse
 import bot.charlies.androiddesign.preview.domain.bootstrap.BootstrapMeta
+import bot.charlies.androiddesign.preview.model.Brightness
 import bot.charlies.androiddesign.preview.model.PreviewJson
 import java.io.PrintStream
 import java.net.URLEncoder
@@ -78,6 +79,16 @@ private fun emitDeadlineExceeded(
   )
 
 private fun wantsHelp(args: List<String>): Boolean = args.any { it == "--help" || it == "-h" }
+
+private fun parseBrightnessFlag(raw: String?): Pair<Brightness?, String?> {
+  if (raw == null) return null to null
+  val parsed = Brightness.fromWire(raw.trim().lowercase())
+  return if (parsed != null) {
+    parsed to null
+  } else {
+    null to "--brightness must be 'light' or 'dark' (got '$raw')"
+  }
+}
 
 /** `start [<file-or-dir>]` */
 class StartCommand(
@@ -201,11 +212,11 @@ class StartCommand(
   }
 }
 
-/** `check <file> [--direction d] [--screen s] [--view v] [--design path]` */
+/** `check <file> [--direction d] [--screen s] [--view v] [--brightness b] [--design path]` */
 class CheckCommand(private val client: PreviewClient = PreviewClient()) : Command {
   override val name = "check"
   override val usage =
-    "check <file> [--direction d] [--screen s] [--view v] [--design path] [--help]"
+    "check <file> [--direction d] [--screen s] [--view v] [--brightness light|dark] [--design path] [--help]"
 
   override fun run(args: List<String>, out: PrintStream, err: PrintStream): Int {
     if (wantsHelp(args)) {
@@ -213,7 +224,10 @@ class CheckCommand(private val client: PreviewClient = PreviewClient()) : Comman
       return ClientExitCode.OK
     }
     val (parsed, parseErr) =
-      parseArgsResult(args, setOf("--direction", "--screen", "--view", "--design"))
+      parseArgsResult(
+        args,
+        setOf("--direction", "--screen", "--view", "--brightness", "--design"),
+      )
     if (parseErr != null || parsed == null) {
       return emitError(
         out,
@@ -233,6 +247,16 @@ class CheckCommand(private val client: PreviewClient = PreviewClient()) : Comman
         next = "android-design-preview check <file>",
       )
     }
+    val (brightness, brightnessErr) = parseBrightnessFlag(parsed.flags["--brightness"])
+    if (brightnessErr != null) {
+      return emitError(
+        out,
+        ClientExitCode.USAGE,
+        "usage",
+        brightnessErr,
+        next = "android-design-preview check --help",
+      )
+    }
     val sourcePath = Path.of(rawFile).toAbsolutePath().normalize()
     if (!Files.isRegularFile(sourcePath)) {
       return emitError(
@@ -247,7 +271,8 @@ class CheckCommand(private val client: PreviewClient = PreviewClient()) : Comman
     val direction = parsed.flags["--direction"]
     val screen = parsed.flags["--screen"]
     val view = parsed.flags["--view"]
-    val scope = CheckScope(direction = direction, screen = screen, view = view)
+    val scope =
+      CheckScope(direction = direction, screen = screen, view = view, brightness = brightness)
     val scoped = scope.isScoped
 
     // Check recorded watchdog timeouts BEFORE overwriting a dead server record on respawn.
@@ -278,6 +303,7 @@ class CheckCommand(private val client: PreviewClient = PreviewClient()) : Comman
         direction = direction,
         screen = screen,
         view = view,
+        brightness = brightness,
         repoRoot = repoRoot.toString(),
       )
     val outcome =
@@ -391,33 +417,35 @@ class CheckCommand(private val client: PreviewClient = PreviewClient()) : Comman
   companion object {
     val HELP =
       """
-      Usage: android-design-preview check <file> [--direction d] [--screen s] [--view v] [--design path]
+      Usage: android-design-preview check <file> [--direction d] [--screen s] [--view v] [--brightness light|dark] [--design path]
 
       Compile and check a Compose exploration file.
-      - Scoped (any of --direction, --screen, --view): checks only the target and writes PNG path(s), whether findings pass or fail.
-      - Unscoped (no scope flags): full gate across every direction, screen, overlay, and view at 2x density.
-        Failing full checks return at most 2 deduplicated failing PNG paths; passing full checks return light + desktop (or watch + watch-large on Wear).
+      - Scoped (any of --direction, --screen, --view, --brightness): checks only the target and writes PNG path(s), whether findings pass or fail.
+      - Unscoped (no scope flags): full gate across every direction, screen, overlay, and breakpoint at 2x density (plus compact dark on phone).
+        Failing full checks return at most 2 deduplicated failing PNG paths; passing full checks return compact + large in light (or watch + watch-large on Wear).
 
       Output: one JSON line with ok, valid, pass, scoped, contentHash, compileMs, renderMs, compileCount,
       cached, surface, boardUrl, errors, renders (with check findings, reference anchors, and hints),
-      images (path, direction, screen, view, density, pass), and selection (present when the user clicked
+      images (path, direction, screen, view, brightness, density, pass), and selection (present when the user clicked
       on the board since the previous command).
 
       Exit codes:
         0  All requested checks passed
         1  Compile error, finding failure, server replacement, or timeout
-        2  Usage error (missing file, unknown direction/screen/view)
+        2  Usage error (missing file, unknown direction/screen/view/brightness)
         3  Server or prerequisites not ready
       """
         .trimIndent()
   }
 }
 
-/** `tree <file> --direction d --view v [--screen s] [--overlay o] [--max-depth n]` */
+/**
+ * `tree <file> --direction d --view v [--screen s] [--overlay o] [--brightness b] [--max-depth n]`
+ */
 class TreeCommand(private val client: PreviewClient = PreviewClient()) : Command {
   override val name = "tree"
   override val usage =
-    "tree <file> --direction d --view v [--screen s] [--overlay o] [--max-depth n] [--help]"
+    "tree <file> --direction d --view v [--screen s] [--overlay o] [--brightness light|dark] [--max-depth n] [--help]"
 
   override fun run(args: List<String>, out: PrintStream, err: PrintStream): Int {
     if (wantsHelp(args)) {
@@ -425,7 +453,10 @@ class TreeCommand(private val client: PreviewClient = PreviewClient()) : Command
       return ClientExitCode.OK
     }
     val (parsed, parseErr) =
-      parseArgsResult(args, setOf("--direction", "--screen", "--overlay", "--view", "--max-depth"))
+      parseArgsResult(
+        args,
+        setOf("--direction", "--screen", "--overlay", "--view", "--brightness", "--max-depth"),
+      )
     if (parseErr != null || parsed == null) {
       return emitError(
         out,
@@ -445,6 +476,16 @@ class TreeCommand(private val client: PreviewClient = PreviewClient()) : Command
         "usage",
         "tree requires <file>, --direction <d>, and --view <v>",
         next = "android-design-preview tree <file> --direction <d> --view <v>",
+      )
+    }
+    val (brightness, brightnessErr) = parseBrightnessFlag(parsed.flags["--brightness"])
+    if (brightnessErr != null) {
+      return emitError(
+        out,
+        ClientExitCode.USAGE,
+        "usage",
+        brightnessErr,
+        next = "android-design-preview tree --help",
       )
     }
     val maxDepth =
@@ -477,6 +518,7 @@ class TreeCommand(private val client: PreviewClient = PreviewClient()) : Command
         screen = screen,
         overlay = parsed.flags["--overlay"],
         view = view,
+        brightness = brightness,
         maxDepth = maxDepth,
         repoRoot = repoRoot.toString(),
       )
@@ -487,7 +529,8 @@ class TreeCommand(private val client: PreviewClient = PreviewClient()) : Command
         path = "/api/tree",
         jsonBody = PreviewJson.compact.encodeToString(TreeRequest.serializer(), req),
         snapshot = ContentHasher.snapshot(sourcePath),
-        scope = CheckScope(direction = direction, screen = screen, view = view),
+        scope =
+          CheckScope(direction = direction, screen = screen, view = view, brightness = brightness),
       )
     return emitTreeOutcome(out, outcome)
   }
@@ -541,7 +584,7 @@ class TreeCommand(private val client: PreviewClient = PreviewClient()) : Command
   companion object {
     val HELP =
       """
-      Usage: android-design-preview tree <file> --direction <d> --view <v> [--screen <s>] [--overlay <o>] [--max-depth <n>]
+      Usage: android-design-preview tree <file> --direction <d> --view <v> [--screen <s>] [--overlay <o>] [--brightness light|dark] [--max-depth <n>]
 
       Return layout bounds, Composable call names, and file:line source locations for one render.
       Use this when a finding needs exact coordinates or source lines.
@@ -549,7 +592,7 @@ class TreeCommand(private val client: PreviewClient = PreviewClient()) : Command
       Exit codes:
         0  Tree returned
         1  Compile or render failure
-        2  Usage error (missing flags or unknown direction/screen/view)
+        2  Usage error (missing flags or unknown direction/screen/view/brightness)
         3  Server or prerequisites not ready
       """
         .trimIndent()
@@ -618,7 +661,7 @@ class SelectionCommand(private val client: PreviewClient = PreviewClient()) : Co
       Usage: android-design-preview selection <file>
 
       Return the last node clicked on the browser board for <file> (file, line, callName,
-      callChain, direction, screen, view, bounds, contentHash, stale).
+      callChain, direction, screen, view, brightness, bounds, contentHash, stale).
 
       Exit codes:
         0  Selection returned

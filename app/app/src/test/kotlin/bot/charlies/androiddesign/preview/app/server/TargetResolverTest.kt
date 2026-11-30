@@ -1,10 +1,12 @@
 package bot.charlies.androiddesign.preview.app.server
 
 import bot.charlies.androiddesign.preview.model.BoardMeta
+import bot.charlies.androiddesign.preview.model.Brightness
 import bot.charlies.androiddesign.preview.model.DirectionMeta
 import bot.charlies.androiddesign.preview.model.OverlayMeta
 import bot.charlies.androiddesign.preview.model.PhoneSurface
 import bot.charlies.androiddesign.preview.model.Views
+import bot.charlies.androiddesign.preview.model.WearSurface
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -33,6 +35,14 @@ class TargetResolverTest {
       views = PhoneSurface.views,
     )
 
+  private val wearMeta =
+    BoardMeta(
+      surface = "wear",
+      boardName = "Watch",
+      directions = listOf(DirectionMeta("Main", "wear", "home", listOf("home"))),
+      views = WearSurface.views,
+    )
+
   @Test
   fun `resolveSingleTarget picks defaults and reports specific unknown codes`() {
     val ok =
@@ -41,7 +51,8 @@ class TargetResolverTest {
       )
     assertEquals("Editorial", ok.value.direction.name)
     assertEquals("home", ok.value.screenId)
-    assertEquals(Views.Light, ok.value.view)
+    assertEquals(Views.Compact, ok.value.view)
+    assertEquals(Brightness.Light, ok.value.brightness)
     assertEquals("Editorial__home", ok.value.prefix)
 
     val badDir =
@@ -87,7 +98,7 @@ class TargetResolverTest {
         TargetResolver.resolveReportTargets(
           meta = multiDirMeta,
           surface = PhoneSurface,
-          requestedViews = listOf("light"),
+          requestedViews = listOf("compact"),
           requestedScreens = listOf("missing"),
         ),
       )
@@ -98,10 +109,106 @@ class TargetResolverTest {
         TargetResolver.resolveReportTargets(
           meta = multiDirMeta,
           surface = PhoneSurface,
-          requestedViews = listOf("light"),
+          requestedViews = listOf("compact"),
           requestedScreens = listOf("Editorial/home"),
         ),
       )
     assertEquals(listOf(null, "sheet"), ok.value.map { it.overlayId })
+  }
+
+  @Test
+  fun `resolveCheckTargets expands default phone matrix, brightness filters, and rejects light on wear`() {
+    val singleDirMeta =
+      BoardMeta(
+        surface = "phone",
+        boardName = "Single",
+        directions = listOf(DirectionMeta("Main", "phone", "home", listOf("home"))),
+        views = PhoneSurface.views,
+      )
+
+    val full =
+      assertIs<TargetResolution.Ok<CheckTargetSelection>>(
+        TargetResolver.resolveCheckTargets(
+          meta = singleDirMeta,
+          direction = null,
+          screen = null,
+          view = null,
+          brightness = null,
+          scoped = false,
+        ),
+      )
+    assertEquals(
+      listOf(
+        "compact" to Brightness.Light,
+        "compact" to Brightness.Dark,
+        "medium" to Brightness.Light,
+        "expanded" to Brightness.Light,
+        "large" to Brightness.Light,
+      ),
+      full.value.planned.map { it.view.name to it.brightness },
+    )
+
+    val darkOnly =
+      assertIs<TargetResolution.Ok<CheckTargetSelection>>(
+        TargetResolver.resolveCheckTargets(
+          meta = singleDirMeta,
+          direction = null,
+          screen = null,
+          view = null,
+          brightness = Brightness.Dark,
+          scoped = true,
+        ),
+      )
+    assertEquals(
+      listOf(
+        "compact" to Brightness.Dark,
+        "medium" to Brightness.Dark,
+        "expanded" to Brightness.Dark,
+        "large" to Brightness.Dark,
+      ),
+      darkOnly.value.planned.map { it.view.name to it.brightness },
+    )
+
+    val singleDark =
+      assertIs<TargetResolution.Ok<CheckTargetSelection>>(
+        TargetResolver.resolveCheckTargets(
+          meta = singleDirMeta,
+          direction = null,
+          screen = null,
+          view = "expanded",
+          brightness = Brightness.Dark,
+          scoped = true,
+        ),
+      )
+    assertEquals(
+      listOf("expanded" to Brightness.Dark),
+      singleDark.value.planned.map { it.view.name to it.brightness },
+    )
+
+    val wearLight =
+      assertIs<TargetResolution.Error>(
+        TargetResolver.resolveCheckTargets(
+          meta = wearMeta,
+          direction = null,
+          screen = null,
+          view = null,
+          brightness = Brightness.Light,
+          scoped = true,
+        ),
+      )
+    assertEquals("invalid_brightness", wearLight.code)
+
+    val wearSingleLight =
+      assertIs<TargetResolution.Error>(
+        TargetResolver.resolveSingleTarget(
+          meta = wearMeta,
+          direction = null,
+          screen = null,
+          overlay = null,
+          view = "watch",
+          brightness = Brightness.Light,
+        ),
+      )
+    assertEquals("invalid_brightness", wearSingleLight.code)
   }
 }

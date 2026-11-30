@@ -1,6 +1,7 @@
 package bot.charlies.androiddesign.preview.app.server
 
 import bot.charlies.androiddesign.preview.app.AppInfo
+import bot.charlies.androiddesign.preview.model.Brightness
 import bot.charlies.androiddesign.preview.model.PreviewJson
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
@@ -44,6 +45,7 @@ class PreviewHttpServer(
     val screen: String?,
     val overlay: String?,
     val view: String,
+    val brightness: Brightness = Brightness.Light,
   )
 
   private class SseClient(

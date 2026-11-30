@@ -23,7 +23,7 @@ class LineLengthTest {
     )
 
   private fun lineLength(vararg nodes: bot.charlies.androiddesign.preview.model.LayoutNode) =
-    evaluate(tree(Views.Foldable, *nodes)).filter { it.rule == FindingRule.LineLength }
+    evaluate(tree(Views.Medium, *nodes)).filter { it.rule == FindingRule.LineLength }
 
   @Test
   fun `a card wide enough for lines past 60 characters fails`() {
@@ -98,7 +98,7 @@ class LineLengthTest {
     val findings =
       evaluate(
           tree(
-            Views.Desktop,
+            Views.Large,
             node("list", "Column", x = 96f, w = 1800f, h = 400f),
             node(
               "a",
@@ -156,7 +156,7 @@ class LineLengthTest {
     val findings =
       evaluate(
           tree(
-            Views.Light,
+            Views.Compact,
             node("card", "Card", x = 0f, w = 411f, h = 96f),
             node(
               "preview",
@@ -182,7 +182,7 @@ class LineLengthTest {
     val findings =
       evaluate(
           tree(
-            Views.Desktop,
+            Views.Large,
             node(
               "body",
               "Text",
@@ -203,7 +203,7 @@ class LineLengthTest {
     val findings =
       evaluate(
           tree(
-            Views.Desktop,
+            Views.Large,
             node(
               "heading",
               "Text",
@@ -225,7 +225,7 @@ class LineLengthTest {
     val findings =
       evaluate(
           tree(
-            Views.Desktop,
+            Views.Large,
             node(
               "summary",
               "Text",
@@ -253,7 +253,7 @@ class LineLengthTest {
     val findings =
       evaluate(
           tree(
-            Views.Desktop,
+            Views.Large,
             node(
               "display",
               "Text",

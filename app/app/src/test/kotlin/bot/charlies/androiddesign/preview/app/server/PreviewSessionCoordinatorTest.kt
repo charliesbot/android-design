@@ -1,5 +1,6 @@
 package bot.charlies.androiddesign.preview.app.server
 
+import bot.charlies.androiddesign.preview.model.Brightness
 import bot.charlies.androiddesign.preview.model.DirectionMeta
 import bot.charlies.androiddesign.preview.model.PhoneSurface
 import java.nio.file.Files
@@ -70,7 +71,7 @@ class PreviewSessionCoordinatorTest {
             CheckRequest(
               path = source.toString(),
               direction = "Editorial",
-              view = "light",
+              view = "compact",
               repoRoot = repo.toString(),
             ),
           ),
@@ -80,28 +81,72 @@ class PreviewSessionCoordinatorTest {
 
       val treeOutcome =
         assertIs<CoordinatorOutcome.Success<TreeResponse>>(
-          coord.tree(TreeRequest(path = source.toString(), view = "light", maxDepth = 1)),
+          coord.tree(TreeRequest(path = source.toString(), view = "compact", maxDepth = 1)),
         )
       assertEquals("Editorial", treeOutcome.payload.direction)
       assertNotNull(treeOutcome.payload.tree)
 
-      coord.boardFocus(null, BoardFocusRequest(direction = "Editorial", view = "light"))
+      coord.boardFocus(
+        null,
+        BoardFocusRequest(direction = "Editorial", view = "compact", brightness = Brightness.Dark),
+      )
       val callerThread = Thread.currentThread().name
       val overrideOutcome =
         assertIs<CoordinatorOutcome.Success<BoardRenderResponse>>(
           coord.boardRender(
             null,
-            BoardRenderRequest(direction = "Editorial", view = "light", seed = "#123456"),
+            BoardRenderRequest(
+              direction = "Editorial",
+              view = "compact",
+              brightness = Brightness.Dark,
+              seed = "#123456",
+            ),
           ),
         )
       assertEquals(200, overrideOutcome.status)
-      assertEquals("light", overrideOutcome.payload.view)
+      assertEquals("compact", overrideOutcome.payload.view)
+      assertEquals(Brightness.Dark, overrideOutcome.payload.brightness)
       assertTrue(renderThreads.isNotEmpty())
       assertTrue(
         renderThreads.all { it == "android-design-render-queue" },
         "All renders including renderOverride must execute on the queue thread, got $renderThreads (caller=$callerThread)",
       )
       assertNotEquals(callerThread, renderThreads.last())
+
+      // Scoped dark check caches (compact, Dark) in RenderQueue; boardRender without seed/variant
+      // reuses that cache without invoking the worker again.
+      val darkCheck =
+        assertIs<CheckOutcome.Reply>(
+          coord.check(
+            CheckRequest(
+              path = source.toString(),
+              direction = "Editorial",
+              view = "compact",
+              brightness = Brightness.Dark,
+              repoRoot = repo.toString(),
+            ),
+          ),
+        )
+      assertEquals(200, darkCheck.status)
+      val batchCountBeforeBoard = worker.renderBatchCount.get()
+      val cachedBoardOutcome =
+        assertIs<CoordinatorOutcome.Success<BoardRenderResponse>>(
+          coord.boardRender(
+            null,
+            BoardRenderRequest(
+              direction = "Editorial",
+              view = "compact",
+              brightness = Brightness.Dark,
+            ),
+          ),
+        )
+      assertEquals(200, cachedBoardOutcome.status)
+      assertEquals(Brightness.Dark, cachedBoardOutcome.payload.brightness)
+      assertEquals(
+        batchCountBeforeBoard,
+        worker.renderBatchCount.get(),
+        "boardRender with brightness=Dark and no seed/variant override must hit RenderQueue cache",
+      )
     } finally {
       coord.stop()
       tmp.toFile().deleteRecursively()
@@ -143,7 +188,7 @@ class PreviewSessionCoordinatorTest {
         }
       assertIs<CheckOutcome.Reply>(
         coord.check(
-          CheckRequest(path = source.toString(), direction = "Editorial", view = "light"),
+          CheckRequest(path = source.toString(), direction = "Editorial", view = "compact"),
         ),
       )
       val errRef = AtomicReference<Throwable?>()
@@ -151,7 +196,7 @@ class PreviewSessionCoordinatorTest {
         runCatching {
           coord.boardRender(
             null,
-            BoardRenderRequest(direction = "Editorial", view = "light", seed = "#ABCDEF"),
+            BoardRenderRequest(direction = "Editorial", view = "compact", seed = "#ABCDEF"),
           )
         }
           .onFailure { errRef.set(it) }

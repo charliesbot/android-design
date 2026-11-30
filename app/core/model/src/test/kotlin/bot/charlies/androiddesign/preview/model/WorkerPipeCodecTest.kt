@@ -73,7 +73,7 @@ class WorkerPipeCodecTest {
                   overlays = listOf(OverlayMeta(id = "dialog", screen = "home")),
                 ),
               ),
-            views = listOf(Views.Light),
+            views = listOf(Views.Compact),
           ),
       )
     val inp = pipe { out ->
@@ -98,17 +98,18 @@ class WorkerPipeCodecTest {
         sourceText = "val preview = ...",
         targets =
           listOf(
-            WorkerRenderTarget("Dir", "home", "light", includeFrame = true),
+            WorkerRenderTarget("Dir", "home", "compact", includeFrame = true),
             WorkerRenderTarget(
               "Dir",
               "home",
-              "dark",
+              "compact",
               overlayId = "sheet",
+              darkOverride = true,
               includeFrame = false,
             ),
           ),
       )
-    val tree = LayoutTree("home", Views.Light, emptyList(), emptyList())
+    val tree = LayoutTree("home", Views.Compact, emptyList(), emptyList())
     val resp =
       WorkerBatchResponse(
         ok = true,
@@ -119,7 +120,8 @@ class WorkerPipeCodecTest {
             WorkerTargetResult(
               direction = "Dir",
               screen = "home",
-              viewName = "light",
+              viewName = "compact",
+              brightness = Brightness.Light,
               tree = tree,
             ),
           ),
@@ -129,8 +131,9 @@ class WorkerPipeCodecTest {
         WorkerWireFrame(
           direction = "Dir",
           screen = "home",
-          viewName = "light",
+          viewName = "compact",
           overlayId = null,
+          brightness = Brightness.Light,
           isEndFrame = false,
           widthPx = 411,
           heightPx = 923,
@@ -139,8 +142,9 @@ class WorkerPipeCodecTest {
         WorkerWireFrame(
           direction = "Dir",
           screen = "home",
-          viewName = "light",
+          viewName = "compact",
           overlayId = null,
+          brightness = Brightness.Dark,
           isEndFrame = true,
           widthPx = 411,
           heightPx = 923,

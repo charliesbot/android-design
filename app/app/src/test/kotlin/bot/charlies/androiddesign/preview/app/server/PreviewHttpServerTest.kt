@@ -3,6 +3,7 @@ package bot.charlies.androiddesign.preview.app.server
 import bot.charlies.androiddesign.preview.app.cli.RenderEntry
 import bot.charlies.androiddesign.preview.app.cli.RenderReport
 import bot.charlies.androiddesign.preview.model.BoardSurface
+import bot.charlies.androiddesign.preview.model.Brightness
 import bot.charlies.androiddesign.preview.model.DirectionMeta
 import bot.charlies.androiddesign.preview.model.OverlayMeta
 import bot.charlies.androiddesign.preview.model.PhoneSurface
@@ -94,7 +95,7 @@ class PreviewHttpServerTest {
       },
       onRenderTarget = { target ->
         if (onRenderSingle != null) {
-          val view = Views.byName(target.viewName) ?: Views.Light
+          val view = Views.byName(target.viewName) ?: Views.Compact
           onRenderSingle.invoke(target.direction, view, target.densityScale.toInt())
         }
       },
@@ -161,7 +162,7 @@ class PreviewHttpServerTest {
       val scopedBody =
         PreviewJson.compact.encodeToString(
           CheckRequest.serializer(),
-          CheckRequest(path = source.toString(), direction = "Editorial", view = "light"),
+          CheckRequest(path = source.toString(), direction = "Editorial", view = "compact"),
         )
       val (s1, b1) =
         httpRequest(
@@ -195,7 +196,7 @@ class PreviewHttpServerTest {
       assertEquals(1, compileCalls.get(), "unchanged hash must not recompile")
       assertEquals(r1.images.single().path, r2.images.single().path)
 
-      // Full check on same hash still reuses compiled classes and returns 2x light + desktop PNGs.
+      // Full check on same hash still reuses compiled classes and returns 2x compact + large PNGs.
       val fullBody =
         PreviewJson.compact.encodeToString(
           CheckRequest.serializer(),
@@ -214,7 +215,7 @@ class PreviewHttpServerTest {
       assertTrue(r3.ok && r3.pass && !r3.scoped)
       assertEquals(1, compileCalls.get(), "full check on same hash must reuse compile")
       assertTrue(r3.images.all { it.density == 2 })
-      assertEquals(setOf("light", "desktop"), r3.images.map { it.view }.toSet())
+      assertEquals(setOf("compact", "large"), r3.images.map { it.view }.toSet())
     } finally {
       server.stop()
       tmp.toFile().deleteRecursively()
@@ -232,9 +233,15 @@ class PreviewHttpServerTest {
         pass = false,
         errors = listOf(bot.charlies.androiddesign.preview.domain.CheckError("line-length")),
       )
-    fun fakeArt(viewName: String, png: ByteArray): RenderArtifact {
+    fun fakeArt(
+      viewName: String,
+      png: ByteArray,
+      brightness: Brightness = Brightness.Light,
+    ): RenderArtifact {
       val viewSpec =
-        bot.charlies.androiddesign.preview.model.Views.all.first { it.name == viewName }
+        bot.charlies.androiddesign.preview.model.Views.all
+          .first { it.name == viewName }
+          .withBrightness(brightness)
       return RenderArtifact(
         direction = "Editorial",
         screen = "home",
@@ -247,12 +254,12 @@ class PreviewHttpServerTest {
         check = dummyCheck,
         layout = null,
         tree = null,
-        pngPath = Path.of("/tmp/$viewName.png"),
+        pngPath = Path.of("/tmp/$viewName-${brightness.wire}.png"),
         endPngPath = null,
         pngBytes = png,
         endPngBytes = null,
         pngSha256 = ContentHasher.sha256Hex(png),
-        entry = RenderEntry.of("home", viewName, null, dummyCheck),
+        entry = RenderEntry.of("home", viewName, null, dummyCheck, brightness = brightness),
       )
     }
 
@@ -260,16 +267,16 @@ class PreviewHttpServerTest {
       CheckImagePolicy.selectResponseImages(
         artifacts =
           listOf(
-            fakeArt("foldable", identicalPng),
-            fakeArt("tablet", identicalPng), // duplicate bytes: skipped!
-            fakeArt("desktop", distinctPngA),
-            fakeArt("dark", distinctPngB), // 3rd distinct failure: capped at 2!
+            fakeArt("medium", identicalPng),
+            fakeArt("expanded", identicalPng), // duplicate bytes: skipped!
+            fakeArt("large", distinctPngA),
+            fakeArt("compact", distinctPngB, Brightness.Dark), // 3rd distinct failure: capped at 2!
           ),
         scoped = false,
         surface = BoardSurface.Phone,
         allPass = false,
       )
-    assertEquals(listOf("foldable", "desktop"), selected.map { it.view })
+    assertEquals(listOf("medium", "large"), selected.map { it.view })
   }
 
   @Test
@@ -322,7 +329,7 @@ class PreviewHttpServerTest {
           "POST",
           "/api/board/focus",
           headers = mapOf("X-View-Token" to rec.viewToken),
-          body = """{"direction":"A","view":"light"}""",
+          body = """{"direction":"A","view":"compact"}""",
         )
       assertEquals(403, missingOrigin)
       val (badOrigin, _) =
@@ -331,7 +338,7 @@ class PreviewHttpServerTest {
           "POST",
           "/api/board/focus",
           headers = mapOf("X-View-Token" to rec.viewToken, "Origin" to "http://evil.example"),
-          body = """{"direction":"A","view":"light"}""",
+          body = """{"direction":"A","view":"compact"}""",
         )
       assertEquals(403, badOrigin)
       val (goodOrigin, _) =
@@ -341,7 +348,7 @@ class PreviewHttpServerTest {
           "/api/board/focus",
           headers =
             mapOf("X-View-Token" to rec.viewToken, "Origin" to "http://127.0.0.1:${rec.port}"),
-          body = """{"direction":"A","view":"light"}""",
+          body = """{"direction":"A","view":"compact"}""",
         )
       assertEquals(200, goodOrigin)
     } finally {
@@ -479,7 +486,7 @@ class PreviewHttpServerTest {
         rem2.isCompletedExceptionally,
         "queued remainder job should be cancelled on newer save",
       )
-      assertEquals(listOf("Editorial/light@2x", "Editorial/tablet@1x"), order)
+      assertEquals(listOf("Editorial/compact@2x", "Editorial/large@1x"), order)
     } finally {
       queue.stop()
       tmp.toFile().deleteRecursively()
@@ -517,7 +524,7 @@ class PreviewHttpServerTest {
       val reqBody =
         PreviewJson.compact.encodeToString(
           CheckRequest.serializer(),
-          CheckRequest(path = source.toString(), direction = "Editorial", view = "light"),
+          CheckRequest(path = source.toString(), direction = "Editorial", view = "compact"),
         )
       httpRequest(
         rec.port,
@@ -617,36 +624,39 @@ class PreviewHttpServerTest {
           "POST",
           "/api/check",
           headers = mapOf("X-Client-Secret" to rec.clientSecret),
-          body = """{"path":"$source","direction":"Editorial","view":"dark","repoRoot":"$repo"}""",
+          body =
+            """{"path":"$source","direction":"Editorial","view":"compact","brightness":"dark","repoRoot":"$repo"}""",
         )
       assertEquals(200, chkStatus)
 
-      // Ask /api/board/render for dark -> caches PNG in RenderQueue.
+      // Ask /api/board/render for compact dark -> caches PNG in RenderQueue.
       val (boardStatus, boardBody) =
         httpRequest(
           rec.port,
           "POST",
           "/api/board/render?view=${rec.viewToken}&repo=$repoId",
           headers = mapOf("Origin" to "http://127.0.0.1:${rec.port}"),
-          body = """{"repo":"$repoId","direction":"Editorial","screen":"home","view":"dark"}""",
+          body =
+            """{"repo":"$repoId","direction":"Editorial","screen":"home","view":"compact","brightness":"dark"}""",
         )
       assertEquals(200, boardStatus, boardBody)
       assertTrue(boardBody.contains("image/png"), boardBody)
 
-      // Now call /api/render for dark -> writes PNG bytes.
+      // Now call /api/render for compact dark -> writes PNG bytes.
       val (renderStatus, renderBody) =
         httpRequest(
           rec.port,
           "POST",
           "/api/render",
           headers = mapOf("X-Client-Secret" to rec.clientSecret),
-          body = """{"path":"$source","outDir":"$outDir","views":["dark"],"repoRoot":"$repo"}""",
+          body =
+            """{"path":"$source","outDir":"$outDir","views":["compact"],"brightness":"dark","repoRoot":"$repo"}""",
         )
       assertEquals(200, renderStatus, renderBody)
       val parsed = PreviewJson.compact.decodeFromString(RenderResponse.serializer(), renderBody)
       assertTrue(parsed.valid, renderBody)
       assertTrue(Files.isRegularFile(outDir.resolve("report.json")))
-      val pngBytes = Files.readAllBytes(outDir.resolve("Editorial__home-dark.png"))
+      val pngBytes = Files.readAllBytes(outDir.resolve("Editorial__home-compact-dark.png"))
       assertEquals(
         listOf(0x89.toByte(), 0x50, 0x4E, 0x47),
         pngBytes.take(4),
@@ -705,7 +715,7 @@ class PreviewHttpServerTest {
           "/api/render",
           headers = mapOf("X-Client-Secret" to rec.clientSecret),
           body =
-            """{"path":"$source","outDir":"$outDir","views":["light","desktop"],"repoRoot":"$repo"}""",
+            """{"path":"$source","outDir":"$outDir","views":["compact","large"],"repoRoot":"$repo"}""",
         )
       assertEquals(200, status, body)
       val parsed = PreviewJson.compact.decodeFromString(RenderResponse.serializer(), body)
@@ -716,12 +726,12 @@ class PreviewHttpServerTest {
       val sent = worker.recordedBatches.single()
       assertEquals(
         listOf(
-          "Editorial/base/light",
-          "Compact/base/light",
-          "Editorial/sheet/light",
-          "Editorial/base/desktop",
-          "Compact/base/desktop",
-          "Editorial/sheet/desktop",
+          "Editorial/base/compact",
+          "Compact/base/compact",
+          "Editorial/sheet/compact",
+          "Editorial/base/large",
+          "Compact/base/large",
+          "Editorial/sheet/large",
         ),
         sent.map { "${it.direction}/${it.overlayId ?: "base"}/${it.viewName}" },
       )
@@ -735,12 +745,12 @@ class PreviewHttpServerTest {
         )
       assertEquals(
         listOf(
-          "Editorial__home/light",
-          "Editorial__home/desktop",
-          "Editorial__home+sheet/light",
-          "Editorial__home+sheet/desktop",
-          "Compact__home/light",
-          "Compact__home/desktop",
+          "Editorial__home/compact",
+          "Editorial__home/large",
+          "Editorial__home+sheet/compact",
+          "Editorial__home+sheet/large",
+          "Compact__home/compact",
+          "Compact__home/large",
         ),
         report.renders.map { "${it.screen}/${it.view}" },
       )
@@ -835,7 +845,8 @@ class PreviewHttpServerTest {
           "POST",
           "/api/check",
           headers = mapOf("X-Client-Secret" to rec.clientSecret),
-          body = """{"path":"$source","direction":"Editorial","view":"light","repoRoot":"$repo"}""",
+          body =
+            """{"path":"$source","direction":"Editorial","view":"compact","repoRoot":"$repo"}""",
         )
       assertEquals(200, status, body)
       // HTTP reply returned even though updateIfActive is still blocked on releaseLive.
@@ -904,7 +915,8 @@ class PreviewHttpServerTest {
           "POST",
           "/api/check",
           headers = mapOf("X-Client-Secret" to rec.clientSecret),
-          body = """{"path":"$source","direction":"Editorial","view":"light","repoRoot":"$repo"}""",
+          body =
+            """{"path":"$source","direction":"Editorial","view":"compact","repoRoot":"$repo"}""",
         )
       assertEquals(200, checkStatus, checkBody)
       assertTrue(
@@ -981,7 +993,8 @@ class PreviewHttpServerTest {
           "POST",
           "/api/check",
           headers = mapOf("X-Client-Secret" to rec.clientSecret),
-          body = """{"path":"$source","direction":"Editorial","view":"light","repoRoot":"$repo"}""",
+          body =
+            """{"path":"$source","direction":"Editorial","view":"compact","repoRoot":"$repo"}""",
         )
       assertEquals(200, chkStatus)
       assertFalse(liveHost.isActive)
@@ -1074,7 +1087,8 @@ class PreviewHttpServerTest {
           "POST",
           "/api/check",
           headers = mapOf("X-Client-Secret" to rec.clientSecret),
-          body = """{"path":"$source","direction":"Editorial","view":"light","repoRoot":"$repo"}""",
+          body =
+            """{"path":"$source","direction":"Editorial","view":"compact","repoRoot":"$repo"}""",
         )
       assertEquals(200, chkStatus)
 
@@ -1084,7 +1098,8 @@ class PreviewHttpServerTest {
           "POST",
           "/api/board/render?view=${rec.viewToken}&repo=$repoId",
           headers = mapOf("Origin" to "http://127.0.0.1:${rec.port}"),
-          body = """{"repo":"$repoId","direction":"Editorial","screen":"home","view":"dark"}""",
+          body =
+            """{"repo":"$repoId","direction":"Editorial","screen":"home","view":"compact","brightness":"dark"}""",
         )
       assertEquals(200, boardStatus, boardBody)
       assertTrue(boardBody.contains("image/png"), boardBody)
@@ -1095,7 +1110,8 @@ class PreviewHttpServerTest {
           "POST",
           "/api/board/focus?view=${rec.viewToken}&repo=$repoId",
           headers = mapOf("Origin" to "http://127.0.0.1:${rec.port}"),
-          body = """{"repo":"$repoId","direction":"Editorial","screen":"home","view":"dark"}""",
+          body =
+            """{"repo":"$repoId","direction":"Editorial","screen":"home","view":"compact","brightness":"dark"}""",
         )
       assertEquals(200, focusStatus, focusBody)
 
@@ -1240,7 +1256,7 @@ class PreviewHttpServerTest {
             "/api/check",
             headers = mapOf("X-Client-Secret" to rec.clientSecret),
             body =
-              """{"path":"$source","direction":"Editorial","view":"light","repoRoot":"$repo"}""",
+              """{"path":"$source","direction":"Editorial","view":"compact","repoRoot":"$repo"}""",
           )
         }
       assertTrue(compileStarted.await(2, TimeUnit.SECONDS), "check should be in flight")

@@ -144,18 +144,29 @@ data class ServerRecord(
     ) {
       return@any true
     }
-    // Match RenderKey.scopeLabel() format: "<dir>/<screen>[+<overlay>]/<view>@<density>x"
+    // Match RenderKey.scopeLabel() format:
+    // "<dir>/<screen>[+<overlay>]/<view>/<brightness>@<density>x"
     val base = entry.scope.substringBefore('@')
     val parts = base.split('/')
-    if (parts.size == 3) {
-      val (eDir, eScrRaw, eView) = parts
-      val eScr = eScrRaw.substringBefore('+')
-      val dirOk = scope.direction.isNullOrBlank() || eDir == scope.direction
-      val scrOk = scope.screen.isNullOrBlank() || eScr == scope.screen
-      val viewOk = scope.view.isNullOrBlank() || eView == scope.view
-      dirOk && scrOk && viewOk
-    } else {
-      false
+    when (parts.size) {
+      4 -> {
+        val (eDir, eScrRaw, eView, eBrightness) = parts
+        val eScr = eScrRaw.substringBefore('+')
+        val dirOk = scope.direction.isNullOrBlank() || eDir == scope.direction
+        val scrOk = scope.screen.isNullOrBlank() || eScr == scope.screen
+        val viewOk = scope.view.isNullOrBlank() || eView == scope.view
+        val brightnessOk = scope.brightness == null || eBrightness == scope.brightness.wire
+        dirOk && scrOk && viewOk && brightnessOk
+      }
+      3 -> {
+        val (eDir, eScrRaw, eView) = parts
+        val eScr = eScrRaw.substringBefore('+')
+        val dirOk = scope.direction.isNullOrBlank() || eDir == scope.direction
+        val scrOk = scope.screen.isNullOrBlank() || eScr == scope.screen
+        val viewOk = scope.view.isNullOrBlank() || eView == scope.view
+        dirOk && scrOk && viewOk && scope.brightness == null
+      }
+      else -> false
     }
   }
 }

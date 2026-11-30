@@ -66,6 +66,7 @@ data class WorkerTargetResult(
   val screen: String,
   val viewName: String,
   val overlayId: String? = null,
+  val brightness: Brightness = Brightness.Light,
   val renderMs: Double = 0.0,
   val tree: LayoutTree? = null,
   val endTree: LayoutTree? = null,
@@ -94,6 +95,7 @@ data class WorkerWireFrame(
   val screen: String,
   val viewName: String,
   val overlayId: String? = null,
+  val brightness: Brightness = Brightness.Light,
   val isEndFrame: Boolean = false,
   val widthPx: Int = 0,
   val heightPx: Int = 0,
@@ -106,6 +108,7 @@ data class WorkerWireFrame(
       screen == other.screen &&
       viewName == other.viewName &&
       overlayId == other.overlayId &&
+      brightness == other.brightness &&
       isEndFrame == other.isEndFrame &&
       widthPx == other.widthPx &&
       heightPx == other.heightPx &&
@@ -117,6 +120,7 @@ data class WorkerWireFrame(
     result = 31 * result + screen.hashCode()
     result = 31 * result + viewName.hashCode()
     result = 31 * result + (overlayId?.hashCode() ?: 0)
+    result = 31 * result + brightness.hashCode()
     result = 31 * result + isEndFrame.hashCode()
     result = 31 * result + widthPx
     result = 31 * result + heightPx

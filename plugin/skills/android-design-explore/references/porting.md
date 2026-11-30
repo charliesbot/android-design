@@ -23,5 +23,5 @@ Move the approved `@Composable` screen functions out of `design/<slug>.explore.k
 
 After wiring into the project:
 
-1. Render live `@Preview` functions of the ported composables across phone, foldable, tablet, and desktop (or both Wear watch sizes) through the `compose-preview` skill and compare structure and emphasis against the approved exploration renders.
+1. Render live `@Preview` functions of the ported composables across compact, medium, expanded, and large windows (or both Wear watch sizes) through the `compose-preview` skill and compare structure and emphasis against the approved exploration renders.
 2. Re-run `android-design`'s Screen check questions and code checks against the wired composables.

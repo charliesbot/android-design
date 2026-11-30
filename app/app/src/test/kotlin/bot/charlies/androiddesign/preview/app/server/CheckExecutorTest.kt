@@ -3,6 +3,7 @@ package bot.charlies.androiddesign.preview.app.server
 import bot.charlies.androiddesign.preview.domain.design.DesignSystemResolver
 import bot.charlies.androiddesign.preview.model.BoardSurface
 import bot.charlies.androiddesign.preview.model.Bounds
+import bot.charlies.androiddesign.preview.model.Brightness
 import bot.charlies.androiddesign.preview.model.DirectionMeta
 import bot.charlies.androiddesign.preview.model.Finding
 import bot.charlies.androiddesign.preview.model.FindingRule
@@ -64,13 +65,15 @@ class CheckExecutorTest {
   private fun sampleTree(
     target: WorkerRenderTarget,
     findings: List<Finding> = emptyList(),
-  ): LayoutTree =
-    LayoutTree(
+  ): LayoutTree {
+    val brightness = if (target.darkOverride == true) Brightness.Dark else Brightness.Light
+    return LayoutTree(
       screen = target.screen,
-      view = Views.byName(target.viewName) ?: Views.Light,
+      view = (Views.byName(target.viewName) ?: Views.Compact).withBrightness(brightness),
       nodes = listOf(LayoutNode("root", "Box", bounds = Bounds(0f, 0f, 100f, 100f))),
       findings = findings,
     )
+  }
 
   @Test
   fun `scoped batch check renders at 2x density, requests frames for every target, and writes PNGs`() {
@@ -79,10 +82,11 @@ class CheckExecutorTest {
       val worker = InMemoryRenderWorker()
       val executor = CheckExecutor(worker)
       val entry = compileEntry(tmp)
+      val compactDark = Views.Compact.withBrightness(Brightness.Dark)
       val targets =
         listOf(
-          CheckTargetSpec("Main", "home", "Main-home", null, Views.Dark),
-          CheckTargetSpec("Main", "home", "Main-home", "sheet", Views.Foldable),
+          CheckTargetSpec("Main", "home", "Main-home", null, compactDark, Brightness.Dark),
+          CheckTargetSpec("Main", "home", "Main-home", "sheet", Views.Medium),
         )
       val rendersRoot = tmp.resolve("renders")
 
@@ -107,9 +111,16 @@ class CheckExecutorTest {
       val executor = CheckExecutor(worker)
       val entry = compileEntry(tmp)
       val targets =
-        PhoneSurface.views.map { view ->
-          CheckTargetSpec("Main", "home", "Main-home", null, view)
-        } + CheckTargetSpec("Main", "home", "Main-home", "dialog", Views.Light)
+        Views.defaultTargets(PhoneSurface.views, BoardSurface.Phone).map { (view, brightness) ->
+          CheckTargetSpec(
+            "Main",
+            "home",
+            "Main-home",
+            null,
+            view.withBrightness(brightness),
+            brightness,
+          )
+        } + CheckTargetSpec("Main", "home", "Main-home", "dialog", Views.Compact)
 
       val artifacts =
         executor.renderBatchCheck(entry, targets, scoped = false, tmp.resolve("renders"))
@@ -118,21 +129,22 @@ class CheckExecutorTest {
       assertEquals(1, worker.renderBatchCount.get())
       val batchTargets = worker.recordedBatches.single()
       val requestedFrames = batchTargets.associate {
-        "${it.viewName}:${it.overlayId ?: "base"}" to it.includeFrame
+        val b = if (it.darkOverride == true) "dark" else "light"
+        "${it.viewName}/$b:${it.overlayId ?: "base"}" to it.includeFrame
       }
-      assertEquals(true, requestedFrames["light:base"])
-      assertEquals(true, requestedFrames["desktop:base"])
-      assertEquals(false, requestedFrames["dark:base"])
-      assertEquals(false, requestedFrames["foldable:base"])
-      assertEquals(false, requestedFrames["tablet:base"])
-      assertEquals(false, requestedFrames["light:dialog"])
+      assertEquals(true, requestedFrames["compact/light:base"])
+      assertEquals(true, requestedFrames["large/light:base"])
+      assertEquals(false, requestedFrames["compact/dark:base"])
+      assertEquals(false, requestedFrames["medium/light:base"])
+      assertEquals(false, requestedFrames["expanded/light:base"])
+      assertEquals(false, requestedFrames["compact/light:dialog"])
 
       val writtenViews =
         artifacts
           .filter { it.pngPath != null }
-          .map { "${it.view.name}:${it.overlay ?: "base"}" }
+          .map { "${it.view.name}/${it.view.brightness.wire}:${it.overlay ?: "base"}" }
           .toSet()
-      assertEquals(setOf("light:base", "desktop:base"), writtenViews)
+      assertEquals(setOf("compact/light:base", "large/light:base"), writtenViews)
     } finally {
       tmp.toFile().deleteRecursively()
     }
@@ -147,6 +159,7 @@ class CheckExecutorTest {
       val worker =
         InMemoryRenderWorker(
           targetBuilder = { target ->
+            val brightness = if (target.darkOverride == true) Brightness.Dark else Brightness.Light
             val findings =
               when (target.overlayId) {
                 null -> listOf(sharedFinding)
@@ -158,6 +171,7 @@ class CheckExecutorTest {
               screen = target.screen,
               viewName = target.viewName,
               overlayId = target.overlayId,
+              brightness = brightness,
               renderMs = 2L,
               tree = sampleTree(target, findings),
               frame =
@@ -170,9 +184,9 @@ class CheckExecutorTest {
       val entry = compileEntry(tmp)
       val targets =
         listOf(
-          CheckTargetSpec("Main", "home", "Main-home", null, Views.Light),
-          CheckTargetSpec("Main", "home", "Main-home", "inherited-only", Views.Light),
-          CheckTargetSpec("Main", "home", "Main-home", "new-issue", Views.Light),
+          CheckTargetSpec("Main", "home", "Main-home", null, Views.Compact),
+          CheckTargetSpec("Main", "home", "Main-home", "inherited-only", Views.Compact),
+          CheckTargetSpec("Main", "home", "Main-home", "new-issue", Views.Compact),
         )
 
       val artifacts =
@@ -206,21 +220,29 @@ class CheckExecutorTest {
       val worker =
         InMemoryRenderWorker(
           targetBuilder = { target ->
+            val brightness = if (target.darkOverride == true) Brightness.Dark else Brightness.Light
+            val isPrimaryLight =
+              (target.viewName == "compact" && brightness == Brightness.Light) ||
+                target.viewName == "large"
             val findings =
-              if (target.viewName == "light" || target.viewName == "desktop") emptyList()
+              if (isPrimaryLight && target.overlayId == null) emptyList()
               else listOf(touchFinding("fail-${target.screen}"))
             val frame =
               when {
                 !target.includeFrame -> null
-                target.viewName == "dark" || target.viewName == "foldable" ->
+                brightness == Brightness.Dark || target.viewName == "medium" ->
                   WorkerFrame(sharedFailBytes)
-                else -> WorkerFrame(distinctFailBytes + target.viewName.toByteArray())
+                else ->
+                  WorkerFrame(
+                    distinctFailBytes + "${target.viewName}-${brightness.wire}".toByteArray(),
+                  )
               }
             WorkerTargetOutput(
               direction = target.direction,
               screen = target.screen,
               viewName = target.viewName,
               overlayId = target.overlayId,
+              brightness = brightness,
               renderMs = 1L,
               tree = sampleTree(target, findings),
               frame = frame,
@@ -229,14 +251,15 @@ class CheckExecutorTest {
         )
       val executor = CheckExecutor(worker)
       val entry = compileEntry(tmp)
+      val compactDark = Views.Compact.withBrightness(Brightness.Dark)
       // 4 failing non-primary targets + 1 passing primary target -> follow-up must cap at 3.
       val targets =
         listOf(
-          CheckTargetSpec("Main", "home", "Main-home", null, Views.Light),
-          CheckTargetSpec("Main", "home", "Main-home", null, Views.Dark),
-          CheckTargetSpec("Main", "home", "Main-home", null, Views.Foldable),
-          CheckTargetSpec("Main", "home", "Main-home", null, Views.Tablet),
-          CheckTargetSpec("Main", "home", "Main-home", "sheet", Views.Light),
+          CheckTargetSpec("Main", "home", "Main-home", null, Views.Compact, Brightness.Light),
+          CheckTargetSpec("Main", "home", "Main-home", null, compactDark, Brightness.Dark),
+          CheckTargetSpec("Main", "home", "Main-home", null, Views.Medium, Brightness.Light),
+          CheckTargetSpec("Main", "home", "Main-home", null, Views.Expanded, Brightness.Light),
+          CheckTargetSpec("Main", "home", "Main-home", "sheet", Views.Compact, Brightness.Light),
         )
 
       val artifacts =
@@ -244,12 +267,22 @@ class CheckExecutorTest {
 
       assertEquals(2, worker.renderBatchCount.get(), "Expected initial batch + 1 follow-up batch")
       val followUpTargets = worker.recordedBatches[1]
-      assertEquals(listOf("dark", "foldable", "tablet"), followUpTargets.map { it.viewName })
+      assertEquals(
+        listOf("compact/dark", "medium/light", "expanded/light"),
+        followUpTargets.map {
+          val b = if (it.darkOverride == true) "dark" else "light"
+          "${it.viewName}/$b"
+        },
+      )
       assertTrue(followUpTargets.all { it.includeFrame })
 
-      // dark and foldable share identical SHA-256 bytes, so dark and tablet are written (cap 2).
+      // compact/dark and medium/light share identical SHA-256 bytes, so compact/dark and
+      // expanded/light are written (cap 2).
       val written = artifacts.filter { it.pngPath != null }
-      assertEquals(listOf("dark", "tablet"), written.map { it.view.name })
+      assertEquals(
+        listOf("compact/dark", "expanded/light"),
+        written.map { "${it.view.name}/${it.view.brightness.wire}" },
+      )
       assertTrue(written.all { Files.isRegularFile(it.pngPath) })
     } finally {
       tmp.toFile().deleteRecursively()
@@ -263,15 +296,17 @@ class CheckExecutorTest {
       val worker =
         InMemoryRenderWorker(
           targetBuilder = { target ->
+            val brightness = if (target.darkOverride == true) Brightness.Dark else Brightness.Light
             WorkerTargetOutput(
               direction = target.direction,
               screen = target.screen,
               viewName = target.viewName,
+              brightness = brightness,
               renderMs = 1L,
               tree = sampleTree(target, listOf(touchFinding("err-${target.viewName}"))),
               frame =
                 if (!target.includeFrame) null
-                else WorkerFrame(pngBytes("fail-${target.viewName}")),
+                else WorkerFrame(pngBytes("fail-${target.viewName}-${brightness.wire}")),
             )
           },
         )
@@ -279,9 +314,16 @@ class CheckExecutorTest {
       val entry = compileEntry(tmp)
       val targets =
         listOf(
-          CheckTargetSpec("Main", "home", "Main-home", null, Views.Light),
-          CheckTargetSpec("Main", "home", "Main-home", null, Views.Desktop),
-          CheckTargetSpec("Main", "home", "Main-home", null, Views.Dark),
+          CheckTargetSpec("Main", "home", "Main-home", null, Views.Compact, Brightness.Light),
+          CheckTargetSpec("Main", "home", "Main-home", null, Views.Large, Brightness.Light),
+          CheckTargetSpec(
+            "Main",
+            "home",
+            "Main-home",
+            null,
+            Views.Compact.withBrightness(Brightness.Dark),
+            Brightness.Dark,
+          ),
         )
 
       val artifacts =
@@ -289,7 +331,7 @@ class CheckExecutorTest {
 
       assertEquals(1, worker.renderBatchCount.get())
       val written = artifacts.filter { it.pngPath != null }
-      assertEquals(listOf("light", "desktop"), written.map { it.view.name })
+      assertEquals(listOf("compact", "large"), written.map { it.view.name })
     } finally {
       tmp.toFile().deleteRecursively()
     }
@@ -330,7 +372,7 @@ class CheckExecutorTest {
             direction = "Main",
             screenId = "home",
             prefix = "Main-home",
-            view = Views.Light,
+            view = Views.Compact,
             writeFiles = true,
             rendersRoot = tmp.resolve("renders"),
             includeFrame = true,
@@ -343,7 +385,7 @@ class CheckExecutorTest {
       val endPng = assertNotNull(artifact.endPngPath)
       assertTrue(endPng.fileName.toString().endsWith("-end.png"))
       assertTrue(Files.isRegularFile(endPng))
-      assertEquals("Main-home-light-end.png", artifact.entry.endPng)
+      assertEquals("Main-home-compact-light-end.png", artifact.entry.endPng)
     } finally {
       tmp.toFile().deleteRecursively()
     }
@@ -365,7 +407,7 @@ class CheckExecutorTest {
             direction = "Main",
             screenId = "home",
             prefix = "Main-home",
-            view = Views.Light,
+            view = Views.Compact,
             writeFiles = true,
             rendersRoot = rendersRoot,
             includeFrame = true,
@@ -383,7 +425,7 @@ class CheckExecutorTest {
             direction = "Main",
             screenId = "home",
             prefix = "Main-home",
-            view = Views.Light,
+            view = Views.Compact,
             writeFiles = false,
             rendersRoot = rendersRoot,
             includeFrame = true,
@@ -411,8 +453,15 @@ class CheckExecutorTest {
       val entry = compileEntry(tmp)
       val targets =
         listOf(
-          CheckTargetSpec("Main", "home", "Main-home", null, Views.Light),
-          CheckTargetSpec("Main", "home", "Main-home", "dialog", Views.Dark),
+          CheckTargetSpec("Main", "home", "Main-home", null, Views.Compact, Brightness.Light),
+          CheckTargetSpec(
+            "Main",
+            "home",
+            "Main-home",
+            "dialog",
+            Views.Compact.withBrightness(Brightness.Dark),
+            Brightness.Dark,
+          ),
         )
 
       val artifacts =
@@ -429,7 +478,7 @@ class CheckExecutorTest {
   }
 
   @Test
-  fun `batch check groups device targets by view size and name, keeps base before overlay, and preserves output order`() {
+  fun `batch check groups device targets by view size and brightness, keeps base before overlay, and preserves output order`() {
     val tmp = createTempDirectory("check-exec-view-group-")
     try {
       val sharedFinding = touchFinding("shared-btn")
@@ -437,6 +486,7 @@ class CheckExecutorTest {
       val worker =
         InMemoryRenderWorker(
           targetBuilder = { target ->
+            val brightness = if (target.darkOverride == true) Brightness.Dark else Brightness.Light
             val findings =
               if (target.overlayId == null) listOf(sharedFinding)
               else listOf(sharedFinding, overlayFinding)
@@ -445,11 +495,15 @@ class CheckExecutorTest {
               screen = target.screen,
               viewName = target.viewName,
               overlayId = target.overlayId,
+              brightness = brightness,
               renderMs = 1L,
               tree = sampleTree(target, findings),
               frame =
                 if (!target.includeFrame) null
-                else WorkerFrame(pngBytes("${target.direction}-${target.viewName}")),
+                else
+                  WorkerFrame(
+                    pngBytes("${target.direction}-${target.viewName}-${brightness.wire}"),
+                  ),
             )
           },
         )
@@ -474,8 +528,13 @@ class CheckExecutorTest {
           DirectionMeta("Gamma", "phone", "home", listOf("home"), emptyList()),
         )
       val metaTargets = resolveMetaTargets(directions, screenFilter = null, directionFilter = null)
-      val views = listOf(Views.Light, Views.Dark, Views.Desktop)
-      val planned = planBatchTargets(metaTargets, views, includeOverlays = true)
+      val pairs =
+        listOf(
+          Views.Compact to Brightness.Light,
+          Views.Compact to Brightness.Dark,
+          Views.Large to Brightness.Light,
+        )
+      val planned = planBatchTargetsWithBrightness(metaTargets, pairs, includeOverlays = true)
 
       val artifacts =
         executor.renderBatchCheck(
@@ -488,39 +547,56 @@ class CheckExecutorTest {
       // Output order matches canonical planned order (direction -> screen -> base views ->
       // overlays).
       assertEquals(
-        planned.map { "${it.direction}/${it.screenId}/${it.overlayId ?: "base"}/${it.view.name}" },
-        artifacts.map { "${it.direction}/${it.screen}/${it.overlay ?: "base"}/${it.view.name}" },
+        planned.map {
+          "${it.direction}/${it.screenId}/${it.overlayId ?: "base"}/${it.view.name}/${it.brightness.wire}"
+        },
+        artifacts.map {
+          "${it.direction}/${it.screen}/${it.overlay ?: "base"}/${it.view.name}/${it.view.brightness.wire}"
+        },
       )
 
-      // Device batch is grouped by (view.width, view.height, view.name): dark (411x923), light
-      // (411x923), desktop (1920x1080), with all base targets ahead of overlay targets per view.
+      // Device batch is grouped by (view.width, view.height, view.name, brightness): compact/light,
+      // compact/dark, large/light, with all base targets ahead of overlay targets per group.
       val sent = worker.recordedBatches.first()
       assertEquals(
         listOf(
-          "Alpha/base/dark",
-          "Beta/base/dark",
-          "Gamma/base/dark",
-          "Alpha/sheet/dark",
-          "Beta/dialog/dark",
-          "Alpha/base/light",
-          "Beta/base/light",
-          "Gamma/base/light",
-          "Alpha/sheet/light",
-          "Beta/dialog/light",
-          "Alpha/base/desktop",
-          "Beta/base/desktop",
-          "Gamma/base/desktop",
-          "Alpha/sheet/desktop",
-          "Beta/dialog/desktop",
+          "Alpha/base/compact/light",
+          "Beta/base/compact/light",
+          "Gamma/base/compact/light",
+          "Alpha/sheet/compact/light",
+          "Beta/dialog/compact/light",
+          "Alpha/base/compact/dark",
+          "Beta/base/compact/dark",
+          "Gamma/base/compact/dark",
+          "Alpha/sheet/compact/dark",
+          "Beta/dialog/compact/dark",
+          "Alpha/base/large/light",
+          "Beta/base/large/light",
+          "Gamma/base/large/light",
+          "Alpha/sheet/large/light",
+          "Beta/dialog/large/light",
         ),
-        sent.map { "${it.direction}/${it.overlayId ?: "base"}/${it.viewName}" },
+        sent.map {
+          val b = if (it.darkOverride == true) "dark" else "light"
+          "${it.direction}/${it.overlayId ?: "base"}/${it.viewName}/$b"
+        },
       )
 
-      // Overlay findings still diff against their base check.
-      val alphaSheetLight = artifacts.first {
-        it.direction == "Alpha" && it.overlay == "sheet" && it.view == Views.Light
+      // Same-batch (compact, light) and (compact, dark) produce distinct PNGs and base checks.
+      val alphaCompactLight = artifacts.first {
+        it.direction == "Alpha" &&
+          it.overlay == "sheet" &&
+          it.view.name == "compact" &&
+          it.view.brightness == Brightness.Light
       }
-      assertEquals(listOf("sheet-btn"), alphaSheetLight.check.errors.flatMap { it.ids })
+      val alphaCompactDark = artifacts.first {
+        it.direction == "Alpha" &&
+          it.overlay == "sheet" &&
+          it.view.name == "compact" &&
+          it.view.brightness == Brightness.Dark
+      }
+      assertEquals(listOf("sheet-btn"), alphaCompactLight.check.errors.flatMap { it.ids })
+      assertEquals(listOf("sheet-btn"), alphaCompactDark.check.errors.flatMap { it.ids })
     } finally {
       tmp.toFile().deleteRecursively()
     }
@@ -535,6 +611,7 @@ class CheckExecutorTest {
       val baseWorker =
         InMemoryRenderWorker(
           targetBuilder = { target ->
+            val brightness = if (target.darkOverride == true) Brightness.Dark else Brightness.Light
             val findings =
               if (target.overlayId == null) listOf(baseFinding)
               else listOf(baseFinding, overlayFinding)
@@ -543,11 +620,14 @@ class CheckExecutorTest {
               screen = target.screen,
               viewName = target.viewName,
               overlayId = target.overlayId,
+              brightness = brightness,
               renderMs = 2L,
               tree = sampleTree(target, findings),
               frame =
                 WorkerFrame(
-                  pngBytes("${target.direction}-${target.overlayId ?: "base"}-${target.viewName}"),
+                  pngBytes(
+                    "${target.direction}-${target.overlayId ?: "base"}-${target.viewName}-${brightness.wire}",
+                  ),
                 ),
             )
           },
@@ -568,7 +648,7 @@ class CheckExecutorTest {
       val planned =
         planBatchTargets(
           resolveMetaTargets(directions, screenFilter = null, directionFilter = null),
-          listOf(Views.Light, Views.Desktop),
+          listOf(Views.Compact, Views.Large),
           includeOverlays = true,
         )
 
@@ -579,12 +659,12 @@ class CheckExecutorTest {
       assertTrue(sent.all { it.includeFrame && it.includeEndFrame })
       assertEquals(
         listOf(
-          "One/base/light",
-          "Two/base/light",
-          "One/modal/light",
-          "One/base/desktop",
-          "Two/base/desktop",
-          "One/modal/desktop",
+          "One/base/compact",
+          "Two/base/compact",
+          "One/modal/compact",
+          "One/base/large",
+          "Two/base/large",
+          "One/modal/large",
         ),
         sent.map { "${it.direction}/${it.overlayId ?: "base"}/${it.viewName}" },
       )
@@ -592,10 +672,10 @@ class CheckExecutorTest {
         planned.map { "${it.direction}/${it.overlayId ?: "base"}/${it.view.name}" },
         artifacts.map { "${it.direction}/${it.overlay ?: "base"}/${it.view.name}" },
       )
-      val modalLight = artifacts.first {
-        it.direction == "One" && it.overlay == "modal" && it.view == Views.Light
+      val modalCompact = artifacts.first {
+        it.direction == "One" && it.overlay == "modal" && it.view == Views.Compact
       }
-      assertEquals(listOf("overlay-btn"), modalLight.check.errors.flatMap { it.ids })
+      assertEquals(listOf("overlay-btn"), modalCompact.check.errors.flatMap { it.ids })
     } finally {
       tmp.toFile().deleteRecursively()
     }

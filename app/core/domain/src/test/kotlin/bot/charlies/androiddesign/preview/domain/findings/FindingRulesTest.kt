@@ -279,7 +279,7 @@ class FindingRulesTest {
     val findings =
       evaluate(
         tree(
-          Views.Light,
+          Views.Compact,
           node("gallery", "Carousel", w = 411f, h = 200f),
           node("item", "Card", parent = "gallery", x = 0f, w = 40f, h = 200f),
           node("label", "Text", parent = "item", w = 40f, text = text(undrawn = true)),
@@ -601,7 +601,7 @@ class FindingRulesTest {
   private fun clippedText(itemX: Float, itemW: Float, textX: Float, textW: Float) =
     evaluate(
         tree(
-          Views.Light,
+          Views.Compact,
           node("gallery", "Carousel", w = 411f, h = 200f),
           node("item", "Card", parent = "gallery", x = itemX, y = 0f, w = itemW, h = 200f),
           node("label", "Text", parent = "item", x = textX, y = 50f, w = textW, text = text()),
@@ -648,13 +648,13 @@ class FindingRulesTest {
         332.58f to 78.42f,
         352.46f to 58.54f,
       )
-    assertEquals(emptyList(), carouselFindings(Views.Light, *nodes))
+    assertEquals(emptyList(), carouselFindings(Views.Compact, *nodes))
   }
 
   @Test
   fun `carousel-items flags four items with text at a compact view`() {
     val nodes = carousel(16f to 80f, 104f to 80f, 192f to 80f, 280f to 131f, 330f to 81f)
-    val finding = carouselFindings(Views.Light, *nodes).single()
+    val finding = carouselFindings(Views.Compact, *nodes).single()
     assertEquals("gallery", finding.id)
     assertEquals(Severity.Info, finding.severity)
     assertEquals(
@@ -667,19 +667,19 @@ class FindingRulesTest {
   @Test
   fun `carousel-items does not count items without text`() {
     val nodes = carousel(16f to 80f, 104f to 80f, 192f to 80f, 280f to 131f, withText = false)
-    assertEquals(emptyList(), carouselFindings(Views.Light, *nodes))
+    assertEquals(emptyList(), carouselFindings(Views.Compact, *nodes))
   }
 
   @Test
   fun `carousel-items does not count items outside the view`() {
     val nodes = carousel(16f to 140f, 164f to 140f, 312f to 99f, 420f to 140f, 568f to 140f)
-    assertEquals(emptyList(), carouselFindings(Views.Light, *nodes))
+    assertEquals(emptyList(), carouselFindings(Views.Compact, *nodes))
   }
 
   @Test
   fun `carousel-items leaves wider views alone`() {
     val nodes = carousel(16f to 80f, 104f to 80f, 192f to 80f, 280f to 131f)
-    assertEquals(emptyList(), carouselFindings(Views.Tablet, *nodes))
+    assertEquals(emptyList(), carouselFindings(Views.Expanded, *nodes))
   }
 
   // endregion
@@ -803,13 +803,13 @@ class FindingRulesTest {
   fun `offscreen passes for content inside the view`() {
     assertEquals(
       emptyList(),
-      offscreen(Views.Light, node("box", "Box", x = 0f, w = 411f, h = 100f)),
+      offscreen(Views.Compact, node("box", "Box", x = 0f, w = 411f, h = 100f)),
     )
   }
 
   @Test
   fun `offscreen fails for content wider than the view`() {
-    val finding = offscreen(Views.Light, node("hero", "Box", x = 0f, w = 600f, h = 100f)).single()
+    val finding = offscreen(Views.Compact, node("hero", "Box", x = 0f, w = 600f, h = 100f)).single()
     assertEquals("hero", finding.id)
     assertEquals(Severity.Error, finding.severity)
     assertEquals("ends at 600 dp, the view is 411 dp wide", finding.detail)
@@ -817,7 +817,7 @@ class FindingRulesTest {
 
   @Test
   fun `offscreen fails for content crossing the left edge`() {
-    val finding = offscreen(Views.Light, node("pin", "Box", x = -40f, w = 160f, h = 40f)).single()
+    val finding = offscreen(Views.Compact, node("pin", "Box", x = -40f, w = 160f, h = 40f)).single()
     assertEquals("starts at -40 dp, before the view", finding.detail)
   }
 
@@ -825,7 +825,7 @@ class FindingRulesTest {
   fun `offscreen tolerates 1 dp`() {
     assertEquals(
       emptyList(),
-      offscreen(Views.Light, node("edge", "Box", x = -1f, w = 412f, h = 40f)),
+      offscreen(Views.Compact, node("edge", "Box", x = -1f, w = 412f, h = 40f)),
     )
   }
 
@@ -833,7 +833,7 @@ class FindingRulesTest {
   fun `offscreen allows content fully off the left edge`() {
     assertEquals(
       emptyList(),
-      offscreen(Views.Light, node("drawer", "Box", x = -9999f, w = 280f, h = 900f)),
+      offscreen(Views.Compact, node("drawer", "Box", x = -9999f, w = 280f, h = 900f)),
     )
   }
 
@@ -841,20 +841,20 @@ class FindingRulesTest {
   fun `offscreen names the widest parent before its children`() {
     val parent = node("row", "Row", w = 600f, h = 48f)
     val child = node("last", "Button", parent = "row", x = 500f, w = 100f, h = 40f)
-    assertEquals(listOf("row"), offscreen(Views.Light, parent, child).map { it.id })
+    assertEquals(listOf("row"), offscreen(Views.Compact, parent, child).map { it.id })
   }
 
   @Test
   fun `offscreen reports at most five offenders`() {
     val boxes = (1..8).map { node("b$it", "Box", w = 500f + it, h = 10f) }
-    assertEquals(5, offscreen(Views.Light, *boxes.toTypedArray()).size)
+    assertEquals(5, offscreen(Views.Compact, *boxes.toTypedArray()).size)
   }
 
   @Test
   fun `offscreen follows the width of the view`() {
-    val wide = node("hero", "Box", w = 1500f, h = 100f)
-    assertEquals(1, offscreen(Views.Tablet, wide).size)
-    assertEquals(emptyList(), offscreen(Views.Desktop, wide))
+    val wide = node("hero", "Box", w = 1100f, h = 100f)
+    assertEquals(1, offscreen(Views.Expanded, wide).size)
+    assertEquals(emptyList(), offscreen(Views.Large, wide))
   }
 
   // endregion
@@ -862,7 +862,7 @@ class FindingRulesTest {
   // region overflow
 
   private fun overflow(vararg nodes: bot.charlies.androiddesign.preview.model.LayoutNode) =
-    evaluate(tree(Views.Light, *nodes)).of(FindingRule.Overflow)
+    evaluate(tree(Views.Compact, *nodes)).of(FindingRule.Overflow)
 
   @Test
   fun `overflow names a node whose layout box runs past the view though its bounds fit`() {
@@ -973,7 +973,7 @@ class FindingRulesTest {
         touch = Bounds(300f, 800f, 80f, 80f),
       )
     val detailCook = button("plate_detail/cook", primary = true, h = 40f)
-    val found = evaluate(tree(Views.Tablet, listFab, detailCook))
+    val found = evaluate(tree(Views.Expanded, listFab, detailCook))
     assertEquals(emptyList(), found.of(FindingRule.PrimaryLargest))
   }
 
@@ -981,7 +981,7 @@ class FindingRulesTest {
   fun `primary-largest still fails inside a pane`() {
     val detailCook = button("plate_detail/cook", primary = true, h = 40f)
     val detailBig = button("plate_detail/archive", y = 200f, h = 96f)
-    val found = evaluate(tree(Views.Tablet, detailCook, detailBig)).of(FindingRule.PrimaryLargest)
+    val found = evaluate(tree(Views.Expanded, detailCook, detailBig)).of(FindingRule.PrimaryLargest)
     assertEquals(listOf("plate_detail/cook"), found.map { it.id })
   }
 
@@ -991,10 +991,10 @@ class FindingRulesTest {
     val detailFab = fab("plate_detail/edit")
     assertEquals(
       emptyList(),
-      evaluate(tree(Views.Tablet, listFab, detailFab)).of(FindingRule.OneFab),
+      evaluate(tree(Views.Expanded, listFab, detailFab)).of(FindingRule.OneFab),
     )
     val twice =
-      evaluate(tree(Views.Tablet, listFab, fab("share"), detailFab)).of(FindingRule.OneFab)
+      evaluate(tree(Views.Expanded, listFab, fab("share"), detailFab)).of(FindingRule.OneFab)
     assertEquals(listOf("share"), twice.map { it.id })
   }
 
@@ -1005,7 +1005,7 @@ class FindingRulesTest {
   @Test
   fun `a list pane beside an empty detail pane is a note on the view`() {
     val found =
-      FindingRules.evaluate(tree(Views.Tablet), emptyDetailLists = listOf("plates"))
+      FindingRules.evaluate(tree(Views.Expanded), emptyDetailLists = listOf("plates"))
         .of(FindingRule.EmptyDetailPane)
     val finding = found.single()
     assertEquals(Severity.Info, finding.severity)
@@ -1016,7 +1016,7 @@ class FindingRulesTest {
 
   @Test
   fun `no empty detail pane means no note`() {
-    assertEquals(emptyList(), evaluate(tree(Views.Tablet)).of(FindingRule.EmptyDetailPane))
+    assertEquals(emptyList(), evaluate(tree(Views.Expanded)).of(FindingRule.EmptyDetailPane))
   }
 
   // endregion
@@ -1155,19 +1155,19 @@ class FindingRulesTest {
   @Test
   fun `a full-screen date picker is flagged from medium widths up, as a note`() {
     val full = node("pick", "DatePicker", w = 1280f, h = 800f, variant = "full-screen")
-    val finding = evaluate(tree(Views.Tablet, full)).of(FindingRule.FullScreenDatePicker).single()
+    val finding = evaluate(tree(Views.Large, full)).of(FindingRule.FullScreenDatePicker).single()
     assertEquals("pick", finding.id)
     assertEquals(Severity.Info, finding.severity)
     assertEquals(
       emptyList(),
-      evaluate(tree(Views.Light, full)).of(FindingRule.FullScreenDatePicker),
+      evaluate(tree(Views.Compact, full)).of(FindingRule.FullScreenDatePicker),
     )
     val modal = node("pick", "DatePicker", w = 360f, h = 400f, variant = "modal")
     assertEquals(
       emptyList(),
-      evaluate(tree(Views.Tablet, modal)).of(FindingRule.FullScreenDatePicker),
+      evaluate(tree(Views.Large, modal)).of(FindingRule.FullScreenDatePicker),
     )
-    assertTrue(evaluate(tree(Views.Tablet, full)).none { it.severity == Severity.Error })
+    assertTrue(evaluate(tree(Views.Large, full)).none { it.severity == Severity.Error })
   }
 
   // endregion
@@ -1406,7 +1406,7 @@ class FindingRulesTest {
 
   @Test
   fun `round-edge-clipped does not apply to a phone view`() {
-    val wide = tree(Views.Light, iconButton("a", 0f, y = 0f), iconButton("b", 359f, y = 871f))
+    val wide = tree(Views.Compact, iconButton("a", 0f, y = 0f), iconButton("b", 359f, y = 871f))
     assertEquals(emptyList(), evaluate(wide).of(FindingRule.RoundEdgeClipped))
   }
 
@@ -1431,7 +1431,7 @@ class FindingRulesTest {
         parent = "card",
         text = text("Notifications", ink = Bounds(16f, 100f, 120f, 24f)),
       )
-    for (view in listOf(Views.Light, Views.Tablet, Views.Desktop)) {
+    for (view in listOf(Views.Compact, Views.Expanded, Views.Large)) {
       val finding = evaluate(tree(view, card(), title)).of(FindingRule.CornerClipped).single()
       assertEquals("title", finding.id)
       assertEquals(Severity.Error, finding.severity)
@@ -1454,7 +1454,7 @@ class FindingRulesTest {
       )
     assertEquals(
       emptyList(),
-      evaluate(tree(Views.Light, card(), title)).of(FindingRule.CornerClipped),
+      evaluate(tree(Views.Compact, card(), title)).of(FindingRule.CornerClipped),
     )
   }
 
@@ -1464,7 +1464,7 @@ class FindingRulesTest {
     val close = node("close", "IconButton", 268f, 100f, 48f, 48f, parent = "row")
     assertEquals(
       listOf("close"),
-      evaluate(tree(Views.Light, card(), row, close)).of(FindingRule.CornerClipped).map { it.id },
+      evaluate(tree(Views.Compact, card(), row, close)).of(FindingRule.CornerClipped).map { it.id },
     )
   }
 
@@ -1474,7 +1474,7 @@ class FindingRulesTest {
     val item = node("item", "ListItem", 16f, 100f, 300f, 56f, parent = "card", text = text())
     assertEquals(
       emptyList(),
-      evaluate(tree(Views.Light, card(), item)).of(FindingRule.CornerClipped),
+      evaluate(tree(Views.Compact, card(), item)).of(FindingRule.CornerClipped),
     )
   }
 
@@ -1496,7 +1496,7 @@ class FindingRulesTest {
       )
     assertEquals(
       listOf("reaches 4.3 dp into the 24 dp corner of pill"),
-      evaluate(tree(Views.Light, pill, label)).of(FindingRule.CornerClipped).map { it.detail },
+      evaluate(tree(Views.Compact, pill, label)).of(FindingRule.CornerClipped).map { it.detail },
     )
   }
 
@@ -1515,7 +1515,7 @@ class FindingRulesTest {
       )
     assertEquals(
       listOf("chip"),
-      evaluate(tree(Views.Light, chip)).of(FindingRule.CornerClipped).map { it.id },
+      evaluate(tree(Views.Compact, chip)).of(FindingRule.CornerClipped).map { it.id },
     )
   }
 
@@ -1530,7 +1530,8 @@ class FindingRulesTest {
   fun `weight-collapsed fails for a weighted node with no height in a column`() {
     val column = node("col", "Column", 0f, 100f, 360f, 400f)
     val list = node("list", "Column", 0f, 100f, 360f, 0f, parent = "col", weight = columnWeight)
-    val finding = evaluate(tree(Views.Light, column, list)).of(FindingRule.WeightCollapsed).single()
+    val finding =
+      evaluate(tree(Views.Compact, column, list)).of(FindingRule.WeightCollapsed).single()
     assertEquals("list", finding.id)
     assertEquals(Severity.Error, finding.severity)
     assertEquals(
@@ -1544,7 +1545,7 @@ class FindingRulesTest {
   fun `weight-collapsed names the width axis of a row`() {
     val row = node("row", "Row", 0f, 100f, 360f, 48f)
     val cell = node("cell", "Column", 0f, 100f, 0f, 48f, parent = "row", weight = rowWeight)
-    val finding = evaluate(tree(Views.Light, row, cell)).of(FindingRule.WeightCollapsed).single()
+    val finding = evaluate(tree(Views.Compact, row, cell)).of(FindingRule.WeightCollapsed).single()
     assertTrue("0 dp of width" in finding.detail.orEmpty(), finding.detail)
     assertTrue("no bounded width" in finding.detail.orEmpty(), finding.detail)
   }
@@ -1553,7 +1554,7 @@ class FindingRulesTest {
   fun `weight-collapsed passes for a weighted node that took space`() {
     val fed = NodeWeight(1f, Axis.Height, size = 300f)
     val list = node("list", "Column", 0f, 100f, 360f, 300f, weight = fed)
-    assertEquals(emptyList(), evaluate(tree(Views.Light, list)).of(FindingRule.WeightCollapsed))
+    assertEquals(emptyList(), evaluate(tree(Views.Compact, list)).of(FindingRule.WeightCollapsed))
   }
 
   @Test
@@ -1561,20 +1562,20 @@ class FindingRulesTest {
     // Scrolled below the fold: the bounds are empty, but the node measured 160 dp wide.
     val scrolledOut = NodeWeight(1f, Axis.Width, size = 160f)
     val button = node("save", "Button", 0f, 0f, 0f, 0f, weight = scrolledOut)
-    assertEquals(emptyList(), evaluate(tree(Views.Light, button)).of(FindingRule.WeightCollapsed))
+    assertEquals(emptyList(), evaluate(tree(Views.Compact, button)).of(FindingRule.WeightCollapsed))
   }
 
   @Test
   fun `weight-collapsed skips a node whose size was not measured`() {
     val unmeasured = NodeWeight(1f, Axis.Height)
     val list = node("list", "Column", 0f, 100f, 360f, 0f, weight = unmeasured)
-    assertEquals(emptyList(), evaluate(tree(Views.Light, list)).of(FindingRule.WeightCollapsed))
+    assertEquals(emptyList(), evaluate(tree(Views.Compact, list)).of(FindingRule.WeightCollapsed))
   }
 
   @Test
   fun `weight-collapsed ignores a node without a weight`() {
     val empty = node("empty", "Column", 0f, 100f, 360f, 0f)
-    assertEquals(emptyList(), evaluate(tree(Views.Light, empty)).of(FindingRule.WeightCollapsed))
+    assertEquals(emptyList(), evaluate(tree(Views.Compact, empty)).of(FindingRule.WeightCollapsed))
   }
 
   @Test
@@ -1583,20 +1584,20 @@ class FindingRulesTest {
     val list = node("list", "Column", 0f, 100f, 360f, 0f, weight = columnWeight)
     assertEquals(
       emptyList(),
-      evaluate(tree(Views.Light, list, dialog)).of(FindingRule.WeightCollapsed),
+      evaluate(tree(Views.Compact, list, dialog)).of(FindingRule.WeightCollapsed),
     )
   }
 
   @Test
   fun `weight-collapsed skips a Spacer`() {
     val spacer = node("sp", "Spacer", 0f, 100f, 0f, 0f, weight = columnWeight)
-    assertEquals(emptyList(), evaluate(tree(Views.Light, spacer)).of(FindingRule.WeightCollapsed))
+    assertEquals(emptyList(), evaluate(tree(Views.Compact, spacer)).of(FindingRule.WeightCollapsed))
   }
 
   @Test
   fun `weight-collapsed skips a closed overlay`() {
     val sheet = node("sheet", "BottomSheet", 0f, 0f, 0f, 0f, weight = columnWeight)
-    assertEquals(emptyList(), evaluate(tree(Views.Light, sheet)).of(FindingRule.WeightCollapsed))
+    assertEquals(emptyList(), evaluate(tree(Views.Compact, sheet)).of(FindingRule.WeightCollapsed))
   }
 
   // endregion
@@ -1616,7 +1617,7 @@ class FindingRulesTest {
   @Test
   fun `arrangement-no-space notes a wrapping row with no free space`() {
     val finding =
-      evaluate(tree(Views.Light, header(arranged()))).of(FindingRule.ArrangementNoSpace).single()
+      evaluate(tree(Views.Compact, header(arranged()))).of(FindingRule.ArrangementNoSpace).single()
     assertEquals("head", finding.id)
     assertEquals(Severity.Info, finding.severity)
     assertEquals(
@@ -1631,7 +1632,7 @@ class FindingRulesTest {
   fun `arrangement-no-space words a column on the height and its wrapping row`() {
     val column =
       node("col", "Column", 0f, 0f, 100f, 80f, arrangement = arranged().copy(axis = Axis.Height))
-    val finding = evaluate(tree(Views.Light, column)).of(FindingRule.ArrangementNoSpace).single()
+    val finding = evaluate(tree(Views.Compact, column)).of(FindingRule.ArrangementNoSpace).single()
     assertEquals(
       "spaceBetween has no effect: the column is only as tall as its children, so there is no " +
         "space to spread. Give the column room on this axis: weight it in its parent column, " +
@@ -1653,7 +1654,7 @@ class FindingRulesTest {
         80f,
         arrangement = arranged("end").copy(axis = Axis.Height),
       )
-    val finding = evaluate(tree(Views.Light, column)).of(FindingRule.ArrangementNoSpace).single()
+    val finding = evaluate(tree(Views.Compact, column)).of(FindingRule.ArrangementNoSpace).single()
     assertEquals(
       "end has no effect: the column is only as tall as its children, so there is no room to " +
         "place them in. Give the column room on this axis: weight it in its parent column, " +
@@ -1666,7 +1667,7 @@ class FindingRulesTest {
   @Test
   fun `arrangement-no-space words center and end as placing`() {
     val finding =
-      evaluate(tree(Views.Light, header(arranged("center")))).of(FindingRule.ArrangementNoSpace)
+      evaluate(tree(Views.Compact, header(arranged("center")))).of(FindingRule.ArrangementNoSpace)
     assertEquals(
       "center has no effect: the row is only as wide as its children, so there is no room to " +
         "place them in. Give the row room on this axis, usually by weighting the pane or " +
@@ -1681,7 +1682,7 @@ class FindingRulesTest {
       val node = header(arranged(name, children = 1))
       assertEquals(
         listOf("head"),
-        evaluate(tree(Views.Light, node)).of(FindingRule.ArrangementNoSpace).map { it.id },
+        evaluate(tree(Views.Compact, node)).of(FindingRule.ArrangementNoSpace).map { it.id },
         name,
       )
     }
@@ -1689,31 +1690,31 @@ class FindingRulesTest {
 
   @Test
   fun `arrangement-no-space passes when there is free space`() {
-    val finding = evaluate(tree(Views.Light, header(arranged(free = 40f))))
+    val finding = evaluate(tree(Views.Compact, header(arranged(free = 40f))))
     assertEquals(emptyList(), finding.of(FindingRule.ArrangementNoSpace))
   }
 
   @Test
   fun `arrangement-no-space passes when the container does not wrap`() {
-    val finding = evaluate(tree(Views.Light, header(arranged(wraps = false))))
+    val finding = evaluate(tree(Views.Compact, header(arranged(wraps = false))))
     assertEquals(emptyList(), finding.of(FindingRule.ArrangementNoSpace))
   }
 
   @Test
   fun `arrangement-no-space passes for a single child spread between`() {
-    val finding = evaluate(tree(Views.Light, header(arranged(children = 1))))
+    val finding = evaluate(tree(Views.Compact, header(arranged(children = 1))))
     assertEquals(emptyList(), finding.of(FindingRule.ArrangementNoSpace))
   }
 
   @Test
   fun `arrangement-no-space skips a node behind an open modal or not laid out`() {
     val dialog = node("dialog", "Dialog", 40f, 200f, 280f, 300f)
-    val behind = evaluate(tree(Views.Light, header(arranged()), dialog))
+    val behind = evaluate(tree(Views.Compact, header(arranged()), dialog))
     assertEquals(emptyList(), behind.of(FindingRule.ArrangementNoSpace))
     val hidden = node("head", "Row", 0f, 0f, 0f, 0f, arrangement = arranged())
     assertEquals(
       emptyList(),
-      evaluate(tree(Views.Light, hidden)).of(FindingRule.ArrangementNoSpace),
+      evaluate(tree(Views.Compact, hidden)).of(FindingRule.ArrangementNoSpace),
     )
   }
 

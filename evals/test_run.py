@@ -12,7 +12,13 @@ BINARY = '/Apps/AndroidDesignPreview'
 SRC_DIR = '/Apps/app'
 BOOTSTRAP_DIR = '/Apps/app/host/build/bootstrap'
 SERVER_CP = '/Apps/app/host/build/bootstrap/server.cp'
-VIEWS = ('light', 'dark', 'foldable', 'tablet', 'desktop')
+VIEWS = (('compact', 'light'), ('compact', 'dark'), ('medium', 'light'), ('expanded', 'light'), ('large', 'light'))
+
+
+def _view_pair(item):
+    if isinstance(item, tuple):
+        return item
+    return (item, 'dark' if item.startswith('watch') else 'light')
 
 
 def fake_case(directory):
@@ -35,17 +41,20 @@ def write_report(directory, screens=('plates',), views=VIEWS, *, valid=True, fai
     out.mkdir(exist_ok=True)
     entries = []
     for screen in (*screens, *overlays):
-        for view in views:
-            (out / f'{screen}-{view}.png').write_bytes(b'png')
-            (out / f'{screen}-{view}.tree.json').write_text('{}')
-            bad = (screen, view) in failing
-            entry = {'screen': screen, 'view': view, 'png': f'{screen}-{view}.png',
-                     'tree': f'{screen}-{view}.tree.json', 'pass': not bad,
+        for item in views:
+            view, brightness = _view_pair(item)
+            (out / f'{screen}-{view}-{brightness}.png').write_bytes(b'png')
+            (out / f'{screen}-{view}-{brightness}.tree.json').write_text('{}')
+            bad = (screen, view) in failing or (screen, view, brightness) in failing
+            entry = {'screen': screen, 'view': view, 'brightness': brightness,
+                     'png': f'{screen}-{view}-{brightness}.png',
+                     'tree': f'{screen}-{view}-{brightness}.tree.json', 'pass': not bad,
                      'failures': ['touch-target: open 40x40'] if bad else []}
             if screen in ends:
-                (out / f'{screen}-{view}-end.png').write_bytes(b'end')
-                (out / f'{screen}-{view}-end.tree.json').write_text('{}')
-                entry |= {'endPng': f'{screen}-{view}-end.png', 'endTree': f'{screen}-{view}-end.tree.json'}
+                (out / f'{screen}-{view}-{brightness}-end.png').write_bytes(b'end')
+                (out / f'{screen}-{view}-{brightness}-end.tree.json').write_text('{}')
+                entry |= {'endPng': f'{screen}-{view}-{brightness}-end.png',
+                          'endTree': f'{screen}-{view}-{brightness}-end.tree.json'}
             entries.append(entry)
     report = {'proposal': 'p', 'design': None, 'theme': {'seed': '#B5523B', 'variant': 'tonal-spot', 'contrast': 0.0},
               'valid': valid, 'errors': [], 'renders': entries, 'pass': valid and not failing}
@@ -102,7 +111,7 @@ class PrepareTest(unittest.TestCase):
             ids = [a['id'] for a in case['assertions']]
             codes = [a['id'] for a in case['assertions'] if a['type'] == 'code']
             if case['surface'] == 'phone':
-                self.assertIn('1920x1080', case['prompt'])
+                self.assertIn('1280x800', case['prompt'])
                 self.assertEqual(codes, ['C-valid', 'C-review', 'C-palette'])
                 self.assertIn('R-adaptive', ids)
             for target in (f['to'] for f in case['files']):
@@ -140,12 +149,12 @@ class PrepareTest(unittest.TestCase):
                 self.assertIn('204x204', text)
                 self.assertIn('227x227', text)
                 self.assertIn('both watch views', text)
-                for phone in ('411x923', '1920x1080', 'foldable', 'five views'):
+                for phone in ('411x923', '1280x800', 'medium', 'five targets'):
                     self.assertNotIn(phone, text)
             else:
                 self.assertIn('design/proposal.explore.kt', text)
                 self.assertIn('411x923', text)
-                self.assertIn('all five views', text)
+                self.assertIn('all five targets', text)
                 self.assertNotIn('227x227', text)
 
     def test_a_wear_case_is_checked_without_the_palette_check_and_judged_with_its_own_items(self):
@@ -281,12 +290,12 @@ class ArtifactPipelineTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             directory = Path(tmp)
             fake_case(directory)
-            write_report(directory, views=('light',))
+            write_report(directory, views=(('compact', 'light'),))
             stale = directory / 'renders/old.png'
             stale.write_bytes(b'old')
 
             def fake_subproc(cmd, **kwargs):
-                write_report(directory, views=('dark',))
+                write_report(directory, views=(('compact', 'dark'),))
                 return subprocess.CompletedProcess(cmd, 0, '', '')
 
             with mock.patch.object(run.subprocess, 'run', side_effect=fake_subproc):
@@ -295,7 +304,7 @@ class ArtifactPipelineTests(unittest.TestCase):
                 )
             self.assertIsNone(error)
             self.assertFalse(stale.exists())
-            self.assertEqual([Path(p).name for p in images], ['plates-dark.png'])
+            self.assertEqual([Path(p).name for p in images], ['plates-compact-dark.png'])
 
     def test_an_invalid_proposal_and_failing_findings_are_not_infrastructure_errors(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -315,7 +324,7 @@ class ArtifactPipelineTests(unittest.TestCase):
             self.assertFalse(run.render_complete(run.report_renders(directory)))
 
             def fake_findings(cmd, **kwargs):
-                write_report(directory, valid=True, failing=(('plates', 'light'),))
+                write_report(directory, valid=True, failing=(('plates', 'compact', 'light'),))
                 return subprocess.CompletedProcess(cmd, 1, '', 'contrast failed')
 
             with mock.patch.object(run.subprocess, 'run', side_effect=fake_findings):
@@ -473,7 +482,7 @@ class ArtifactPipelineTests(unittest.TestCase):
             self.assertIsNone(result['judge']['R-one']['pass'])
             self.assertEqual(run.exit_code([result]), 2)
             self.assertEqual(len(result['renders']), 5)
-            self.assertEqual(set(result['renders'][0]), {'screen', 'view', 'png', 'pass'})
+            self.assertEqual(set(result['renders'][0]), {'screen', 'view', 'brightness', 'png', 'pass'})
 
     def test_failed_check_fails_the_case(self):
         case = {'name': 'music', 'surface': 'phone', 'assertions': [{'type': 'rubric', 'id': 'R-one'}]}
@@ -499,15 +508,15 @@ class ArtifactPipelineTests(unittest.TestCase):
             request = run.make_request(case, directory, (run.HERE / 'rubric.md').read_text())
             self.assertEqual(request['images'], sorted(images))
             for screen in ('player', 'queue'):
-                for view in VIEWS:
-                    self.assertIn(f'- {screen}/{view}: ', request['prompt'])
+                for view, brightness in VIEWS:
+                    self.assertIn(f'- {screen}/{view}/{brightness}: ', request['prompt'])
             self.assertIn('R-adaptive', request['item_ids'])
             self.assertNotIn('C-valid', request['item_ids'])
             self.assertNotIn('.tree.json', request['prompt'])
             hashed = set(request['artifacts'])
             self.assertIn('design/proposal.explore.kt', hashed)
             self.assertIn('DESIGN.md', hashed)
-            self.assertIn('renders/player-desktop.png', hashed)
+            self.assertIn('renders/player-large-light.png', hashed)
             self.assertFalse(any(k.endswith('.tree.json') for k in hashed))
 
     def test_the_judge_gets_the_end_of_a_scrolling_list_and_each_overlay_render(self):
@@ -522,10 +531,10 @@ class ArtifactPipelineTests(unittest.TestCase):
             self.assertEqual(request['images'], sorted(images))
             self.assertEqual(len(images), 6)
             for view in views:
-                self.assertIn(f'- list/{view}: ', request['prompt'])
-                self.assertIn(f'- list/{view} (end of list): ', request['prompt'])
-                self.assertIn(f'- list+sure/{view}: ', request['prompt'])
-            self.assertIn('renders/list-watch-end.png', request['artifacts'])
+                self.assertIn(f'- list/{view}/dark: ', request['prompt'])
+                self.assertIn(f'- list/{view}/dark (end of list): ', request['prompt'])
+                self.assertIn(f'- list+sure/{view}/dark: ', request['prompt'])
+            self.assertIn('renders/list-watch-dark-end.png', request['artifacts'])
             self.assertFalse(any(k.endswith('.tree.json') for k in request['artifacts']))
 
     def test_report_renders_lists_the_end_png_as_its_own_entry_after_the_top_one(self):
@@ -535,8 +544,8 @@ class ArtifactPipelineTests(unittest.TestCase):
             write_report(directory, screens=('list', 'detail'), views=('watch',), ends=('list',))
             found = run.report_renders(directory)
             self.assertEqual([(r['screen'], r['png'], r.get('end')) for r in found],
-                             [('list', 'list-watch.png', None), ('list', 'list-watch-end.png', True),
-                              ('detail', 'detail-watch.png', None)])
+                             [('list', 'list-watch-dark.png', None), ('list', 'list-watch-dark-end.png', True),
+                              ('detail', 'detail-watch-dark.png', None)])
             self.assertTrue(all(Path(r['png_path']).is_file() for r in found))
 
     def test_a_listed_end_png_that_is_missing_is_skipped(self):
@@ -544,8 +553,8 @@ class ArtifactPipelineTests(unittest.TestCase):
             directory = Path(tmp)
             fake_case(directory)
             write_report(directory, screens=('list',), views=('watch',), ends=('list',))
-            (directory / 'renders/list-watch-end.png').unlink()
-            self.assertEqual([r['png'] for r in run.report_renders(directory)], ['list-watch.png'])
+            (directory / 'renders/list-watch-dark-end.png').unlink()
+            self.assertEqual([r['png'] for r in run.report_renders(directory)], ['list-watch-dark.png'])
 
     def test_a_failing_overlay_render_fails_c_review_by_its_name(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -555,24 +564,24 @@ class ArtifactPipelineTests(unittest.TestCase):
                          failing=(('list+sure', 'watch'),))
             out = run.run_checks(directory, 'wear')
             self.assertFalse(out['C-review']['pass'])
-            self.assertIn('list+sure/watch', out['C-review']['detail'])
+            self.assertIn('list+sure/watch/dark', out['C-review']['detail'])
 
     def test_import_refuses_changed_artifacts_and_wrong_request(self):
         with tempfile.TemporaryDirectory() as tmp:
             directory = Path(tmp)
             proposal = fake_case(directory)
             (directory / 'renders').mkdir()
-            (directory / 'renders/plates-light.png').write_bytes(b'first')
+            (directory / 'renders/plates-compact-light.png').write_bytes(b'first')
             case = {'name': 'music', 'surface': 'phone', 'assertions': [{'type': 'rubric', 'id': 'R-one'}]}
             request = run.make_request(case, directory, 'Rubric')
             ballot = {'request_id': request['request_id'], 'items': [{'id': 'R-one', 'pass': True, 'reason': 'Clear'}]}
             (directory / 'judge-request.json').write_text(json.dumps(request))
             (directory / 'judge-ballot.json').write_text(json.dumps(ballot))
             self.assertTrue(run.import_ballot(directory)['R-one']['pass'])
-            (directory / 'renders/plates-light.png').write_bytes(b'changed')
+            (directory / 'renders/plates-compact-light.png').write_bytes(b'changed')
             with self.assertRaisesRegex(ValueError, 'changed'):
                 run.import_ballot(directory)
-            (directory / 'renders/plates-light.png').write_bytes(b'first')
+            (directory / 'renders/plates-compact-light.png').write_bytes(b'first')
             self.assertTrue(run.import_ballot(directory)['R-one']['pass'])
             proposal.write_text('{"format": 2}')
             with self.assertRaisesRegex(ValueError, 'changed'):
@@ -587,7 +596,7 @@ class ArtifactPipelineTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             directory = Path(tmp)
             (directory / 'renders').mkdir()
-            (directory / 'renders/light.png').write_bytes(b'png')
+            (directory / 'renders/plates-compact-light.png').write_bytes(b'png')
             rubric = (run.HERE / 'rubric.md').read_text()
             request = run.make_request(case, directory, rubric)
             self.assertIn(case['prompt'], request['prompt'])
@@ -667,7 +676,7 @@ class ArtifactPipelineTests(unittest.TestCase):
             'agent': {'cost': None, 'message': 'ok'},
             'checks': {'C-valid': {'pass': True}},
             'judge': {'R-one': {'pass': True}},
-            'renders': [{'screen': 'plates', 'view': 'light', 'png': 'plates-light.png', 'pass': True}],
+            'renders': [{'screen': 'plates', 'view': 'compact', 'brightness': 'light', 'png': 'plates-compact-light.png', 'pass': True}],
         }
         case_partial = {
             'name': 'finance', 'surface': 'phone', 'status': 'failed',
@@ -680,7 +689,7 @@ class ArtifactPipelineTests(unittest.TestCase):
             'agent': {'cost': 1.25, 'message': 'ok'},
             'checks': {'C-valid': {'pass': True}},
             'judge': {'R-one': {'pass': False, 'reason': 'unclear hierarchy'}},
-            'renders': [{'screen': 'home', 'view': 'light', 'png': 'home-light.png', 'pass': True}],
+            'renders': [{'screen': 'home', 'view': 'compact', 'brightness': 'light', 'png': 'home-compact-light.png', 'pass': True}],
         }
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp)
@@ -717,7 +726,7 @@ class ArtifactPipelineTests(unittest.TestCase):
                     seen_start.append((cmd, kwargs.get('timeout'), 'ANDROID_DESIGN_PREVIEW_BACKEND' in kwargs.get('env', {})))
                     return subprocess.CompletedProcess(cmd, 0, '', '')
                 seen_render_env.append('ANDROID_DESIGN_PREVIEW_BACKEND' in kwargs.get('env', {}))
-                write_report(directory, valid=True, views=('light',))
+                write_report(directory, valid=True, views=(('compact', 'light'),))
                 return subprocess.CompletedProcess(cmd, 0, '', '')
 
             with mock.patch.object(run.subprocess, 'run', side_effect=fake_subproc):

@@ -4,6 +4,7 @@ import bot.charlies.androiddesign.preview.app.AppInfo
 import bot.charlies.androiddesign.preview.app.cli.ReportTheme
 import bot.charlies.androiddesign.preview.app.client.ClientExitCode
 import bot.charlies.androiddesign.preview.model.BoardSurface
+import bot.charlies.androiddesign.preview.model.Brightness
 import bot.charlies.androiddesign.preview.model.LayoutNode
 import bot.charlies.androiddesign.preview.model.LayoutTree
 import bot.charlies.androiddesign.preview.model.PaletteVariant
@@ -366,6 +367,7 @@ internal class PreviewSessionCoordinator(
             direction = req.direction,
             screen = req.screen,
             view = req.view,
+            brightness = req.brightness,
             scoped = scoped,
           )
       ) {
@@ -384,6 +386,7 @@ internal class PreviewSessionCoordinator(
           screen = selection.targets.first().screenId,
           overlay = null,
           view = selection.views.first().name,
+          brightness = selection.views.first().brightness,
         )
     }
 
@@ -437,6 +440,7 @@ internal class PreviewSessionCoordinator(
         screen = art.screen,
         overlay = art.overlay,
         view = art.view.name,
+        brightness = art.view.brightness,
         pass = art.pass,
         renderMs = art.renderMs,
         check = art.check,
@@ -565,6 +569,7 @@ internal class PreviewSessionCoordinator(
             explicitDesign = explicitDesign,
             requestedViews = req.views,
             requestedScreens = req.screens,
+            requestedBrightness = req.brightness,
             compile = { snap ->
               awaitOrReplaced(renderQueue.submitCompile(state.repoRoot, snap, QueuePriority.AGENT))
             },
@@ -633,7 +638,14 @@ internal class PreviewSessionCoordinator(
     val target =
       when (
         val resolved =
-          TargetResolver.resolveSingleTarget(meta, req.direction, req.screen, req.overlay, req.view)
+          TargetResolver.resolveSingleTarget(
+            meta,
+            req.direction,
+            req.screen,
+            req.overlay,
+            req.view,
+            req.brightness,
+          )
       ) {
         is TargetResolution.Ok -> resolved.value
         is TargetResolution.Error ->
@@ -679,6 +691,7 @@ internal class PreviewSessionCoordinator(
           screen = target.screenId,
           overlay = target.overlayId,
           view = target.view.name,
+          brightness = target.brightness,
           tree = pruned,
         ),
       afterSend = { maybeScheduleRecycle() },
@@ -738,6 +751,7 @@ internal class PreviewSessionCoordinator(
           screen = req.screen,
           overlay = req.overlay,
           view = req.view,
+          brightness = req.brightness,
           bounds = req.bounds,
           contentHash = req.contentHash,
           selectedAt = System.currentTimeMillis(),
@@ -790,7 +804,14 @@ internal class PreviewSessionCoordinator(
     val target =
       when (
         val resolved =
-          TargetResolver.resolveSingleTarget(meta, req.direction, req.screen, req.overlay, req.view)
+          TargetResolver.resolveSingleTarget(
+            meta,
+            req.direction,
+            req.screen,
+            req.overlay,
+            req.view,
+            req.brightness,
+          )
       ) {
         is TargetResolution.Ok -> resolved.value
         is TargetResolution.Error ->
@@ -808,7 +829,8 @@ internal class PreviewSessionCoordinator(
             ErrorEnvelope(error = "invalid_variant", message = "Unknown variant '$wire'"),
           )
       }
-    val hasThemeOverride = req.seed != null || req.variant != null || req.dark != null
+    val hasThemeOverride = req.seed != null || req.variant != null
+    val darkOverride = if (entry.surface == BoardSurface.Phone) target.brightness.isDark else null
     val artifact =
       try {
         if (!hasThemeOverride) {
@@ -828,12 +850,6 @@ internal class PreviewSessionCoordinator(
             ),
           )
         } else {
-          val effectiveView =
-            if (req.dark != null && entry.surface == BoardSurface.Phone) {
-              target.view.copy(dark = req.dark)
-            } else {
-              target.view
-            }
           awaitOrReplaced(
             renderQueue.renderOverride(
               entry = entry,
@@ -841,12 +857,12 @@ internal class PreviewSessionCoordinator(
               screenId = target.screenId,
               prefix = target.prefix,
               overlayId = target.overlayId,
-              view = effectiveView,
+              view = target.view,
               densityScale = CheckExecutor.CHECK_DENSITY_SCALE,
               includeFrame = true,
               seedOverride = req.seed,
               variantOverride = variantOverride?.wire,
-              darkOverride = if (entry.surface == BoardSurface.Phone) req.dark else null,
+              darkOverride = darkOverride,
             ),
           )
         }
@@ -861,7 +877,7 @@ internal class PreviewSessionCoordinator(
           direction = target.direction.name,
           screenId = target.screenId,
           overlayId = target.overlayId,
-          darkOverride = if (entry.surface == BoardSurface.Phone) req.dark else null,
+          darkOverride = darkOverride,
           seedOverride = req.seed,
           variantOverride = variantOverride?.wire,
         ),
@@ -880,25 +896,34 @@ internal class PreviewSessionCoordinator(
         else -> repos[lastActiveRepoId] ?: repos[defaultRepoId]
       } ?: getOrCreateRepo(defaultRepoRoot)
 
+    val latestEntry = state.activeSourcePath?.let { renderQueue.latestCompiled(state.repoRoot, it) }
+    val resolvedBrightness =
+      req.brightness
+        ?: if (latestEntry?.surface == BoardSurface.Wear) Brightness.Dark else Brightness.Light
     state.currentFocus =
       PreviewHttpServer.FocusTarget(
         direction = req.direction,
         screen = req.screen?.takeIf { it.isNotBlank() },
         overlay = req.overlay?.takeIf { it.isNotBlank() },
         view = req.view,
+        brightness = resolvedBrightness,
       )
-    state.activeSourcePath?.let { src ->
-      renderQueue.latestCompiled(state.repoRoot, src)?.let { entry ->
-        scheduleLiveUpdate(
-          entry = entry,
-          update =
-            LivePreviewUpdate(
-              direction = req.direction,
-              screenId = req.screen?.takeIf { it.isNotBlank() },
-              overlayId = req.overlay?.takeIf { it.isNotBlank() },
-            ),
-        )
-      }
+    latestEntry?.let { entry ->
+      scheduleLiveUpdate(
+        entry = entry,
+        update =
+          LivePreviewUpdate(
+            direction = req.direction,
+            screenId = req.screen?.takeIf { it.isNotBlank() },
+            overlayId = req.overlay?.takeIf { it.isNotBlank() },
+            darkOverride =
+              if (entry.surface == BoardSurface.Phone && req.brightness != null) {
+                req.brightness.isDark
+              } else {
+                null
+              },
+          ),
+      )
     }
   }
 
@@ -1096,7 +1121,8 @@ internal class PreviewSessionCoordinator(
             t.direction == focus.direction &&
               (focus.screen == null || t.screenId == focus.screen) &&
               t.overlayId == focus.overlay &&
-              t.view.name == focus.view
+              t.view.name == focus.view &&
+              t.brightness == focus.brightness
           }
         focused.map { it to QueuePriority.BOARD_FOCUS } +
           rest.map { it to QueuePriority.BOARD_REMAINDER }
@@ -1109,7 +1135,7 @@ internal class PreviewSessionCoordinator(
         }
       }
     val staleRefs = ordered.map { (t, _) ->
-      BoardViewRef(t.direction, t.screenId, t.overlayId, t.view.name)
+      BoardViewRef(t.direction, t.screenId, t.overlayId, t.view.name, t.brightness)
     }
     val existing2x = renderQueue.completedBoardArtifacts(state.repoRoot, normSource).values.toList()
     val metaPayload =
@@ -1165,6 +1191,7 @@ internal class PreviewSessionCoordinator(
         screen = artifact.screen,
         overlay = artifact.overlay,
         view = artifact.view.name,
+        brightness = artifact.view.brightness,
         tree = tree,
         sourceLines = lines,
       )
@@ -1309,7 +1336,7 @@ internal class PreviewSessionCoordinator(
   private fun buildStaleViewRefs(entry: CompileEntry?): List<BoardViewRef> {
     val meta = entry?.boardMeta ?: return emptyList()
     return TargetResolver.enumerateBoardTargets(meta).map {
-      BoardViewRef(it.direction, it.screenId, it.overlayId, it.view.name)
+      BoardViewRef(it.direction, it.screenId, it.overlayId, it.view.name, it.brightness)
     }
   }
 
@@ -1356,6 +1383,7 @@ internal class PreviewSessionCoordinator(
       screen = artifact.screen,
       overlay = artifact.overlay,
       view = artifact.view.name,
+      brightness = artifact.view.brightness,
       contentHash = contentHash,
       pass = artifact.pass,
       renderMs = artifact.renderMs,

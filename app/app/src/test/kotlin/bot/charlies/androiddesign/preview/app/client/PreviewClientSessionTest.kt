@@ -10,6 +10,7 @@ import bot.charlies.androiddesign.preview.app.server.ServerRecord
 import bot.charlies.androiddesign.preview.app.server.StatusResponse
 import bot.charlies.androiddesign.preview.app.server.TimeoutEntry
 import bot.charlies.androiddesign.preview.domain.bootstrap.BootstrapMeta
+import bot.charlies.androiddesign.preview.model.Brightness
 import bot.charlies.androiddesign.preview.model.PreviewJson
 import com.sun.net.httpserver.HttpServer
 import java.io.ByteArrayOutputStream
@@ -104,9 +105,15 @@ class PreviewClientSessionTest {
   fun `CheckScope formats keys and matches recorded timeouts`() {
     assertFalse(CheckScope().isScoped)
     assertEquals("full", CheckScope().key)
-    val scoped = CheckScope(direction = "Main", screen = "home", view = "light")
+    val scoped =
+      CheckScope(
+        direction = "Main",
+        screen = "home",
+        view = "compact",
+        brightness = Brightness.Dark,
+      )
     assertTrue(scoped.isScoped)
-    assertEquals("dir=Main,screen=home,view=light", scoped.key)
+    assertEquals("dir=Main,screen=home,view=compact,brightness=dark", scoped.key)
 
     val rec =
       ServerRecord(
@@ -119,23 +126,46 @@ class PreviewClientSessionTest {
         viewToken = "v",
         timeouts =
           listOf(
-            TimeoutEntry(contentHash = "h1", scope = "Main/home+dialog/light@2x", recordedAt = 1L),
+            TimeoutEntry(
+              contentHash = "h1",
+              scope = "Main/home+dialog/compact/light@2x",
+              recordedAt = 1L,
+            ),
             TimeoutEntry(contentHash = "h2", scope = "compile", recordedAt = 1L),
           ),
       )
 
     assertTrue(
-      rec.hasTimeout("h1", CheckScope(direction = "Main", screen = "home", view = "light")),
+      rec.hasTimeout("h1", CheckScope(direction = "Main", screen = "home", view = "compact")),
     )
-    assertTrue(rec.hasTimeout("h1", CheckScope(direction = "Main", view = "light")))
+    assertTrue(
+      rec.hasTimeout(
+        "h1",
+        CheckScope(
+          direction = "Main",
+          screen = "home",
+          view = "compact",
+          brightness = Brightness.Light,
+        ),
+      ),
+    )
+    assertTrue(rec.hasTimeout("h1", CheckScope(direction = "Main", view = "compact")))
     assertTrue(rec.hasTimeout("h1", CheckScope()))
     assertFalse(
-      rec.hasTimeout("h1", CheckScope(direction = "Main", screen = "detail", view = "light")),
+      rec.hasTimeout("h1", CheckScope(direction = "Main", screen = "detail", view = "compact")),
     )
     assertFalse(
-      rec.hasTimeout("h1", CheckScope(direction = "Main", screen = "home", view = "dark")),
+      rec.hasTimeout(
+        "h1",
+        CheckScope(
+          direction = "Main",
+          screen = "home",
+          view = "compact",
+          brightness = Brightness.Dark,
+        ),
+      ),
     )
-    assertTrue(rec.hasTimeout("h2", CheckScope(direction = "Other", view = "desktop")))
+    assertTrue(rec.hasTimeout("h2", CheckScope(direction = "Other", view = "large")))
     assertFalse(rec.hasTimeout("h3", CheckScope()))
   }
 
@@ -148,7 +178,7 @@ class PreviewClientSessionTest {
     val snapshot = ContentHasher.snapshot(source)
     val identity = RuntimeIdentity.compute(env)
     val client = PreviewClient(cacheRoot = cache, env = env, progress = {})
-    val scope = CheckScope(direction = "Dir", view = "light")
+    val scope = CheckScope(direction = "Dir", view = "compact")
 
     val cfg =
       object {

@@ -6,8 +6,11 @@ from pathlib import Path
 import checks
 
 
-def render(screen, view, *failures):
-    return {'screen': screen, 'view': view, 'png': f'{screen}-{view}.png', 'tree': f'{screen}-{view}.tree.json',
+def render(screen, view, *failures, brightness=None):
+    if brightness is None:
+        brightness = 'dark' if view.startswith('watch') else 'light'
+    return {'screen': screen, 'view': view, 'brightness': brightness,
+            'png': f'{screen}-{view}-{brightness}.png', 'tree': f'{screen}-{view}-{brightness}.tree.json',
             'pass': not failures, 'failures': list(failures)}
 
 
@@ -27,7 +30,7 @@ def case_dir(tmp, data=None):
     return path
 
 
-GOOD = [render('plates', 'light'), render('plates', 'dark')]
+GOOD = [render('plates', 'compact', brightness='light'), render('plates', 'compact', brightness='dark')]
 
 
 class ChecksTests(unittest.TestCase):
@@ -68,18 +71,18 @@ class ChecksTests(unittest.TestCase):
             self.assertIn('no such file', checks.run(directory)['C-valid']['detail'])
 
     def test_review_names_each_failing_screen_view_and_rule(self):
-        bad = render('plates', 'tablet', 'touch-target: open_plate 40x40', 'contrast: desc 3.1:1')
-        out = self.run_checks(report([*GOOD, bad, render('detail', 'dark', 'font: title Roboto')]))
+        bad = render('plates', 'large', 'touch-target: open_plate 40x40', 'contrast: desc 3.1:1')
+        out = self.run_checks(report([*GOOD, bad, render('detail', 'compact', 'font: title Roboto', brightness='dark')]))
         self.assertFalse(out['C-review']['pass'])
         self.assertEqual(out['C-review']['detail'],
-                         'plates/tablet: touch-target; plates/tablet: contrast; detail/dark: font')
+                         'plates/large/light: touch-target; plates/large/light: contrast; detail/compact/dark: font')
 
     def test_review_fails_a_failed_render_without_listed_rules(self):
-        bad = render('plates', 'dark')
+        bad = render('plates', 'compact', brightness='dark')
         bad['pass'] = False
-        out = self.run_checks(report([render('plates', 'light'), bad]))
+        out = self.run_checks(report([render('plates', 'compact', brightness='light'), bad]))
         self.assertFalse(out['C-review']['pass'])
-        self.assertEqual(out['C-review']['detail'], 'plates/dark: failed')
+        self.assertEqual(out['C-review']['detail'], 'plates/compact/dark: failed')
 
     def test_review_with_no_renders_is_not_a_pass(self):
         out = self.run_checks(report([]))
@@ -122,7 +125,7 @@ class WearSurfaceTests(unittest.TestCase):
         data = report([render('main', 'watch'), render('main', 'watch-large', 'touch-target: end 40x40')])
         with tempfile.TemporaryDirectory() as tmp:
             out = checks.run(case_dir(tmp, data), 'wear')
-        self.assertEqual(out['C-review']['detail'], 'main/watch-large: touch-target')
+        self.assertEqual(out['C-review']['detail'], 'main/watch-large/dark: touch-target')
 
     def test_a_wear_case_that_was_never_rendered_fails_its_checks(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -5,8 +5,11 @@ import bot.charlies.androiddesign.preview.domain.ViewCheck
 import bot.charlies.androiddesign.preview.domain.layout.ViewLayout
 import bot.charlies.androiddesign.preview.model.BoardMeta
 import bot.charlies.androiddesign.preview.model.Bounds
+import bot.charlies.androiddesign.preview.model.Brightness
 import bot.charlies.androiddesign.preview.model.LayoutTree
 import bot.charlies.androiddesign.preview.model.ValidationError
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 
 /** Target filter shared by `check`, `tree`, and recorded watchdog timeout matching. */
@@ -14,9 +17,14 @@ data class CheckScope(
   val direction: String? = null,
   val screen: String? = null,
   val view: String? = null,
+  val brightness: Brightness? = null,
 ) {
   val isScoped: Boolean
-    get() = !direction.isNullOrBlank() || !screen.isNullOrBlank() || !view.isNullOrBlank()
+    get() =
+      !direction.isNullOrBlank() ||
+        !screen.isNullOrBlank() ||
+        !view.isNullOrBlank() ||
+        brightness != null
 
   val key: String
     get() =
@@ -24,6 +32,7 @@ data class CheckScope(
           direction?.takeIf { it.isNotBlank() }?.let { "dir=$it" },
           screen?.takeIf { it.isNotBlank() }?.let { "screen=$it" },
           view?.takeIf { it.isNotBlank() }?.let { "view=$it" },
+          brightness?.let { "brightness=${it.wire}" },
         )
         .ifEmpty { listOf("full") }
         .joinToString(",")
@@ -82,9 +91,11 @@ data class CheckRequest(
   val direction: String? = null,
   val screen: String? = null,
   val view: String? = null,
+  val brightness: Brightness? = null,
   val repoRoot: String? = null,
 ) {
-  fun scope(): CheckScope = CheckScope(direction = direction, screen = screen, view = view)
+  fun scope(): CheckScope =
+    CheckScope(direction = direction, screen = screen, view = view, brightness = brightness)
 }
 
 @Serializable
@@ -94,6 +105,7 @@ data class RenderRequest(
   val design: String? = null,
   val views: List<String>? = null,
   val screens: List<String>? = null,
+  val brightness: Brightness? = null,
   val repoRoot: String? = null,
 )
 
@@ -108,24 +120,28 @@ data class RenderResponse(
   val messages: List<String> = emptyList(),
 )
 
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class ImageOutput(
   val direction: String,
   val screen: String,
   val overlay: String? = null,
   val view: String,
+  @EncodeDefault(EncodeDefault.Mode.ALWAYS) val brightness: Brightness = Brightness.Light,
   val path: String,
   val density: Int,
   val pass: Boolean,
   val endPath: String? = null,
 )
 
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class CheckRenderSummary(
   val direction: String,
   val screen: String,
   val overlay: String? = null,
   val view: String,
+  @EncodeDefault(EncodeDefault.Mode.ALWAYS) val brightness: Brightness = Brightness.Light,
   val pass: Boolean,
   val renderMs: Long,
   val check: ViewCheck,
@@ -165,10 +181,12 @@ data class TreeRequest(
   val screen: String? = null,
   val overlay: String? = null,
   val view: String? = null,
+  val brightness: Brightness? = null,
   val maxDepth: Int? = null,
   val repoRoot: String? = null,
 )
 
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class TreeResponse(
   val ok: Boolean,
@@ -176,6 +194,7 @@ data class TreeResponse(
   val screen: String? = null,
   val overlay: String? = null,
   val view: String? = null,
+  @EncodeDefault(EncodeDefault.Mode.ALWAYS) val brightness: Brightness = Brightness.Light,
   val tree: LayoutTree? = null,
   val error: String? = null,
   val next: String? = null,
@@ -200,6 +219,7 @@ data class BoardFocusRequest(
   val screen: String? = null,
   val overlay: String? = null,
   val view: String,
+  val brightness: Brightness? = null,
 )
 
 @Serializable
@@ -214,6 +234,7 @@ data class BoardSelectionRequest(
   val screen: String,
   val overlay: String? = null,
   val view: String,
+  val brightness: Brightness = Brightness.Light,
   val bounds: Bounds,
   val contentHash: String,
 )
@@ -225,17 +246,19 @@ data class BoardRenderRequest(
   val screen: String? = null,
   val overlay: String? = null,
   val view: String? = null,
+  val brightness: Brightness? = null,
   val seed: String? = null,
   val variant: String? = null,
-  val dark: Boolean? = null,
 )
 
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class BoardRenderResponse(
   val direction: String,
   val screen: String,
   val overlay: String? = null,
   val view: String,
+  @EncodeDefault(EncodeDefault.Mode.ALWAYS) val brightness: Brightness = Brightness.Light,
   val contentHash: String,
   val pass: Boolean,
   val renderMs: Long,
@@ -249,12 +272,14 @@ data class BoardRenderResponse(
   val failures: List<String> = emptyList(),
 )
 
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class BoardViewRef(
   val direction: String,
   val screen: String,
   val overlay: String? = null,
   val view: String,
+  @EncodeDefault(EncodeDefault.Mode.ALWAYS) val brightness: Brightness = Brightness.Light,
 )
 
 @Serializable

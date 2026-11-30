@@ -2,8 +2,8 @@
 """Measure the v7 layoutlib speed gate locally and write raw results as JSON.
 
 Each timed run edits the fixture first, so every `check` pays a real warm compile, layoutlib
-render, and host PNG encode. Scoped runs check one direction in the `light` view; full runs check
-every direction in every phone view (3 x 5). Gate: scoped median <= 500 ms, full median <= 2800 ms.
+render, and host PNG encode. Scoped runs check one direction in `compact` light; full runs check
+every direction in every default phone target (3 x 5). Gate: scoped median <= 500 ms, full median <= 2800 ms.
 
 Usage: python3 evals/bench_speed.py --out evals/results/v7/speed.json [--runs 7]
 """
@@ -158,7 +158,7 @@ def main() -> int:
                 bump(source, marker)
                 marker += 1
                 ms, last_scoped = timed_check(
-                    ["check", str(source), "--direction", "List", "--view", "light"], env, repo, renders=1
+                    ["check", str(source), "--direction", "List", "--view", "compact"], env, repo, renders=1
                 )
                 scoped.append(ms)
             for _ in range(args.runs):

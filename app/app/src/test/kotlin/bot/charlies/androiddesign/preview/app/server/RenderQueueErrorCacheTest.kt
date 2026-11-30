@@ -1,6 +1,7 @@
 package bot.charlies.androiddesign.preview.app.server
 
 import bot.charlies.androiddesign.preview.domain.ViewCheck
+import bot.charlies.androiddesign.preview.model.Brightness
 import bot.charlies.androiddesign.preview.model.Finding
 import bot.charlies.androiddesign.preview.model.FindingRule
 import bot.charlies.androiddesign.preview.model.LayoutTree
@@ -39,10 +40,11 @@ class RenderQueueErrorCacheTest {
             ok = true,
             targets =
               deviceTargets.map { t ->
-                val view = Views.byName(t.viewName) ?: Views.Light
-                val deviceFailure = firstBatch && view == Views.Dark
+                val brightness = if (t.darkOverride == true) Brightness.Dark else Brightness.Light
+                val view = (Views.byName(t.viewName) ?: Views.Compact).withBrightness(brightness)
+                val deviceFailure = firstBatch && brightness == Brightness.Dark
                 val findings =
-                  if (firstBatch && view == Views.Light) {
+                  if (firstBatch && brightness == Brightness.Light) {
                     listOf(Finding("cta", FindingRule.TouchTarget, Severity.Error))
                   } else {
                     emptyList()
@@ -52,6 +54,7 @@ class RenderQueueErrorCacheTest {
                   screen = t.screen,
                   viewName = t.viewName,
                   overlayId = t.overlayId,
+                  brightness = brightness,
                   tree =
                     if (deviceFailure) null
                     else LayoutTree(t.screen, view, nodes = emptyList(), findings = findings),
@@ -68,10 +71,11 @@ class RenderQueueErrorCacheTest {
           )
         },
       )
+    val compactDark = Views.Compact.withBrightness(Brightness.Dark)
     val targets =
       listOf(
-        CheckTargetSpec("A", "home", "A-home", null, Views.Light),
-        CheckTargetSpec("A", "home", "A-home", null, Views.Dark),
+        CheckTargetSpec("A", "home", "A-home", null, Views.Compact, Brightness.Light),
+        CheckTargetSpec("A", "home", "A-home", null, compactDark, Brightness.Dark),
       )
     val queue = RenderQueue(rendersRoot = root.resolve("renders"), executor = CheckExecutor(worker))
     queue.start()
@@ -83,7 +87,7 @@ class RenderQueueErrorCacheTest {
       val first = queue.submitBatchCheck(entry, targets, scoped = false).get(10, TimeUnit.SECONDS)
       assertTrue(
         first
-          .single { it.view == Views.Dark }
+          .single { it.view == compactDark }
           .check
           .errors
           .any {
@@ -134,7 +138,7 @@ class RenderQueueErrorCacheTest {
                     else
                       LayoutTree(
                         t.screen,
-                        Views.Light,
+                        Views.Compact,
                         nodes = emptyList(),
                         findings = emptyList(),
                       ),
@@ -165,7 +169,7 @@ class RenderQueueErrorCacheTest {
             screenId = "home",
             prefix = "A-home",
             overlayId = null,
-            view = Views.Light,
+            view = Views.Compact,
             densityScale = 2,
             baseCheck = null,
             priority = QueuePriority.AGENT,

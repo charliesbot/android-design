@@ -1,6 +1,8 @@
 package bot.charlies.androiddesign.preview.app.server
 
 import bot.charlies.androiddesign.preview.model.BoardMeta
+import bot.charlies.androiddesign.preview.model.Brightness
+import bot.charlies.androiddesign.preview.model.Device
 import bot.charlies.androiddesign.preview.model.DirectionMeta
 import bot.charlies.androiddesign.preview.model.LayoutTree
 import bot.charlies.androiddesign.preview.model.ViewSpec
@@ -104,10 +106,14 @@ class InMemoryRenderWorker(
   }
 
   private fun defaultTargetOutput(target: WorkerRenderTarget): WorkerTargetOutput {
-    val view =
+    val baseView =
       Views.byName(target.viewName)
         ?: views.firstOrNull { it.name == target.viewName }
-        ?: Views.Light
+        ?: Views.Compact
+    val brightness =
+      if (baseView.device == Device.Watch) Brightness.Dark
+      else if (target.darkOverride == true) Brightness.Dark else Brightness.Light
+    val view = baseView.withBrightness(brightness)
     val tree =
       LayoutTree(
         screen = target.screen,
@@ -122,7 +128,7 @@ class InMemoryRenderWorker(
         WorkerFrame(
           bytes =
             PNG_SIGNATURE +
-              "${target.direction}/${target.screen}/${target.overlayId}/${target.viewName}@${target.densityScale}"
+              "${target.direction}/${target.screen}/${target.overlayId}/${target.viewName}/${brightness.wire}@${target.densityScale}"
                 .toByteArray(),
         )
       }
@@ -131,6 +137,7 @@ class InMemoryRenderWorker(
       screen = target.screen,
       viewName = target.viewName,
       overlayId = target.overlayId,
+      brightness = brightness,
       renderMs = 1L,
       tree = tree,
       endTree = null,

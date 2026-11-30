@@ -8,6 +8,8 @@ import bot.charlies.androiddesign.preview.app.server.WorkerFrame
 import bot.charlies.androiddesign.preview.app.server.WorkerTargetOutput
 import bot.charlies.androiddesign.preview.domain.image.FastPngEncoder
 import bot.charlies.androiddesign.preview.model.Bounds
+import bot.charlies.androiddesign.preview.model.Brightness
+import bot.charlies.androiddesign.preview.model.Device
 import bot.charlies.androiddesign.preview.model.DirectionMeta
 import bot.charlies.androiddesign.preview.model.LayoutNode
 import bot.charlies.androiddesign.preview.model.LayoutTree
@@ -55,7 +57,11 @@ object FakePreviewServerMain {
           listOf(DirectionMeta("Editorial", "phone", "home", listOf("home"), emptyList())),
         views = PhoneSurface.views,
         targetBuilder = { target ->
-          val view = Views.byName(target.viewName) ?: Views.Light
+          val baseView = Views.byName(target.viewName) ?: Views.Compact
+          val brightness =
+            if (baseView.device == Device.Watch) Brightness.Dark
+            else if (target.darkOverride == true) Brightness.Dark else Brightness.Light
+          val view = baseView.withBrightness(brightness)
           val node =
             LayoutNode(
               id = "btn-1",
@@ -69,6 +75,7 @@ object FakePreviewServerMain {
             screen = target.screen,
             viewName = target.viewName,
             overlayId = target.overlayId,
+            brightness = brightness,
             renderMs = 2L,
             tree =
               LayoutTree(

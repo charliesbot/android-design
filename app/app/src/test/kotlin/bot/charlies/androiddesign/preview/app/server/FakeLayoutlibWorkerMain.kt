@@ -1,6 +1,8 @@
 package bot.charlies.androiddesign.preview.app.server
 
 import bot.charlies.androiddesign.preview.model.BoardMeta
+import bot.charlies.androiddesign.preview.model.Brightness
+import bot.charlies.androiddesign.preview.model.Device
 import bot.charlies.androiddesign.preview.model.DirectionMeta
 import bot.charlies.androiddesign.preview.model.LayoutTree
 import bot.charlies.androiddesign.preview.model.Views
@@ -88,7 +90,7 @@ object FakeLayoutlibWorkerMain {
                         screens = listOf("home"),
                       ),
                     ),
-                  views = listOf(Views.Light),
+                  views = listOf(Views.Compact),
                 ),
             ),
           )
@@ -124,12 +126,17 @@ object FakeLayoutlibWorkerMain {
           }
           val results =
             wire.request.targets.map { t ->
-              val view = Views.byName(t.viewName) ?: Views.Light
+              val baseView = Views.byName(t.viewName) ?: Views.Compact
+              val brightness =
+                if (baseView.device == Device.Watch) Brightness.Dark
+                else if (t.darkOverride == true) Brightness.Dark else Brightness.Light
+              val view = baseView.withBrightness(brightness)
               WorkerTargetResult(
                 direction = t.direction,
                 screen = t.screen,
                 viewName = t.viewName,
                 overlayId = t.overlayId,
+                brightness = brightness,
                 renderMs = 1.0,
                 tree =
                   LayoutTree(
@@ -145,11 +152,16 @@ object FakeLayoutlibWorkerMain {
               if (!t.includeFrame) {
                 null
               } else {
+                val baseView = Views.byName(t.viewName) ?: Views.Compact
+                val brightness =
+                  if (baseView.device == Device.Watch) Brightness.Dark
+                  else if (t.darkOverride == true) Brightness.Dark else Brightness.Light
                 WorkerWireFrame(
                   direction = t.direction,
                   screen = t.screen,
                   viewName = t.viewName,
                   overlayId = t.overlayId,
+                  brightness = brightness,
                   isEndFrame = false,
                   widthPx = 2,
                   heightPx = 2,

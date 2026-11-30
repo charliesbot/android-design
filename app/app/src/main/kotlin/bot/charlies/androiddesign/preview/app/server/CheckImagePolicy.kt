@@ -1,6 +1,7 @@
 package bot.charlies.androiddesign.preview.app.server
 
 import bot.charlies.androiddesign.preview.model.BoardSurface
+import bot.charlies.androiddesign.preview.model.Brightness
 import java.nio.file.Files
 
 /**
@@ -12,15 +13,20 @@ object CheckImagePolicy {
   private const val MAX_FAILING_IMAGES = 2
   private const val MAX_FOLLOWUP_TARGETS = 3
 
-  fun primaryViews(surface: BoardSurface): Set<String> =
-    if (surface == BoardSurface.Wear) setOf("watch", "watch-large") else setOf("light", "desktop")
+  fun primaryTargets(surface: BoardSurface): Set<Pair<String, Brightness>> =
+    if (surface == BoardSurface.Wear) {
+      setOf("watch" to Brightness.Dark, "watch-large" to Brightness.Dark)
+    } else {
+      setOf("compact" to Brightness.Light, "large" to Brightness.Light)
+    }
 
   fun shouldRequestInitialFrame(
     scoped: Boolean,
     surface: BoardSurface,
     overlayId: String?,
     viewName: String,
-  ): Boolean = scoped || (overlayId == null && viewName in primaryViews(surface))
+    brightness: Brightness = Brightness.Light,
+  ): Boolean = scoped || (overlayId == null && (viewName to brightness) in primaryTargets(surface))
 
   /**
    * Selects up to [MAX_FOLLOWUP_TARGETS] failing specs that still need a follow-up frame fetch,
@@ -62,7 +68,7 @@ object CheckImagePolicy {
       allPass = specs.all(isPass),
       isPass = isPass,
       isPrimary = { spec ->
-        spec.overlayId == null && spec.view.name in primaryViews(surface)
+        spec.overlayId == null && (spec.view.name to spec.brightness) in primaryTargets(surface)
       },
       dedupKey = { spec ->
         frameBytesFor(spec)?.takeIf { it.isNotEmpty() }?.let(ContentHasher::sha256Hex)
@@ -72,7 +78,8 @@ object CheckImagePolicy {
   /**
    * Selects which rendered PNGs to return in a check response: scoped checks return every written
    * view; failing checks deduplicate by PNG content hash and cap at [MAX_FAILING_IMAGES]; passing
-   * full checks return primary views (`light`/`desktop` on phone, `watch`/`watch-large` on wear).
+   * full checks return primary targets (`compact`/`large` in light on phone, `watch`/`watch-large`
+   * in dark on wear).
    */
   fun selectResponseImages(
     artifacts: List<RenderArtifact>,
@@ -85,7 +92,9 @@ object CheckImagePolicy {
         scoped = scoped,
         allPass = allPass,
         isPass = { it.pass },
-        isPrimary = { art -> art.overlay == null && art.view.name in primaryViews(surface) },
+        isPrimary = { art ->
+          art.overlay == null && (art.view.name to art.view.brightness) in primaryTargets(surface)
+        },
         dedupKey = { art ->
           if (art.pngPath == null) {
             null
@@ -115,7 +124,9 @@ object CheckImagePolicy {
     if (!artifacts.all { it.pass }) {
       return artifacts.any { !it.pass && fileExists(it) }
     }
-    val primaries = artifacts.filter { it.overlay == null && it.view.name in primaryViews(surface) }
+    val primaries = artifacts.filter {
+      it.overlay == null && (it.view.name to it.view.brightness) in primaryTargets(surface)
+    }
     return primaries.isEmpty() || primaries.all(::fileExists)
   }
 
@@ -126,6 +137,7 @@ object CheckImagePolicy {
       screen = art.screen,
       overlay = art.overlay,
       view = art.view.name,
+      brightness = art.view.brightness,
       path = path.toString(),
       density = art.densityScale,
       pass = art.pass,

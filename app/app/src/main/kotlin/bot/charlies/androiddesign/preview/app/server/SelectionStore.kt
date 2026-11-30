@@ -1,15 +1,19 @@
 package bot.charlies.androiddesign.preview.app.server
 
 import bot.charlies.androiddesign.preview.model.Bounds
+import bot.charlies.androiddesign.preview.model.Brightness
 import bot.charlies.androiddesign.preview.model.LayoutNode
 import bot.charlies.androiddesign.preview.model.LayoutTree
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 
 /** The last node clicked on the browser board for one exploration file. */
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class NodeSelection(
   val file: String,
@@ -20,6 +24,7 @@ data class NodeSelection(
   val screen: String,
   val overlay: String? = null,
   val view: String,
+  @EncodeDefault(EncodeDefault.Mode.ALWAYS) val brightness: Brightness = Brightness.Light,
   val bounds: Bounds,
   val contentHash: String,
   val sourceLineText: String? = null,
@@ -93,6 +98,7 @@ class SelectionStore {
     screen: String,
     overlay: String?,
     view: String,
+    brightness: Brightness = Brightness.Light,
     tree: LayoutTree,
     sourceLines: List<String>,
   ) {
@@ -104,7 +110,8 @@ class SelectionStore {
           current.direction != direction ||
           current.screen != screen ||
           current.overlay != overlay ||
-          current.view != view
+          current.view != view ||
+          current.brightness != brightness
       ) {
         return@computeIfPresent entry
       }
