@@ -24,9 +24,9 @@ History: the first audit found 266 distilled, 133 partial, and 13 missing routes
 | developer.android.com/design/ui: Wear OS (components and M2.5 guides) | 38 | 0 | 0 | 17 |
 | developer.android.com/develop: Adaptive apps | 41 | 0 | 0 | 18 |
 | developer.android.com/develop: Compose UI (accessibility, animation, design systems, graphics, text) | 40 | 0 | 0 | 22 |
-| developer.android.com/develop: Compose UI (not yet audited) | 0 | 0 | 324 | 0 |
+| developer.android.com/develop: Compose UI (not yet audited) | 0 | 0 | 293 | 31 |
 | Out of scope: developer.android.com platforms | 0 | 0 | 0 | 150 |
-| **Total** | **504** | **0** | **324** | **358** |
+| **Total** | **504** | **0** | **293** | **389** |
 
 ## m3.material.io: Foundations (excluding Layout)
 
@@ -1205,7 +1205,7 @@ Result: 62 routes checked. 40 are distilled and 22 are skipped. The research had
 
 ## developer.android.com/develop: Compose UI
 
-Fetched November 2026 by crawling outward from /develop/ui: every Compose UI page. Views pages are left out because the skills target Compose. These pages are fetched but not yet audited, so every row is `[ ]` until a pass reads the page, distills what changes agent-built UI, and gives it a verdict. The accessibility, animation, design systems, graphics, styles, and text pages are audited in the batch above.
+Fetched November 2026 by crawling outward from /develop/ui: every Compose UI page. Views pages are left out because the skills target Compose. These pages are fetched but not yet audited, so every row is `[ ]` until a pass reads the page, distills what changes agent-built UI, and gives it a verdict. The accessibility, animation, design systems, graphics, styles, and text pages are audited in the batch above. The `/develop/ui/compose/layouts/adaptive*` pages are marked `[-]` because they mirror `/develop/adaptive-apps/guides/*`, which are already audited in the Adaptive apps batch above.
 
 ### /develop/ui
 - [ ] /develop/ui
@@ -1325,37 +1325,37 @@ Fetched November 2026 by crawling outward from /develop/ui: every Compose UI pag
 
 ### /develop/ui/compose/layouts
 - [ ] /develop/ui/compose/layouts
-- [ ] /develop/ui/compose/layouts/adaptive
-- [ ] /develop/ui/compose/layouts/adaptive/adaptive-dos-and-donts
-- [ ] /develop/ui/compose/layouts/adaptive/app-orientation-aspect-ratio-resizability
-- [ ] /develop/ui/compose/layouts/adaptive/build-a-supporting-pane-layout
-- [ ] /develop/ui/compose/layouts/adaptive/build-adaptive-navigation
-- [ ] /develop/ui/compose/layouts/adaptive/camera-form-factors-support
-- [ ] /develop/ui/compose/layouts/adaptive/canonical-layouts
-- [ ] /develop/ui/compose/layouts/adaptive/flexbox
-- [ ] /develop/ui/compose/layouts/adaptive/flexbox/container-behavior
-- [ ] /develop/ui/compose/layouts/adaptive/flexbox/get-started
-- [ ] /develop/ui/compose/layouts/adaptive/flexbox/item-behavior
-- [ ] /develop/ui/compose/layouts/adaptive/foldables/learn-about-foldables
-- [ ] /develop/ui/compose/layouts/adaptive/foldables/make-your-app-fold-aware
-- [ ] /develop/ui/compose/layouts/adaptive/foldables/support-foldable-display-modes
-- [ ] /develop/ui/compose/layouts/adaptive/foldables/trifolds-and-landscape-foldables
-- [ ] /develop/ui/compose/layouts/adaptive/get-started-with-adaptive-apps
-- [ ] /develop/ui/compose/layouts/adaptive/grid
-- [ ] /develop/ui/compose/layouts/adaptive/grid/container-properties
-- [ ] /develop/ui/compose/layouts/adaptive/grid/get-started
-- [ ] /develop/ui/compose/layouts/adaptive/grid/item-properties
-- [ ] /develop/ui/compose/layouts/adaptive/increase-app-availability
-- [ ] /develop/ui/compose/layouts/adaptive/list-detail
-- [ ] /develop/ui/compose/layouts/adaptive/mediaquery
-- [ ] /develop/ui/compose/layouts/adaptive/support-bubbles
-- [ ] /develop/ui/compose/layouts/adaptive/support-connected-displays
-- [ ] /develop/ui/compose/layouts/adaptive/support-desktop-windowing
-- [ ] /develop/ui/compose/layouts/adaptive/support-different-display-sizes
-- [ ] /develop/ui/compose/layouts/adaptive/support-different-screen-sizes
-- [ ] /develop/ui/compose/layouts/adaptive/support-multi-window-mode
-- [ ] /develop/ui/compose/layouts/adaptive/use-window-size-classes
-- [ ] /develop/ui/compose/layouts/adaptive/window-size-classes
+- [-] /develop/ui/compose/layouts/adaptive; mirror of /develop/adaptive-apps/guides/get-started-with-adaptive-apps
+- [-] /develop/ui/compose/layouts/adaptive/adaptive-dos-and-donts; mirror of /develop/adaptive-apps/guides/adaptive-dos-and-donts
+- [-] /develop/ui/compose/layouts/adaptive/app-orientation-aspect-ratio-resizability; mirror of /develop/adaptive-apps/guides/app-orientation-aspect-ratio-resizability
+- [-] /develop/ui/compose/layouts/adaptive/build-a-supporting-pane-layout; mirror of /develop/adaptive-apps/guides/build-a-supporting-pane-layout
+- [-] /develop/ui/compose/layouts/adaptive/build-adaptive-navigation; mirror of /develop/adaptive-apps/guides/build-adaptive-navigation
+- [-] /develop/ui/compose/layouts/adaptive/camera-form-factors-support; mirror of /develop/adaptive-apps/guides/camera-form-factors-support
+- [-] /develop/ui/compose/layouts/adaptive/canonical-layouts; mirror of /develop/adaptive-apps/guides/canonical-layouts
+- [-] /develop/ui/compose/layouts/adaptive/flexbox; mirror of /develop/adaptive-apps/guides/flexbox
+- [-] /develop/ui/compose/layouts/adaptive/flexbox/container-behavior; mirror of /develop/adaptive-apps/guides/flexbox/container-behavior
+- [-] /develop/ui/compose/layouts/adaptive/flexbox/get-started; mirror of /develop/adaptive-apps/guides/flexbox/get-started
+- [-] /develop/ui/compose/layouts/adaptive/flexbox/item-behavior; mirror of /develop/adaptive-apps/guides/flexbox/item-behavior
+- [-] /develop/ui/compose/layouts/adaptive/foldables/learn-about-foldables; mirror of /develop/adaptive-apps/guides/foldables/learn-about-foldables
+- [-] /develop/ui/compose/layouts/adaptive/foldables/make-your-app-fold-aware; mirror of /develop/adaptive-apps/guides/foldables/make-your-app-fold-aware
+- [-] /develop/ui/compose/layouts/adaptive/foldables/support-foldable-display-modes; mirror of /develop/adaptive-apps/guides/foldables/support-foldable-display-modes
+- [-] /develop/ui/compose/layouts/adaptive/foldables/trifolds-and-landscape-foldables; mirror of /develop/adaptive-apps/guides/foldables/trifolds-and-landscape-foldables
+- [-] /develop/ui/compose/layouts/adaptive/get-started-with-adaptive-apps; mirror of /develop/adaptive-apps/guides/get-started-with-adaptive-apps
+- [-] /develop/ui/compose/layouts/adaptive/grid; mirror of /develop/adaptive-apps/guides/grid
+- [-] /develop/ui/compose/layouts/adaptive/grid/container-properties; mirror of /develop/adaptive-apps/guides/grid/container-properties
+- [-] /develop/ui/compose/layouts/adaptive/grid/get-started; mirror of /develop/adaptive-apps/guides/grid/get-started
+- [-] /develop/ui/compose/layouts/adaptive/grid/item-properties; mirror of /develop/adaptive-apps/guides/grid/item-properties
+- [-] /develop/ui/compose/layouts/adaptive/increase-app-availability; mirror of /develop/adaptive-apps/guides/increase-app-availability
+- [-] /develop/ui/compose/layouts/adaptive/list-detail; mirror of /develop/adaptive-apps/guides/list-detail
+- [-] /develop/ui/compose/layouts/adaptive/mediaquery; mirror of /develop/adaptive-apps/guides/mediaquery
+- [-] /develop/ui/compose/layouts/adaptive/support-bubbles; mirror of /develop/adaptive-apps/guides/support-bubbles
+- [-] /develop/ui/compose/layouts/adaptive/support-connected-displays; mirror of /develop/adaptive-apps/guides/support-connected-displays
+- [-] /develop/ui/compose/layouts/adaptive/support-desktop-windowing; mirror of /develop/adaptive-apps/guides/support-desktop-windowing
+- [-] /develop/ui/compose/layouts/adaptive/support-different-display-sizes; mirror of /develop/adaptive-apps/guides/support-different-display-sizes
+- [-] /develop/ui/compose/layouts/adaptive/support-different-screen-sizes; mirror of /develop/adaptive-apps/guides/support-different-display-sizes
+- [-] /develop/ui/compose/layouts/adaptive/support-multi-window-mode; mirror of /develop/adaptive-apps/guides/support-multi-window-mode
+- [-] /develop/ui/compose/layouts/adaptive/use-window-size-classes; mirror of /develop/adaptive-apps/guides/use-window-size-classes
+- [-] /develop/ui/compose/layouts/adaptive/window-size-classes; mirror of /develop/adaptive-apps/guides/use-window-size-classes
 - [ ] /develop/ui/compose/layouts/alignment-lines
 - [ ] /develop/ui/compose/layouts/basics
 - [ ] /develop/ui/compose/layouts/constraintlayout
