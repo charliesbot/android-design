@@ -7,6 +7,7 @@ import bot.charlies.androiddesign.preview.app.server.RenderWorker
 import bot.charlies.androiddesign.preview.app.server.WorkerCompileResult
 import bot.charlies.androiddesign.preview.app.server.WorkerFrame
 import bot.charlies.androiddesign.preview.app.server.WorkerTargetOutput
+import bot.charlies.androiddesign.preview.compiler.ExplorationKotlinCompiler
 import bot.charlies.androiddesign.preview.domain.bootstrap.BootstrapMeta
 import bot.charlies.androiddesign.preview.domain.image.FastPngEncoder
 import bot.charlies.androiddesign.preview.model.BoardMeta
@@ -55,101 +56,120 @@ class CliTest {
     val meta = BootstrapMeta.fromFile(bdir.resolve("bootstrap-meta.properties"))
     return InMemoryRenderWorker(
       compileOverride = { snapshot ->
-        val classStage =
-          AndroidExplorationCompiler.compileClassStage(
+        val preparedOutcome =
+          AndroidExplorationCompiler.prepareSource(
             snapshot.sourcePath,
             snapshot.designPath,
-            meta,
+            snapshot,
           )
-        when (classStage) {
-          is AndroidExplorationCompiler.ClassStageOutcome.Failed ->
+        when (preparedOutcome) {
+          is AndroidExplorationCompiler.PreparedSourceOutcome.Failed ->
             WorkerCompileResult.Failed(
               sourcePath = snapshot.sourcePath,
-              designPath = classStage.designPath,
-              designTheme = classStage.designTheme,
-              compileMs = classStage.compileMs,
-              errors = classStage.errors,
+              designPath = preparedOutcome.designPath,
+              designTheme = preparedOutcome.designTheme,
+              compileMs = preparedOutcome.prepareMs,
+              errors = preparedOutcome.errors,
             )
-          is AndroidExplorationCompiler.ClassStageOutcome.Ready -> {
-            val src = classStage.stage.sourceText
-            val isWear = "wearBoard(" in src
-            val hasPlates = "listDetail(" in src
-            val boardMeta =
-              when {
-                isWear ->
-                  BoardMeta(
-                    surface = "wear",
-                    boardName = "Watch",
-                    directions =
-                      listOf(
-                        DirectionMeta(
-                          name = "Watch",
-                          surface = "wear",
-                          startScreen = "list",
-                          screens = listOf("list", "fixed"),
-                          overlays = listOf(OverlayMeta("sure", "list")),
-                        ),
-                      ),
-                    views = WearSurface.views,
-                  )
-                hasPlates -> {
-                  val overlayScreen =
-                    if ("overlay(\"new_sheet\", screen = \"plates\")" in src) "plates" else null
-                  BoardMeta(
-                    surface = "phone",
-                    boardName = "Plates",
-                    directions =
-                      listOf(
-                        DirectionMeta(
-                          name = "Plates",
-                          surface = "phone",
-                          startScreen = "plates",
-                          screens = listOf("plates", "plate_detail"),
-                          overlays = listOf(OverlayMeta("new_sheet", overlayScreen)),
-                        ),
-                      ),
-                    views = PhoneSurface.views,
-                  )
-                }
-                else ->
-                  BoardMeta(
-                    surface = "phone",
-                    boardName = "Plain",
-                    directions =
-                      listOf(
-                        DirectionMeta(
-                          name = "Plain",
-                          surface = "phone",
-                          startScreen = "home",
-                          screens = listOf("home"),
-                        ),
-                      ),
-                    views = PhoneSurface.views,
-                  )
-              }
-            val boardTheme =
-              if (hasPlates) {
-                ThemeOverride(
-                  material =
-                    MaterialOverride(
-                      scheme =
-                        SchemeOverride(
-                          seed = "#B5523B",
-                          variant = PaletteVariant.TonalSpot.wire,
-                        ),
-                    ),
+          is AndroidExplorationCompiler.PreparedSourceOutcome.Ready -> {
+            val prepared = preparedOutcome.prepared
+            val compiled =
+              ExplorationKotlinCompiler.compileSourceToClasses(
+                prepared.sourceFile,
+                prepared.sourceText,
+                meta,
+              )
+            when (compiled) {
+              is ExplorationKotlinCompiler.ClassesOutcome.Failed ->
+                WorkerCompileResult.Failed(
+                  sourcePath = snapshot.sourcePath,
+                  designPath = prepared.designPath,
+                  designTheme = prepared.designTheme,
+                  compileMs = prepared.prepareMs + compiled.compileMs,
+                  errors = compiled.errors,
                 )
-              } else {
-                null
+              is ExplorationKotlinCompiler.ClassesOutcome.Ready -> {
+                val src = prepared.sourceText
+                val isWear = "wearBoard(" in src
+                val hasPlates = "listDetail(" in src
+                val boardMeta =
+                  when {
+                    isWear ->
+                      BoardMeta(
+                        surface = "wear",
+                        boardName = "Watch",
+                        directions =
+                          listOf(
+                            DirectionMeta(
+                              name = "Watch",
+                              surface = "wear",
+                              startScreen = "list",
+                              screens = listOf("list", "fixed"),
+                              overlays = listOf(OverlayMeta("sure", "list")),
+                            ),
+                          ),
+                        views = WearSurface.views,
+                      )
+                    hasPlates -> {
+                      val overlayScreen =
+                        if ("overlay(\"new_sheet\", screen = \"plates\")" in src) "plates" else null
+                      BoardMeta(
+                        surface = "phone",
+                        boardName = "Plates",
+                        directions =
+                          listOf(
+                            DirectionMeta(
+                              name = "Plates",
+                              surface = "phone",
+                              startScreen = "plates",
+                              screens = listOf("plates", "plate_detail"),
+                              overlays = listOf(OverlayMeta("new_sheet", overlayScreen)),
+                            ),
+                          ),
+                        views = PhoneSurface.views,
+                      )
+                    }
+                    else ->
+                      BoardMeta(
+                        surface = "phone",
+                        boardName = "Plain",
+                        directions =
+                          listOf(
+                            DirectionMeta(
+                              name = "Plain",
+                              surface = "phone",
+                              startScreen = "home",
+                              screens = listOf("home"),
+                            ),
+                          ),
+                        views = PhoneSurface.views,
+                      )
+                  }
+                val boardTheme =
+                  if (hasPlates) {
+                    ThemeOverride(
+                      material =
+                        MaterialOverride(
+                          scheme =
+                            SchemeOverride(
+                              seed = "#B5523B",
+                              variant = PaletteVariant.TonalSpot.wire,
+                            ),
+                        ),
+                    )
+                  } else {
+                    null
+                  }
+                WorkerCompileResult.Ready(
+                  sourcePath = snapshot.sourcePath,
+                  designPath = prepared.designPath,
+                  designTheme = prepared.designTheme,
+                  compileMs = prepared.prepareMs + compiled.compileMs,
+                  boardMeta = boardMeta,
+                  boardTheme = boardTheme,
+                )
               }
-            WorkerCompileResult.Ready(
-              sourcePath = snapshot.sourcePath,
-              designPath = classStage.stage.designPath,
-              designTheme = classStage.stage.designTheme,
-              compileMs = classStage.stage.compileMs,
-              boardMeta = boardMeta,
-              boardTheme = boardTheme,
-            )
+            }
           }
         }
       },

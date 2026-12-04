@@ -18,7 +18,10 @@ import java.net.URI
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.Path
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -571,5 +574,136 @@ exit 99
         ProcessHandle.of(pid).ifPresent { h -> h.destroyForcibly() }
       }
     }
+  }
+
+  @Test
+  fun `bootstrap server and client classpaths exclude kotlin-compiler-embeddable while worker retains it`() {
+    val serverCp = Files.readString(meta.bootstrapDir.resolve("server.cp"))
+    val clientCp = Files.readString(meta.bootstrapDir.resolve("client.cp"))
+    val workerCp = Files.readString(meta.workerCp)
+
+    assertFalse(
+      serverCp.contains("kotlin-compiler-embeddable"),
+      "server.cp must not contain kotlin-compiler-embeddable",
+    )
+    assertFalse(
+      clientCp.contains("kotlin-compiler-embeddable"),
+      "client.cp must not contain kotlin-compiler-embeddable",
+    )
+    assertTrue(
+      workerCp.contains("kotlin-compiler-embeddable"),
+      "worker.cp must contain kotlin-compiler-embeddable",
+    )
+  }
+
+  @Test
+  fun `worker tracks isEngineWarm and isCompileCold across prepare, compile, idle reap, and wake`(
+    @TempDir tmp: Path,
+  ) {
+    val src = tmp.resolve("Board.explore.kt").also { Files.writeString(it, "val x = 1") }
+    val target =
+      listOf(WorkerRenderTarget("Main", "home", Views.Compact.name, includeFrame = false))
+    val clockNanos = AtomicLong(1_000_000_000L)
+
+    LayoutlibRenderWorker(
+        meta = meta,
+        engineIdleTimeoutMs = 500L,
+        clockNanos = { clockNanos.get() },
+        workerCommandFactory = { fakeCommand("normal") },
+      )
+      .use { worker ->
+        assertFalse(worker.isEngineWarm)
+        assertTrue(worker.isCompileCold)
+        assertNull(worker.currentWorkerPid())
+
+        worker.prepare()
+        val pid1 = assertNotNull(worker.currentWorkerPid())
+        assertTrue(worker.isEngineWarm)
+        assertTrue(worker.isCompileCold, "Engine process has not compiled yet after prepare()")
+
+        val compiled = worker.compile(ContentHasher.snapshot(src, null))
+        assertTrue(compiled is WorkerCompileResult.Ready, "Expected Ready, got $compiled")
+        assertTrue(worker.isEngineWarm)
+        assertFalse(
+          worker.isCompileCold,
+          "isCompileCold must flip false once COMPILE_AND_PRELOAD succeeds",
+        )
+
+        // Before idle threshold elapses, reapIdleWorkerIfNeeded keeps worker alive.
+        clockNanos.addAndGet(400_000_000L)
+        worker.reapIdleWorkerIfNeeded()
+        assertEquals(pid1, worker.currentWorkerPid())
+        assertTrue(worker.isEngineWarm)
+        assertFalse(worker.isCompileCold)
+
+        // Past idle threshold, reaper closes worker JVM cleanly.
+        clockNanos.addAndGet(200_000_000L)
+        worker.reapIdleWorkerIfNeeded()
+        assertNull(worker.currentWorkerPid())
+        assertFalse(worker.isEngineWarm)
+        assertTrue(worker.isCompileCold)
+        assertFalse(ProcessHandle.of(pid1).map { it.isAlive }.orElse(false))
+
+        // Next render wakes a fresh Engine JVM using stored CompiledBoardData.
+        val entry = fakeCompiledEntry(src)
+        val batch = worker.renderTargets(entry, target, tmp)
+        assertTrue(batch.ok, batch.error)
+        val pid2 = assertNotNull(worker.currentWorkerPid())
+        assertNotEquals(pid1, pid2)
+        assertTrue(worker.isEngineWarm)
+        assertTrue(worker.isCompileCold, "Fresh woken worker has not compiled yet")
+      }
+  }
+
+  @Test
+  fun `abortActiveJob unblocks hanging COMPILE_AND_PRELOAD and next compile recovers`(
+    @TempDir tmp: Path,
+  ) {
+    val src = tmp.resolve("Board.explore.kt").also { Files.writeString(it, "val x = 1") }
+    LayoutlibRenderWorker(
+        meta = meta,
+        compileTimeoutMs = 30_000L,
+        workerCommandFactory = { fakeCommand("hang-compile-until-killed", tmp) },
+      )
+      .use { worker ->
+        worker.prepare()
+        val firstPid = assertNotNull(worker.currentWorkerPid())
+        val thrown = AtomicReference<Throwable?>(null)
+        val done = CountDownLatch(1)
+        val compileThread = Thread {
+          try {
+            worker.compile(ContentHasher.snapshot(src, null))
+          } catch (t: Throwable) {
+            thrown.set(t)
+          } finally {
+            done.countDown()
+          }
+        }
+          .apply {
+            isDaemon = true
+            start()
+          }
+
+        Thread.sleep(250L)
+        worker.abortActiveJob()
+        assertTrue(
+          done.await(5, TimeUnit.SECONDS),
+          "compile must unblock promptly after abortActiveJob",
+        )
+        compileThread.join(1_000L)
+        assertTrue(
+          thrown.get() is SandboxWatchdogException,
+          "Expected SandboxWatchdogException after abort, got ${thrown.get()}",
+        )
+        assertFalse(ProcessHandle.of(firstPid).map { it.isAlive }.orElse(false))
+
+        val recovery = worker.compile(ContentHasher.snapshot(src, null))
+        assertTrue(
+          recovery is WorkerCompileResult.Ready,
+          "Expected recovery compile Ready, got $recovery",
+        )
+        val secondPid = assertNotNull(worker.currentWorkerPid())
+        assertNotEquals(firstPid, secondPid)
+      }
   }
 }

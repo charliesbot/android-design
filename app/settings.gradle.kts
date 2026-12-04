@@ -34,6 +34,8 @@ include(":core:domain")
 
 include(":core:data")
 
+include(":compiler")
+
 include(":app")
 
 include(":host")

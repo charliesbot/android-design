@@ -1,7 +1,10 @@
 package bot.charlies.androiddesign.preview.app.android
 
 import bot.charlies.androiddesign.preview.app.server.ContentHasher
+import bot.charlies.androiddesign.preview.compiler.ExplorationKotlinCompiler
 import bot.charlies.androiddesign.preview.domain.bootstrap.BootstrapMeta
+import bot.charlies.androiddesign.preview.model.ThemeOverride
+import bot.charlies.androiddesign.preview.model.ValidationError
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.test.assertIs
@@ -13,6 +16,85 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 
 class AndroidExplorationCompilerTest {
+
+  private data class TestCompiledStage(
+    val sourcePath: Path,
+    val sourceFile: String,
+    val sourceText: String,
+    val designPath: Path?,
+    val designTheme: ThemeOverride?,
+    val entryClass: String,
+    val classBytes: Map<String, ByteArray>,
+    val dexBytes: ByteArray,
+    val dexHash: String,
+    val assetMap: Map<String, String>,
+    val assetBlobs: Map<String, ByteArray>,
+  )
+
+  private sealed interface TestOutcome {
+    data class Success(val compiled: TestCompiledStage) : TestOutcome
+
+    data class Failed(val errors: List<ValidationError>) : TestOutcome
+  }
+
+  private fun compileToDexForTest(
+    sourcePath: Path,
+    meta: BootstrapMeta,
+    snapshot: ContentHasher.Snapshot? = null,
+  ): TestOutcome {
+    val prepared =
+      when (
+        val p =
+          AndroidExplorationCompiler.prepareSource(
+            sourcePath = sourcePath,
+            explicitDesign = null,
+            snapshot = snapshot,
+          )
+      ) {
+        is AndroidExplorationCompiler.PreparedSourceOutcome.Failed ->
+          return TestOutcome.Failed(p.errors)
+        is AndroidExplorationCompiler.PreparedSourceOutcome.Ready -> p.prepared
+      }
+    val classes =
+      when (
+        val c =
+          ExplorationKotlinCompiler.compileSourceToClasses(
+            fileName = prepared.sourceFile,
+            sourceText = prepared.sourceText,
+            meta = meta,
+          )
+      ) {
+        is ExplorationKotlinCompiler.ClassesOutcome.Failed -> return TestOutcome.Failed(c.errors)
+        is ExplorationKotlinCompiler.ClassesOutcome.Ready -> c
+      }
+    val dexBytes =
+      when (
+        val d =
+          AndroidExplorationCompiler.lowerClassesToDex(
+            fileName = prepared.sourceFile,
+            classBytes = classes.classBytes,
+            meta = meta,
+          )
+      ) {
+        is AndroidExplorationCompiler.DexLowering.Failed -> return TestOutcome.Failed(d.errors)
+        is AndroidExplorationCompiler.DexLowering.Ready -> d.dexBytes
+      }
+    return TestOutcome.Success(
+      TestCompiledStage(
+        sourcePath = prepared.sourcePath,
+        sourceFile = prepared.sourceFile,
+        sourceText = prepared.sourceText,
+        designPath = prepared.designPath,
+        designTheme = prepared.designTheme,
+        entryClass = classes.entryClass,
+        classBytes = classes.classBytes,
+        dexBytes = dexBytes,
+        dexHash = ContentHasher.sha256Hex(dexBytes),
+        assetMap = prepared.assetMap,
+        assetBlobs = prepared.assetBlobs,
+      ),
+    )
+  }
 
   private fun validExploreSource(extraBody: String = ""): String =
     """
@@ -63,10 +145,7 @@ class AndroidExplorationCompilerTest {
       ),
     )
 
-    val first =
-      assertIs<AndroidCompileOutcome.Success>(
-        AndroidExplorationCompiler.compile(sourceFile, explicitDesign = null, meta = meta),
-      )
+    val first = assertIs<TestOutcome.Success>(compileToDexForTest(sourceFile, meta))
     val compiled = first.compiled
     assertTrue(compiled.entryClass.endsWith("Kt"))
     assertTrue(compiled.dexBytes.size > 16)
@@ -79,10 +158,7 @@ class AndroidExplorationCompilerTest {
 
     // Second compile with modified body reuses cached D8 session and yields a distinct dexHash.
     Files.writeString(sourceFile, validExploreSource("""Text("Updated copy")"""))
-    val second =
-      assertIs<AndroidCompileOutcome.Success>(
-        AndroidExplorationCompiler.compile(sourceFile, explicitDesign = null, meta = meta),
-      )
+    val second = assertIs<TestOutcome.Success>(compileToDexForTest(sourceFile, meta))
     assertNotEquals(compiled.dexHash, second.compiled.dexHash)
   }
 
@@ -100,10 +176,7 @@ class AndroidExplorationCompilerTest {
           .trimIndent(),
       ),
     )
-    val rawFailed =
-      assertIs<AndroidCompileOutcome.Failed>(
-        AndroidExplorationCompiler.compile(rawColorFile, explicitDesign = null, meta = meta),
-      )
+    val rawFailed = assertIs<TestOutcome.Failed>(compileToDexForTest(rawColorFile, meta))
     assertTrue(
       rawFailed.errors.any { "Color" in it.message || "semantic" in it.message.lowercase() },
     )
@@ -119,10 +192,7 @@ class AndroidExplorationCompilerTest {
           .trimIndent(),
       ),
     )
-    val alphaFailed =
-      assertIs<AndroidCompileOutcome.Failed>(
-        AndroidExplorationCompiler.compile(alphaCopyFile, explicitDesign = null, meta = meta),
-      )
+    val alphaFailed = assertIs<TestOutcome.Failed>(compileToDexForTest(alphaCopyFile, meta))
     assertTrue(alphaFailed.errors.any { "alpha" in it.message.lowercase() })
   }
 
@@ -140,10 +210,7 @@ class AndroidExplorationCompilerTest {
           .trimIndent(),
       ),
     )
-    val failed =
-      assertIs<AndroidCompileOutcome.Failed>(
-        AndroidExplorationCompiler.compile(fileAccess, explicitDesign = null, meta = meta),
-      )
+    val failed = assertIs<TestOutcome.Failed>(compileToDexForTest(fileAccess, meta))
     assertFalse(failed.errors.isEmpty())
     assertTrue(failed.errors.any { "java/io/File" in it.message || "File" in it.message })
   }
@@ -154,21 +221,16 @@ class AndroidExplorationCompilerTest {
     val escapeFile = tmp.resolve("EscapeAsset.explore.kt")
     Files.writeString(
       escapeFile,
-      validExploreSource("""val p = "../secret.png" ; Text(p)""").let {
-        validExploreSource(
-          """Image(painter = designPainter("../secret.png"), contentDescription = "Bad")""",
-        )
-      },
+      validExploreSource(
+        """Image(painter = designPainter("../secret.png"), contentDescription = "Bad")""",
+      ),
     )
-    val failed =
-      assertIs<AndroidCompileOutcome.Failed>(
-        AndroidExplorationCompiler.compile(escapeFile, explicitDesign = null, meta = meta),
-      )
+    val failed = assertIs<TestOutcome.Failed>(compileToDexForTest(escapeFile, meta))
     assertTrue(failed.errors.any { "escape" in it.message.lowercase() })
   }
 
   @Test
-  fun `class stage collects assets and applies the device guards without D8`(@TempDir tmp: Path) {
+  fun `prepareSource and compiler apply device guards without D8`(@TempDir tmp: Path) {
     val meta = BootstrapMeta.locate()
     val assetsDir = tmp.resolve("assets")
     Files.createDirectories(assetsDir)
@@ -180,12 +242,20 @@ class AndroidExplorationCompilerTest {
         """Image(painter = designPainter("assets/cover.png"), contentDescription = "Cover")""",
       ),
     )
-    val ready =
-      assertIs<AndroidExplorationCompiler.ClassStageOutcome.Ready>(
-        AndroidExplorationCompiler.compileClassStage(ok, explicitDesign = null, meta = meta),
+    val prepared =
+      assertIs<AndroidExplorationCompiler.PreparedSourceOutcome.Ready>(
+        AndroidExplorationCompiler.prepareSource(ok, explicitDesign = null),
       )
-    assertTrue(ready.stage.classBytes.isNotEmpty())
-    assertEquals(setOf("assets/cover.png"), ready.stage.assetMap.keys)
+    val compiled =
+      assertIs<ExplorationKotlinCompiler.ClassesOutcome.Ready>(
+        ExplorationKotlinCompiler.compileSourceToClasses(
+          prepared.prepared.sourceFile,
+          prepared.prepared.sourceText,
+          meta,
+        ),
+      )
+    assertTrue(compiled.classBytes.isNotEmpty())
+    assertEquals(setOf("assets/cover.png"), prepared.prepared.assetMap.keys)
 
     val escape = tmp.resolve("Escape.explore.kt")
     Files.writeString(
@@ -195,8 +265,8 @@ class AndroidExplorationCompilerTest {
       ),
     )
     val escaped =
-      assertIs<AndroidExplorationCompiler.ClassStageOutcome.Failed>(
-        AndroidExplorationCompiler.compileClassStage(escape, explicitDesign = null, meta = meta),
+      assertIs<AndroidExplorationCompiler.PreparedSourceOutcome.Failed>(
+        AndroidExplorationCompiler.prepareSource(escape, explicitDesign = null),
       )
     assertTrue(escaped.errors.any { "escape" in it.message.lowercase() })
 
@@ -211,16 +281,23 @@ class AndroidExplorationCompilerTest {
           .trimIndent(),
       ),
     )
-    assertIs<AndroidExplorationCompiler.ClassStageOutcome.Failed>(
-      AndroidExplorationCompiler.compileClassStage(hostile, explicitDesign = null, meta = meta),
+    val hostilePrepared =
+      assertIs<AndroidExplorationCompiler.PreparedSourceOutcome.Ready>(
+        AndroidExplorationCompiler.prepareSource(hostile, explicitDesign = null),
+      )
+    assertIs<ExplorationKotlinCompiler.ClassesOutcome.Failed>(
+      ExplorationKotlinCompiler.compileSourceToClasses(
+        hostilePrepared.prepared.sourceFile,
+        hostilePrepared.prepared.sourceText,
+        meta,
+      ),
     )
   }
 
   @Test
-  fun `compileClassStage reuses snapshot source bytes and precollected assets without re-walking disk`(
+  fun `prepareSource reuses snapshot source bytes and precollected assets without re-walking disk`(
     @TempDir tmp: Path,
   ) {
-    val meta = BootstrapMeta.locate()
     val assetsDir = tmp.resolve("assets")
     Files.createDirectories(assetsDir)
     val pngBytes = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 1, 2, 3, 4)
@@ -237,23 +314,22 @@ class AndroidExplorationCompilerTest {
     val snapshot = ContentHasher.snapshot(sourceFile)
     assertEquals(listOf("assets/cover.png"), snapshot.assets?.map { it.relativePath })
 
-    // Remove source and asset files after snapshotting to prove compileClassStage does not re-read
+    // Remove source and asset files after snapshotting to prove prepareSource does not re-read
     // the source file or re-walk assets/ on disk.
     Files.delete(coverFile)
     Files.delete(assetsDir)
     Files.delete(sourceFile)
 
     val ready =
-      assertIs<AndroidExplorationCompiler.ClassStageOutcome.Ready>(
-        AndroidExplorationCompiler.compileClassStage(
+      assertIs<AndroidExplorationCompiler.PreparedSourceOutcome.Ready>(
+        AndroidExplorationCompiler.prepareSource(
           sourcePath = sourceFile,
           explicitDesign = null,
-          meta = meta,
           snapshot = snapshot,
         ),
       )
     val expectedSha = ContentHasher.sha256Hex(pngBytes)
-    assertEquals(expectedSha, ready.stage.assetMap["assets/cover.png"])
-    assertEquals(pngBytes.toList(), ready.stage.assetBlobs[expectedSha]?.toList())
+    assertEquals(expectedSha, ready.prepared.assetMap["assets/cover.png"])
+    assertEquals(pngBytes.toList(), ready.prepared.assetBlobs[expectedSha]?.toList())
   }
 }

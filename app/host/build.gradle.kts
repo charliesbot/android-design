@@ -114,6 +114,7 @@ dependencies {
   layoutlibResourcesArchive(libs.layoutlib.resources) { artifact { type = "jar" } }
 
   testImplementation(project(":app"))
+  testImplementation(project(":compiler"))
   testImplementation(libs.junit4)
   testImplementation(libs.robolectric)
 }

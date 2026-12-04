@@ -8,8 +8,9 @@ import bot.charlies.androiddesign.preview.model.ClassBundleCodec
 import bot.charlies.androiddesign.preview.model.ValidationError
 import bot.charlies.androiddesign.preview.model.WorkerBatchRequest
 import bot.charlies.androiddesign.preview.model.WorkerBatchWireResult
+import bot.charlies.androiddesign.preview.model.WorkerCompileRequest
+import bot.charlies.androiddesign.preview.model.WorkerCompileWireResult
 import bot.charlies.androiddesign.preview.model.WorkerPipeCodec
-import bot.charlies.androiddesign.preview.model.WorkerPreloadResponse
 import bot.charlies.androiddesign.preview.model.WorkerRenderTarget
 import bot.charlies.androiddesign.preview.model.WorkerWireFrame
 import java.io.BufferedInputStream
@@ -38,6 +39,9 @@ class LayoutlibRenderWorker(
   private val env: Map<String, String> = System.getenv(),
   private val batchTimeoutMs: Long = DEFAULT_BATCH_TIMEOUT_MS,
   private val controlTimeoutMs: Long = DEFAULT_CONTROL_TIMEOUT_MS,
+  private val compileTimeoutMs: Long = DEFAULT_COMPILE_TIMEOUT_MS,
+  private val engineIdleTimeoutMs: Long = resolveEngineIdleTimeoutMs(env),
+  private val clockNanos: () -> Long = System::nanoTime,
   private val workerCommandFactory: (BootstrapMeta) -> List<String> = { m ->
     defaultWorkerCommand(m, env)
   },
@@ -50,6 +54,7 @@ class LayoutlibRenderWorker(
     val inp: DataInputStream,
     val stderrLines: ArrayDeque<String>,
     val preloadedHashes: MutableSet<String> = HashSet(),
+    @Volatile var hasCompiled: Boolean = false,
   ) {
     fun pid(): Long = process.pid()
 
@@ -66,27 +71,61 @@ class LayoutlibRenderWorker(
       isDaemon = true
     }
   }
+  private val idleExecutor =
+    if (engineIdleTimeoutMs > 0L) {
+      Executors.newSingleThreadScheduledExecutor { r ->
+        Thread(r, "layoutlib-worker-idle").apply { isDaemon = true }
+      }
+    } else {
+      null
+    }
 
   @Volatile private var activeProcess: WorkerProcess? = null
   @Volatile private var closed = false
+  private var inFlightOps: Int = 0
+  private var lastUsedNanos: Long = clockNanos()
   private val activeIoFuture = AtomicReference<Future<*>?>(null)
   private val activeAborted = AtomicBoolean(false)
+
+  init {
+    if (idleExecutor != null) {
+      val periodMs = (engineIdleTimeoutMs / 4L).coerceIn(50L, 15_000L)
+      idleExecutor.scheduleWithFixedDelay(
+        { runCatching { reapIdleWorkerIfNeeded() } },
+        periodMs,
+        periodMs,
+        TimeUnit.MILLISECONDS,
+      )
+    }
+  }
+
+  override val isEngineWarm: Boolean
+    get() = activeProcess?.takeIf { it.isAlive() } != null
+
+  override val isCompileCold: Boolean
+    get() = activeProcess?.let { !it.isAlive() || !it.hasCompiled } ?: true
 
   override fun prepare() {
     synchronized(lock) {
       check(!closed) { "LayoutlibRenderWorker is closed" }
       activeAborted.set(false)
-      val proc = ensureWorkerAliveLocked()
+      inFlightOps++
       try {
-        val ping =
-          runWithTimeout(proc, controlTimeoutMs, "PING") {
-            WorkerPipeCodec.writePingRequest(proc.out)
-            WorkerPipeCodec.readPingResponse(proc.inp)
-          }
-        check(ping.ok) { "Layoutlib worker PING returned ok=false" }
-      } catch (t: Throwable) {
-        killAndClearLocked(proc)
-        throw t
+        val proc = ensureWorkerAliveLocked()
+        try {
+          val ping =
+            runWithTimeout(proc, controlTimeoutMs, "PING") {
+              WorkerPipeCodec.writePingRequest(proc.out)
+              WorkerPipeCodec.readPingResponse(proc.inp)
+            }
+          check(ping.ok) { "Layoutlib worker PING returned ok=false" }
+        } catch (t: Throwable) {
+          killAndClearLocked(proc)
+          throw t
+        }
+      } finally {
+        inFlightOps--
+        lastUsedNanos = clockNanos()
       }
     }
   }
@@ -94,80 +133,96 @@ class LayoutlibRenderWorker(
   override fun compile(snapshot: ContentHasher.Snapshot): WorkerCompileResult {
     activeAborted.set(false)
     return when (
-      val stageOutcome =
-        AndroidExplorationCompiler.compileClassStage(
+      val preparedOutcome =
+        AndroidExplorationCompiler.prepareSource(
           sourcePath = snapshot.sourcePath,
           explicitDesign = snapshot.designPath,
-          meta = meta,
           snapshot = snapshot,
         )
     ) {
-      is AndroidExplorationCompiler.ClassStageOutcome.Failed ->
+      is AndroidExplorationCompiler.PreparedSourceOutcome.Failed ->
         WorkerCompileResult.Failed(
           sourcePath = snapshot.sourcePath,
-          designPath = stageOutcome.designPath,
-          designTheme = stageOutcome.designTheme,
-          compileMs = stageOutcome.compileMs,
-          errors = stageOutcome.errors,
+          designPath = preparedOutcome.designPath,
+          designTheme = preparedOutcome.designTheme,
+          compileMs = preparedOutcome.prepareMs,
+          errors = preparedOutcome.errors,
         )
-      is AndroidExplorationCompiler.ClassStageOutcome.Ready -> {
-        val stage = stageOutcome.stage
-        val bundle = ClassBundleCodec.encode(stage.classBytes)
-        val classHash = ContentHasher.sha256Hex(bundle)
-        val preload =
+      is AndroidExplorationCompiler.PreparedSourceOutcome.Ready -> {
+        val prepared = preparedOutcome.prepared
+        val compileStartNs = clockNanos()
+        val wire =
           try {
-            preloadWithRetry(classHash, stage.entryClass, bundle)
+            compileAndPreloadWithRetry(
+              WorkerCompileRequest(
+                fileName = prepared.sourceFile,
+                sourceText = prepared.sourceText,
+              ),
+            )
           } catch (e: SandboxWatchdogException) {
             throw e
           } catch (t: Throwable) {
             return WorkerCompileResult.Failed(
-              sourcePath = stage.sourcePath,
-              designPath = stage.designPath,
-              designTheme = stage.designTheme,
-              compileMs = stage.compileMs,
+              sourcePath = prepared.sourcePath,
+              designPath = prepared.designPath,
+              designTheme = prepared.designTheme,
+              compileMs = prepared.prepareMs + ((clockNanos() - compileStartNs) / NANOS_PER_MS),
               errors =
                 listOf(
                   ValidationError(
-                    stage.sourceFile,
-                    "Layoutlib preload failed: ${t.message ?: t::class.simpleName}",
+                    prepared.sourceFile,
+                    "Layoutlib compile failed: ${t.message ?: t::class.simpleName}",
                   ),
                 ),
             )
           }
 
-        val boardMeta = preload.boardMeta
-        if (!preload.ok || boardMeta == null) {
-          val errMsg = preload.error ?: "Layoutlib worker PRELOAD returned no board metadata"
+        val resp = wire.response
+        val totalCompileMs = prepared.prepareMs + resp.compileMs
+        val boardMeta = resp.boardMeta
+        val bundleBytes = wire.classBundle
+        if (!resp.ok || boardMeta == null || bundleBytes == null) {
+          val errors =
+            resp.errors.ifEmpty {
+              listOf(
+                ValidationError(
+                  prepared.sourceFile,
+                  resp.error ?: "Layoutlib worker COMPILE_AND_PRELOAD returned no board metadata",
+                ),
+              )
+            }
           return WorkerCompileResult.Failed(
-            sourcePath = stage.sourcePath,
-            designPath = stage.designPath,
-            designTheme = stage.designTheme,
-            compileMs = stage.compileMs,
-            errors = listOf(ValidationError(stage.sourceFile, errMsg)),
-            boardTheme = preload.boardTheme,
+            sourcePath = prepared.sourcePath,
+            designPath = prepared.designPath,
+            designTheme = prepared.designTheme,
+            compileMs = totalCompileMs,
+            errors = errors,
+            boardTheme = resp.boardTheme,
           )
         }
 
+        val classBytes = ClassBundleCodec.decode(bundleBytes)
+        val classHash = resp.classHash.ifBlank { ContentHasher.sha256Hex(bundleBytes) }
         val compiledData =
           CompiledBoardData(
-            sourceFile = stage.sourceFile,
-            sourceText = stage.sourceText,
-            entryClass = stage.entryClass,
-            classBytes = stage.classBytes,
-            classBundleBytes = bundle,
+            sourceFile = prepared.sourceFile,
+            sourceText = prepared.sourceText,
+            entryClass = resp.entryClass,
+            classBytes = classBytes,
+            classBundleBytes = bundleBytes,
             classHash = classHash,
-            explorationDir = stage.sourcePath.parent,
-            assetMap = stage.assetMap,
-            assetBlobs = stage.assetBlobs,
-            boardTheme = preload.boardTheme,
+            explorationDir = prepared.sourcePath.parent,
+            assetMap = prepared.assetMap,
+            assetBlobs = prepared.assetBlobs,
+            boardTheme = resp.boardTheme,
           )
         WorkerCompileResult.Ready(
-          sourcePath = stage.sourcePath,
-          designPath = stage.designPath,
-          designTheme = stage.designTheme,
-          compileMs = stage.compileMs,
+          sourcePath = prepared.sourcePath,
+          designPath = prepared.designPath,
+          designTheme = prepared.designTheme,
+          compileMs = totalCompileMs,
           boardMeta = boardMeta,
-          boardTheme = preload.boardTheme,
+          boardTheme = resp.boardTheme,
           compiledData = compiledData,
         )
       }
@@ -199,49 +254,55 @@ class LayoutlibRenderWorker(
           return WorkerBatchResult(ok = false, error = "LayoutlibRenderWorker is closed")
         }
         activeAborted.set(false)
-        val proc =
-          try {
-            ensureWorkerAliveLocked()
-          } catch (t: Throwable) {
-            return WorkerBatchResult(
-              ok = false,
-              error = "Failed spawning layoutlib worker: ${t.message ?: t::class.simpleName}",
-            )
-          }
+        inFlightOps++
+        try {
+          val proc =
+            try {
+              ensureWorkerAliveLocked()
+            } catch (t: Throwable) {
+              return WorkerBatchResult(
+                ok = false,
+                error = "Failed spawning layoutlib worker: ${t.message ?: t::class.simpleName}",
+              )
+            }
 
-        val initialWireBytes =
-          if (data.classHash in proc.preloadedHashes) null else data.classBundleBytes
-        var attempt = sendBatchOnceLocked(proc, initialWireBytes, data.entryClass, request)
-        var result =
-          when (attempt) {
-            is BatchWireAttempt.Failed ->
-              return WorkerBatchResult(ok = false, error = attempt.error)
-            is BatchWireAttempt.Completed -> attempt.wire
-          }
-        if (
-          !result.response.ok &&
-            initialWireBytes == null &&
-            "not preloaded" in result.response.error.orEmpty()
-        ) {
-          proc.preloadedHashes.remove(data.classHash)
-          attempt = sendBatchOnceLocked(proc, data.classBundleBytes, data.entryClass, request)
-          result =
+          val initialWireBytes =
+            if (data.classHash in proc.preloadedHashes) null else data.classBundleBytes
+          var attempt = sendBatchOnceLocked(proc, initialWireBytes, data.entryClass, request)
+          var result =
             when (attempt) {
               is BatchWireAttempt.Failed ->
                 return WorkerBatchResult(ok = false, error = attempt.error)
               is BatchWireAttempt.Completed -> attempt.wire
             }
-        }
+          if (
+            !result.response.ok &&
+              initialWireBytes == null &&
+              "not preloaded" in result.response.error.orEmpty()
+          ) {
+            proc.preloadedHashes.remove(data.classHash)
+            attempt = sendBatchOnceLocked(proc, data.classBundleBytes, data.entryClass, request)
+            result =
+              when (attempt) {
+                is BatchWireAttempt.Failed ->
+                  return WorkerBatchResult(ok = false, error = attempt.error)
+                is BatchWireAttempt.Completed -> attempt.wire
+              }
+          }
 
-        if (result.response.ok) {
-          proc.preloadedHashes.add(data.classHash)
+          if (result.response.ok) {
+            proc.preloadedHashes.add(data.classHash)
+          }
+          if (result.response.recycleRecommended) {
+            closeProcessLocked(proc)
+            if (activeProcess === proc) activeProcess = null
+            runCatching { ensureWorkerAliveLocked() }
+          }
+          result
+        } finally {
+          inFlightOps--
+          lastUsedNanos = clockNanos()
         }
-        if (result.response.recycleRecommended) {
-          closeProcessLocked(proc)
-          if (activeProcess === proc) activeProcess = null
-          runCatching { ensureWorkerAliveLocked() }
-        }
-        result
       }
 
     val resp = batchWire.response
@@ -325,7 +386,20 @@ class LayoutlibRenderWorker(
         activeProcess = null
       }
     }
+    idleExecutor?.shutdownNow()
     ioExecutor.shutdownNow()
+  }
+
+  internal fun reapIdleWorkerIfNeeded() {
+    if (engineIdleTimeoutMs <= 0L) return
+    synchronized(lock) {
+      if (closed || inFlightOps > 0) return
+      val proc = activeProcess ?: return
+      val idleMs = (clockNanos() - lastUsedNanos) / NANOS_PER_MS
+      if (idleMs < engineIdleTimeoutMs) return
+      activeProcess = null
+      closeProcessLocked(proc)
+    }
   }
 
   internal fun currentWorkerPid(): Long? = activeProcess?.takeIf { it.isAlive() }?.pid()
@@ -373,36 +447,41 @@ class LayoutlibRenderWorker(
     }
   }
 
-  private fun preloadWithRetry(
-    classHash: String,
-    entryClass: String,
-    bundle: ByteArray,
-  ): WorkerPreloadResponse {
+  private fun compileAndPreloadWithRetry(request: WorkerCompileRequest): WorkerCompileWireResult {
     synchronized(lock) {
       check(!closed) { "LayoutlibRenderWorker is closed" }
-      var lastError: Throwable? = null
-      for (attempt in 0..1) {
-        val proc = ensureWorkerAliveLocked()
-        try {
-          val resp =
-            runWithTimeout(proc, controlTimeoutMs, "PRELOAD") {
-              WorkerPipeCodec.writePreloadClassesRequest(proc.out, classHash, entryClass, bundle)
-              WorkerPipeCodec.readPreloadClassesResponse(proc.inp)
+      inFlightOps++
+      try {
+        var lastError: Throwable? = null
+        for (attempt in 0..1) {
+          val proc = ensureWorkerAliveLocked()
+          try {
+            val wire =
+              runWithTimeout(proc, compileTimeoutMs, "COMPILE_AND_PRELOAD") {
+                WorkerPipeCodec.writeCompileAndPreloadRequest(proc.out, request)
+                WorkerPipeCodec.readCompileAndPreloadResponse(proc.inp)
+              }
+            if (wire.response.ok) {
+              proc.hasCompiled = true
+              if (wire.response.classHash.isNotBlank()) {
+                proc.preloadedHashes.add(wire.response.classHash)
+              }
             }
-          if (resp.ok) {
-            proc.preloadedHashes.add(classHash)
+            return wire
+          } catch (t: Throwable) {
+            lastError = t
+            killAndClearLocked(proc)
+            if (activeAborted.get()) {
+              throw SandboxWatchdogException("Layoutlib worker aborted after watchdog timeout")
+            }
+            if (t is TimeoutException || attempt == 1) throw t
           }
-          return resp
-        } catch (t: Throwable) {
-          lastError = t
-          killAndClearLocked(proc)
-          if (activeAborted.get()) {
-            throw SandboxWatchdogException("Layoutlib worker aborted after watchdog timeout")
-          }
-          if (attempt == 1) throw t
         }
+        throw checkNotNull(lastError)
+      } finally {
+        inFlightOps--
+        lastUsedNanos = clockNanos()
       }
-      throw checkNotNull(lastError)
     }
   }
 
@@ -448,6 +527,7 @@ class LayoutlibRenderWorker(
         stderrLines = stderrLines,
       )
     activeProcess = wrapped
+    lastUsedNanos = clockNanos()
     return wrapped
   }
 
@@ -533,11 +613,17 @@ class LayoutlibRenderWorker(
   companion object {
     const val WORKER_MAIN_CLASS = "bot.charlies.androiddesign.preview.render.LayoutlibWorkerMainKt"
     const val JAVA_21_PROP = "adp.java21.bin"
+    const val DEFAULT_ENGINE_IDLE_TIMEOUT_MS = 10L * 60L * 1000L
     private const val DEFAULT_BATCH_TIMEOUT_MS = 20_000L
     private const val DEFAULT_CONTROL_TIMEOUT_MS = 15_000L
+    private const val DEFAULT_COMPILE_TIMEOUT_MS = 35_000L
     private const val GRACEFUL_EXIT_WAIT_MS = 2_000L
     private const val STDERR_TAIL_LIMIT = 80
     private const val IO_BUFFER_BYTES = 65_536
+    private const val NANOS_PER_MS = 1_000_000L
+
+    private fun resolveEngineIdleTimeoutMs(env: Map<String, String>): Long =
+      env[ServerCommand.ENGINE_IDLE_TIMEOUT_ENV]?.toLongOrNull() ?: DEFAULT_ENGINE_IDLE_TIMEOUT_MS
 
     fun defaultWorkerCommand(
       meta: BootstrapMeta,

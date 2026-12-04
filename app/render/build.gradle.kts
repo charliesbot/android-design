@@ -86,6 +86,7 @@ configurations.configureEach {
 dependencies {
   implementation(project(":core:model"))
   implementation(project(":core:domain"))
+  implementation(project(":compiler"))
   implementation(libs.layoutlib)
   implementation(libs.layoutlib.api)
   implementation(libs.android.tools.common)

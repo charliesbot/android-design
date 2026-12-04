@@ -153,6 +153,43 @@ object WorkerPipeCodec {
     return WorkerBatchWireResult(response, frames)
   }
 
+  fun writeCompileAndPreloadRequest(out: DataOutputStream, request: WorkerCompileRequest) {
+    out.writeByte(WorkerPipeOp.COMPILE_AND_PRELOAD)
+    WireFraming.writeJson(out, WorkerCompileRequest.serializer(), request)
+    out.flush()
+  }
+
+  fun readCompileAndPreloadRequest(inp: DataInputStream): WorkerCompileRequest =
+    WireFraming.readJson(
+      inp,
+      MAX_JSON_BYTES,
+      "COMPILE_AND_PRELOAD request",
+      WorkerCompileRequest.serializer(),
+    )
+
+  fun writeCompileAndPreloadResponse(
+    out: DataOutputStream,
+    response: WorkerCompileResponse,
+    classBundle: ByteArray?,
+  ) {
+    WireFraming.writeJson(out, WorkerCompileResponse.serializer(), response)
+    WireFraming.writeOptionalBytes(out, classBundle)
+    out.flush()
+  }
+
+  fun readCompileAndPreloadResponse(inp: DataInputStream): WorkerCompileWireResult {
+    val response =
+      WireFraming.readJson(
+        inp,
+        MAX_JSON_BYTES,
+        "COMPILE_AND_PRELOAD response",
+        WorkerCompileResponse.serializer(),
+      )
+    val classBundle =
+      WireFraming.readOptionalBytes(inp, MAX_BUNDLE_BYTES, "COMPILE_AND_PRELOAD bundle")
+    return WorkerCompileWireResult(response, classBundle)
+  }
+
   fun writeAck(out: DataOutputStream, ack: WorkerAckResponse) {
     WireFraming.writeJson(out, WorkerAckResponse.serializer(), ack)
     out.flush()

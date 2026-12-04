@@ -7,6 +7,7 @@ object WorkerPipeOp {
   const val PING = 1
   const val PRELOAD_CLASSES = 2
   const val RENDER_BATCH = 3
+  const val COMPILE_AND_PRELOAD = 4
 }
 
 /** Java heap stats reported by the layoutlib child JVM worker. */
@@ -88,6 +89,52 @@ data class WorkerAckResponse(
   val ok: Boolean,
   val error: String? = null,
 )
+
+@Serializable
+data class WorkerCompileRequest(
+  val classHash: String = "",
+  val fileName: String,
+  val sourceText: String,
+  val skipGuards: Boolean = false,
+)
+
+@Serializable
+data class WorkerCompileResponse(
+  val ok: Boolean,
+  val classHash: String = "",
+  val entryClass: String = "",
+  val compileMs: Long = 0L,
+  val errors: List<ValidationError> = emptyList(),
+  val error: String? = null,
+  val boardMeta: BoardMeta? = null,
+  val boardTheme: ThemeOverride? = null,
+)
+
+/**
+ * Paired compile metadata response and optional encoded class bundle returned from
+ * `COMPILE_AND_PRELOAD`.
+ */
+data class WorkerCompileWireResult(
+  val response: WorkerCompileResponse,
+  val classBundle: ByteArray?,
+) {
+  override fun equals(other: Any?): Boolean {
+    if (this === other) return true
+    if (other !is WorkerCompileWireResult) return false
+    val bytesEqual =
+      (classBundle == null && other.classBundle == null) ||
+        (classBundle != null &&
+          other.classBundle != null &&
+          classBundle.contentEquals(other.classBundle))
+    return response == other.response && bytesEqual
+  }
+
+  override fun hashCode(): Int {
+    var result = response.hashCode()
+    result = 31 * result + (classBundle?.contentHashCode() ?: 0)
+    return result
+  }
+}
 
 /** Raw RGBA frame produced by the layoutlib worker for a rendered target. */
 data class WorkerWireFrame(

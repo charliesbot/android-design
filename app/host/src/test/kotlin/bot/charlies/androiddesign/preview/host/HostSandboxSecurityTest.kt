@@ -1,6 +1,6 @@
 package bot.charlies.androiddesign.preview.host
 
-import bot.charlies.androiddesign.preview.app.android.AndroidExplorationCompiler
+import bot.charlies.androiddesign.preview.compiler.ExplorationKotlinCompiler
 import bot.charlies.androiddesign.preview.domain.bootstrap.BootstrapMeta
 import bot.charlies.androiddesign.preview.domain.sandbox.BytecodeGuard
 import bot.charlies.androiddesign.preview.domain.sandbox.SandboxClassLoader
@@ -20,14 +20,14 @@ class HostSandboxSecurityTest {
       """
         .trimIndent()
     val res1 =
-      AndroidExplorationCompiler.compileSourceToClasses(
+      ExplorationKotlinCompiler.compileSourceToClasses(
         "BadColor.explore.kt",
         rawColorSrc,
         meta = meta,
       )
     assertTrue(
       "Expected lint failure for raw Color",
-      res1 is AndroidExplorationCompiler.ClassesOutcome.Failed,
+      res1 is ExplorationKotlinCompiler.ClassesOutcome.Failed,
     )
 
     val alphaSrc =
@@ -41,14 +41,14 @@ class HostSandboxSecurityTest {
       """
         .trimIndent()
     val res2 =
-      AndroidExplorationCompiler.compileSourceToClasses(
+      ExplorationKotlinCompiler.compileSourceToClasses(
         "BadAlpha.explore.kt",
         alphaSrc,
         meta = meta,
       )
     assertTrue(
       "Expected lint failure for .copy(alpha=...)",
-      res2 is AndroidExplorationCompiler.ClassesOutcome.Failed,
+      res2 is ExplorationKotlinCompiler.ClassesOutcome.Failed,
     )
   }
 
@@ -65,13 +65,13 @@ class HostSandboxSecurityTest {
 
     // Compile with skipGuards=true to test BytecodeGuard & SandboxClassLoader independently.
     val unguarded =
-      AndroidExplorationCompiler.compileSourceToClasses(
+      ExplorationKotlinCompiler.compileSourceToClasses(
         "Hostile.explore.kt",
         hostileSource,
         skipGuards = true,
         meta = meta,
       )
-    check(unguarded is AndroidExplorationCompiler.ClassesOutcome.Ready) {
+    check(unguarded is ExplorationKotlinCompiler.ClassesOutcome.Ready) {
       "Expected compilation with skipGuards=true"
     }
 
@@ -85,14 +85,14 @@ class HostSandboxSecurityTest {
     )
 
     val normalGuard =
-      AndroidExplorationCompiler.compileSourceToClasses(
+      ExplorationKotlinCompiler.compileSourceToClasses(
         "Hostile.explore.kt",
         hostileSource,
         meta = meta,
       )
     assertTrue(
       "Expected guard rejection",
-      normalGuard is AndroidExplorationCompiler.ClassesOutcome.Failed,
+      normalGuard is ExplorationKotlinCompiler.ClassesOutcome.Failed,
     )
 
     val loader =
@@ -107,25 +107,25 @@ class HostSandboxSecurityTest {
   @Test
   fun validPhoneAndWearBoardsCompileCleanlyWithSourceInfo() {
     val phoneRes =
-      AndroidExplorationCompiler.compileSourceToClasses(
+      ExplorationKotlinCompiler.compileSourceToClasses(
         HostTestFixtures.PHONE_EXPLORE_FILE,
         HostTestFixtures.PHONE_EXPLORE_SOURCE,
         meta = meta,
       )
     assertTrue(
       "Phone fixture should compile cleanly: $phoneRes",
-      phoneRes is AndroidExplorationCompiler.ClassesOutcome.Ready,
+      phoneRes is ExplorationKotlinCompiler.ClassesOutcome.Ready,
     )
 
     val wearRes =
-      AndroidExplorationCompiler.compileSourceToClasses(
+      ExplorationKotlinCompiler.compileSourceToClasses(
         HostTestFixtures.WEAR_EXPLORE_FILE,
         HostTestFixtures.WEAR_EXPLORE_SOURCE,
         meta = meta,
       )
     assertTrue(
       "Wear fixture should compile cleanly: $wearRes",
-      wearRes is AndroidExplorationCompiler.ClassesOutcome.Ready,
+      wearRes is ExplorationKotlinCompiler.ClassesOutcome.Ready,
     )
   }
 }

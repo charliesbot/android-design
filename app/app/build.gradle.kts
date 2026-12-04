@@ -10,7 +10,7 @@ dependencies {
   implementation(project(":core:model"))
   implementation(project(":core:domain"))
   implementation(project(":core:data"))
-  implementation(libs.kotlin.compiler.embeddable)
+  testImplementation(project(":compiler"))
   testImplementation(kotlin("test"))
   testImplementation(libs.kotlinx.coroutines.test)
 }

@@ -235,7 +235,12 @@ class PreviewClient(
     snapshot: ContentHasher.Snapshot,
     scope: CheckScope,
   ): PostOutcome {
-    val timeoutMs = deadlineMs(isCold = ready.status.compileCount == 0, scoped = scope.isScoped)
+    val timeoutMs =
+      deadlineMs(
+        isCold =
+          ready.status.compileCount == 0 || !ready.status.engineWarm || !ready.status.compileWarm,
+        scoped = scope.isScoped,
+      )
     return postClassified(ready, path, jsonBody, readTimeoutMs = timeoutMs) { e ->
       when {
         e is SocketTimeoutException -> {
@@ -443,6 +448,9 @@ class PreviewClient(
     env["ANDROID_DESIGN_PREVIEW_JAVA"]?.let { childEnv["ANDROID_DESIGN_PREVIEW_JAVA"] = it }
     env[RuntimeIdentity.RUNTIME_HASH_ENV]?.let { childEnv[RuntimeIdentity.RUNTIME_HASH_ENV] = it }
     env[ServerCommand.IDLE_TIMEOUT_ENV]?.let { childEnv[ServerCommand.IDLE_TIMEOUT_ENV] = it }
+    env[ServerCommand.ENGINE_IDLE_TIMEOUT_ENV]?.let {
+      childEnv[ServerCommand.ENGINE_IDLE_TIMEOUT_ENV] = it
+    }
     env[ServerCommand.MAX_COMPILES_ENV]?.let { childEnv[ServerCommand.MAX_COMPILES_ENV] = it }
     env[ServerCommand.COLD_BUDGET_ENV]?.let { childEnv[ServerCommand.COLD_BUDGET_ENV] = it }
     env[ServerCommand.WARM_BUDGET_ENV]?.let { childEnv[ServerCommand.WARM_BUDGET_ENV] = it }
