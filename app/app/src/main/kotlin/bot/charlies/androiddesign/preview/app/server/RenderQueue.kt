@@ -190,7 +190,9 @@ class RenderQueue(
               try {
                 queue.take()
               } catch (_: InterruptedException) {
-                break
+                if (!running.get()) break
+                Thread.interrupted()
+                continue
               }
             if (job.cancelled.get()) continue
             val repVer = replacedVersion
@@ -202,6 +204,9 @@ class RenderQueue(
               job.execute()
             } catch (_: Throwable) {
               // Each job completes its own CompletableFuture exceptionally.
+            } finally {
+              // Clear any watchdog interrupt before looping back to queue.take().
+              if (running.get()) Thread.interrupted()
             }
           }
         },

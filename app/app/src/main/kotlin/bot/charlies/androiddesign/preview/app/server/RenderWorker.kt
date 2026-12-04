@@ -158,5 +158,11 @@ interface RenderWorker : AutoCloseable {
     stageRoot: Path,
   ): WorkerBatchResult
 
+  /**
+   * Cancels and destroys any in-flight worker operation without waiting on worker locks, allowing
+   * watchdog recovery without halting the host JVM.
+   */
+  fun abortActiveJob() {}
+
   override fun close() {}
 }

@@ -21,9 +21,12 @@ import java.nio.file.Path
 import java.util.ArrayDeque
 import java.util.concurrent.Callable
 import java.util.concurrent.Executors
+import java.util.concurrent.Future
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.io.path.exists
 
 /**
@@ -66,10 +69,13 @@ class LayoutlibRenderWorker(
 
   @Volatile private var activeProcess: WorkerProcess? = null
   @Volatile private var closed = false
+  private val activeIoFuture = AtomicReference<Future<*>?>(null)
+  private val activeAborted = AtomicBoolean(false)
 
   override fun prepare() {
     synchronized(lock) {
       check(!closed) { "LayoutlibRenderWorker is closed" }
+      activeAborted.set(false)
       val proc = ensureWorkerAliveLocked()
       try {
         val ping =
@@ -86,6 +92,7 @@ class LayoutlibRenderWorker(
   }
 
   override fun compile(snapshot: ContentHasher.Snapshot): WorkerCompileResult {
+    activeAborted.set(false)
     return when (
       val stageOutcome =
         AndroidExplorationCompiler.compileClassStage(
@@ -110,6 +117,8 @@ class LayoutlibRenderWorker(
         val preload =
           try {
             preloadWithRetry(classHash, stage.entryClass, bundle)
+          } catch (e: SandboxWatchdogException) {
+            throw e
           } catch (t: Throwable) {
             return WorkerCompileResult.Failed(
               sourcePath = stage.sourcePath,
@@ -189,6 +198,7 @@ class LayoutlibRenderWorker(
         if (closed) {
           return WorkerBatchResult(ok = false, error = "LayoutlibRenderWorker is closed")
         }
+        activeAborted.set(false)
         val proc =
           try {
             ensureWorkerAliveLocked()
@@ -295,6 +305,17 @@ class LayoutlibRenderWorker(
     )
   }
 
+  override fun abortActiveJob() {
+    activeAborted.set(true)
+    activeIoFuture.getAndSet(null)?.cancel(true)
+    val proc = activeProcess
+    if (proc != null) {
+      runCatching { proc.process.destroyForcibly() }
+      runCatching { proc.out.close() }
+      runCatching { proc.inp.close() }
+    }
+  }
+
   override fun close() {
     synchronized(lock) {
       if (closed) return
@@ -335,6 +356,10 @@ class LayoutlibRenderWorker(
         timeout.message ?: "Layoutlib render batch timed out after ${batchTimeoutMs}ms",
       )
     } catch (t: Throwable) {
+      if (activeAborted.get()) {
+        killAndClearLocked(proc)
+        throw SandboxWatchdogException("Layoutlib worker aborted after watchdog timeout")
+      }
       val tail = proc.tailSummary()
       killAndClearLocked(proc)
       val detail = buildString {
@@ -371,6 +396,9 @@ class LayoutlibRenderWorker(
         } catch (t: Throwable) {
           lastError = t
           killAndClearLocked(proc)
+          if (activeAborted.get()) {
+            throw SandboxWatchdogException("Layoutlib worker aborted after watchdog timeout")
+          }
           if (attempt == 1) throw t
         }
       }
@@ -430,6 +458,7 @@ class LayoutlibRenderWorker(
     block: () -> T,
   ): T {
     val future = ioExecutor.submit(Callable { block() })
+    activeIoFuture.set(future)
     return try {
       future.get(timeoutMs, TimeUnit.MILLISECONDS)
     } catch (e: TimeoutException) {
@@ -445,6 +474,8 @@ class LayoutlibRenderWorker(
       throw TimeoutException(msg)
     } catch (e: java.util.concurrent.ExecutionException) {
       throw e.cause ?: e
+    } finally {
+      activeIoFuture.compareAndSet(future, null)
     }
   }
 

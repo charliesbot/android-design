@@ -43,13 +43,20 @@ class InMemoryRenderWorker(
     ((CompileEntry, List<WorkerRenderTarget>, Path) -> WorkerBatchResult)? =
     null,
   private val targetBuilder: ((WorkerRenderTarget) -> WorkerTargetOutput)? = null,
+  private val onAbortActiveJob: () -> Unit = {},
   private val onClose: () -> Unit = {},
 ) : RenderWorker {
   val prepareCount = AtomicInteger(0)
   val compileCount = AtomicInteger(0)
   val renderBatchCount = AtomicInteger(0)
+  val abortCount = AtomicInteger(0)
   val recordedBatches = CopyOnWriteArrayList<List<WorkerRenderTarget>>()
   val closed = AtomicBoolean(false)
+
+  override fun abortActiveJob() {
+    abortCount.incrementAndGet()
+    onAbortActiveJob()
+  }
 
   override fun prepare() {
     prepareCount.incrementAndGet()

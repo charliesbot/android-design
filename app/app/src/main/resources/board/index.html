@@ -944,6 +944,7 @@
       const k = viewKey(render.direction, render.screen, render.overlay || "", render.view, render.brightness);
       state.viewsByKey.set(k, render);
       state.staleKeys.delete(k);
+      els.errorBanner.classList.add("hidden");
       if (state.board && render.contentHash) {
         state.board.contentHash = render.contentHash;
       }
@@ -1038,93 +1039,183 @@
 
       const repoQuery = REPO_ID ? "?repo=" + encodeURIComponent(REPO_ID) : "";
       const eventsQuery = "?view=" + encodeURIComponent(VIEW_TOKEN) + (REPO_ID ? "&repo=" + encodeURIComponent(REPO_ID) : "");
-      try {
-        const res = await fetch("/api/board" + repoQuery, {
-          headers: { "X-View-Token": VIEW_TOKEN },
-        });
-        if (res.ok) {
-          const board = await res.json();
-          if (board && board.sourcePath) applyBoardUpdate(board);
+
+      async function fetchBoard() {
+        try {
+          const res = await fetch("/api/board" + repoQuery, {
+            headers: { "X-View-Token": VIEW_TOKEN },
+            cache: "no-store",
+          });
+          if (res.ok) {
+            const board = await res.json();
+            if (board && board.sourcePath) applyBoardUpdate(board);
+          }
+        } catch (err) {
+          if (!state.board) {
+            els.errorBanner.textContent = "Failed loading initial board: " + err.message;
+            els.errorBanner.classList.remove("hidden");
+          }
         }
-      } catch (err) {
-        els.errorBanner.textContent = "Failed loading initial board: " + err.message;
-        els.errorBanner.classList.remove("hidden");
       }
 
-      const events = new EventSource("/api/events" + eventsQuery);
-      events.onopen = () => {
-        els.livePill.textContent = "SSE live";
-        els.livePill.className = "pill pass";
-        if (!state.halted) els.haltedBanner.classList.add("hidden");
-      };
-      events.onerror = () => {
-        els.livePill.textContent = state.halted ? "Server stopped" : "SSE reconnecting";
-        els.livePill.className = "pill fail";
-      };
-      events.addEventListener("board", (ev) => {
-        try {
-          applyBoardUpdate(JSON.parse(ev.data));
-        } catch {
-          // Ignore malformed payload.
+      let eventSource = null;
+      let reconnectTimer = null;
+      let reconnectDelayMs = 1000;
+      let hadConnectedOnce = false;
+      let pageClosing = false;
+
+      function scheduleReconnect(minDelayMs) {
+        if (pageClosing || reconnectTimer !== null) return;
+        const delay = Math.max(minDelayMs || 0, reconnectDelayMs);
+        reconnectDelayMs = Math.min(reconnectDelayMs * 2, 15000);
+        reconnectTimer = setTimeout(() => {
+          reconnectTimer = null;
+          connectEvents();
+        }, delay);
+      }
+
+      function reconnectNow() {
+        if (pageClosing || eventSource !== null) return;
+        if (reconnectTimer !== null) {
+          clearTimeout(reconnectTimer);
+          reconnectTimer = null;
         }
-      });
-      events.addEventListener("stale", (ev) => {
-        try {
-          applyStaleEvent(JSON.parse(ev.data));
-        } catch {
-          // Ignore.
+        reconnectDelayMs = 1000;
+        connectEvents();
+      }
+
+      function connectEvents() {
+        if (pageClosing) return;
+        if (eventSource) {
+          eventSource.close();
+          eventSource = null;
         }
-      });
-      events.addEventListener("view_updated", (ev) => {
-        try {
-          applyViewUpdated(JSON.parse(ev.data));
-        } catch {
-          // Ignore.
-        }
-      });
-      events.addEventListener("error_event", (ev) => {
-        try {
-          const payload = JSON.parse(ev.data);
-          els.errorBanner.textContent = payload.message || "Recompile failed";
-          els.errorBanner.classList.remove("hidden");
-        } catch {
-          // Ignore.
-        }
-      });
-      events.addEventListener("halted", (ev) => {
-        try {
-          const payload = JSON.parse(ev.data);
+        const events = new EventSource("/api/events" + eventsQuery);
+        eventSource = events;
+
+        events.onopen = () => {
+          reconnectDelayMs = 1000;
+          state.halted = false;
+          els.livePill.textContent = "SSE live";
+          els.livePill.className = "pill pass";
+          els.haltedBanner.classList.add("hidden");
+          if (hadConnectedOnce) {
+            fetchBoard();
+            reportFocus();
+          }
+          hadConnectedOnce = true;
+        };
+
+        events.onerror = () => {
+          if (eventSource === events) {
+            events.close();
+            eventSource = null;
+          }
+          if (!state.halted) {
+            if (state.board) {
+              els.livePill.textContent = "Offline (reconnecting)";
+              els.livePill.className = "pill stale";
+            } else {
+              els.livePill.textContent = "SSE reconnecting";
+              els.livePill.className = "pill fail";
+            }
+          }
+          scheduleReconnect(0);
+        };
+
+        events.addEventListener("board", (ev) => {
+          try {
+            applyBoardUpdate(JSON.parse(ev.data));
+          } catch {
+            // Ignore malformed payload.
+          }
+        });
+        events.addEventListener("stale", (ev) => {
+          try {
+            applyStaleEvent(JSON.parse(ev.data));
+          } catch {
+            // Ignore.
+          }
+        });
+        events.addEventListener("view_updated", (ev) => {
+          try {
+            applyViewUpdated(JSON.parse(ev.data));
+          } catch {
+            // Ignore.
+          }
+        });
+        events.addEventListener("error_event", (ev) => {
+          try {
+            const payload = JSON.parse(ev.data);
+            els.errorBanner.textContent = payload.message || "Recompile failed";
+            els.errorBanner.classList.remove("hidden");
+          } catch {
+            // Ignore.
+          }
+        });
+        events.addEventListener("halted", (ev) => {
+          try {
+            const payload = JSON.parse(ev.data);
+            state.halted = true;
+            if (eventSource === events) {
+              events.close();
+              eventSource = null;
+            }
+            els.livePill.textContent = "Server halted";
+            els.livePill.className = "pill fail";
+            const restartCmd = payload.restartCommand || "android-design-preview open <file>";
+            els.haltedBanner.textContent =
+              "Server stopped after timeout (" + (payload.scope || "render") + "). Waiting to reconnect (or run: " + restartCmd + ")";
+            els.haltedBanner.classList.remove("hidden");
+            scheduleReconnect(3000);
+          } catch {
+            // Ignore.
+          }
+        });
+        events.addEventListener("recycling", () => {
+          els.livePill.textContent = "SSE reconnecting";
+          els.livePill.className = "pill stale";
+        });
+        events.addEventListener("stopped", (ev) => {
           state.halted = true;
-          els.livePill.textContent = "Server halted";
-          els.livePill.className = "pill fail";
-          const restartCmd = payload.restartCommand || "android-design-preview open <file>";
+          if (eventSource === events) {
+            events.close();
+            eventSource = null;
+          }
+          els.livePill.textContent = "Server stopped (reconnecting)";
+          els.livePill.className = state.board ? "pill stale" : "pill fail";
+          let reason = "";
+          try {
+            const payload = JSON.parse(ev.data);
+            if (payload.reason === "idle_timeout") reason = " after idle timeout";
+          } catch {
+            // Ignore malformed payload.
+          }
           els.haltedBanner.textContent =
-            "Server stopped after timeout (" + (payload.scope || "render") + "). Restart with: " + restartCmd;
+            "Server stopped" + reason + ". Waiting to reconnect (or run: android-design-preview open <file>)";
           els.haltedBanner.classList.remove("hidden");
-        } catch {
-          // Ignore.
+          scheduleReconnect(3000);
+        });
+      }
+
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible") reconnectNow();
+      });
+      window.addEventListener("online", () => reconnectNow());
+      window.addEventListener("pagehide", () => {
+        pageClosing = true;
+        if (reconnectTimer !== null) {
+          clearTimeout(reconnectTimer);
+          reconnectTimer = null;
+        }
+        if (eventSource) {
+          eventSource.close();
+          eventSource = null;
         }
       });
-      events.addEventListener("recycling", () => {
-        els.livePill.textContent = "SSE reconnecting";
-        els.livePill.className = "pill stale";
-      });
-      events.addEventListener("stopped", (ev) => {
-        state.halted = true;
-        events.close();
-        els.livePill.textContent = "Server stopped";
-        els.livePill.className = "pill fail";
-        let reason = "";
-        try {
-          const payload = JSON.parse(ev.data);
-          if (payload.reason === "idle_timeout") reason = " after idle timeout";
-        } catch {
-          // Ignore malformed payload.
-        }
-        els.haltedBanner.textContent =
-          "Server stopped" + reason + ". Restart with: android-design-preview open <file>";
-        els.haltedBanner.classList.remove("hidden");
-      });
+
+      await fetchBoard();
+      connectEvents();
     }
 
     init();
