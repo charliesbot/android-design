@@ -192,4 +192,54 @@ class WorkerPipeCodecTest {
     val negBatchBundle = pipe { out -> out.writeInt(-3) }
     assertFailsWith<EOFException> { WorkerPipeCodec.readRenderBatchRequest(negBatchBundle) }
   }
+
+  @Test
+  fun `COMPILE_AND_PRELOAD request and response round-trip with and without class bundle`() {
+    val req =
+      WorkerCompileRequest(
+        classHash = "hash-123",
+        fileName = "Sample.kt",
+        sourceText = "fun Sample() {}",
+        skipGuards = false,
+      )
+    val okResp =
+      WorkerCompileResponse(
+        ok = true,
+        classHash = "hash-123",
+        entryClass = "SampleKt",
+        compileMs = 250L,
+        boardMeta =
+          BoardMeta(
+            surface = "phone",
+            boardName = "Sample",
+            directions = emptyList(),
+            views = listOf(Views.Compact),
+          ),
+      )
+    val errResp =
+      WorkerCompileResponse(
+        ok = false,
+        classHash = "hash-123",
+        compileMs = 15L,
+        errors = listOf(ValidationError("Sample.kt:1:1", "syntax error")),
+      )
+    val bundle = byteArrayOf(7, 8, 9)
+
+    val inp = pipe { out ->
+      WorkerPipeCodec.writeCompileAndPreloadRequest(out, req)
+      WorkerPipeCodec.writeCompileAndPreloadResponse(out, okResp, bundle)
+      WorkerPipeCodec.writeCompileAndPreloadResponse(out, errResp, null)
+    }
+
+    assertEquals(WorkerPipeOp.COMPILE_AND_PRELOAD, WorkerPipeCodec.readOpOrNull(inp))
+    assertEquals(req, WorkerPipeCodec.readCompileAndPreloadRequest(inp))
+
+    val okResult = WorkerPipeCodec.readCompileAndPreloadResponse(inp)
+    assertEquals(okResp, okResult.response)
+    assertContentEquals(bundle, okResult.classBundle)
+
+    val errResult = WorkerPipeCodec.readCompileAndPreloadResponse(inp)
+    assertEquals(errResp, errResult.response)
+    assertNull(errResult.classBundle)
+  }
 }

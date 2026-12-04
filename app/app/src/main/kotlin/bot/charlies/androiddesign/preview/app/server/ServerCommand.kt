@@ -16,7 +16,8 @@ class ServerCommand : Command {
   override val name = "server"
   override val usage =
     "server --repo <dir> [--preferred-port <port>] [--view-token <token>] " +
-      "[--idle-timeout-ms <ms>] [--max-compiles <n>] [--runtime-hash <hash>]"
+      "[--idle-timeout-ms <ms>] [--engine-idle-timeout-ms <ms>] [--max-compiles <n>] " +
+      "[--runtime-hash <hash>]"
 
   override fun run(args: List<String>, out: PrintStream, err: PrintStream): Int {
     val parsed =
@@ -27,6 +28,7 @@ class ServerCommand : Command {
           "--preferred-port",
           "--view-token",
           "--idle-timeout-ms",
+          "--engine-idle-timeout-ms",
           "--max-compiles",
           "--runtime-hash",
         ),
@@ -43,6 +45,10 @@ class ServerCommand : Command {
       parsed.flags["--idle-timeout-ms"]?.toLongOrNull()
         ?: System.getenv(IDLE_TIMEOUT_ENV)?.toLongOrNull()
         ?: PreviewHttpServer.DEFAULT_IDLE_TIMEOUT_MS
+    val engineIdleTimeoutMs =
+      parsed.flags["--engine-idle-timeout-ms"]?.toLongOrNull()
+        ?: System.getenv(ENGINE_IDLE_TIMEOUT_ENV)?.toLongOrNull()
+        ?: LayoutlibRenderWorker.DEFAULT_ENGINE_IDLE_TIMEOUT_MS
     val maxCompiles =
       parsed.flags["--max-compiles"]?.toIntOrNull()
         ?: System.getenv(MAX_COMPILES_ENV)?.toIntOrNull()
@@ -90,7 +96,8 @@ class ServerCommand : Command {
 
     out.println("startup: starting layoutlib render worker")
     out.flush()
-    val worker = LayoutlibRenderWorker(meta = meta, env = env)
+    val worker =
+      LayoutlibRenderWorker(meta = meta, env = env, engineIdleTimeoutMs = engineIdleTimeoutMs)
     runningWorker.set(worker)
     try {
       worker.prepare()
@@ -154,6 +161,7 @@ class ServerCommand : Command {
 
   companion object {
     const val IDLE_TIMEOUT_ENV = "ANDROID_DESIGN_IDLE_TIMEOUT_MS"
+    const val ENGINE_IDLE_TIMEOUT_ENV = "ANDROID_DESIGN_ENGINE_IDLE_TIMEOUT_MS"
     const val MAX_COMPILES_ENV = "ANDROID_DESIGN_MAX_COMPILES"
     const val COLD_BUDGET_ENV = "ANDROID_DESIGN_WATCHDOG_COLD_MS"
     const val WARM_BUDGET_ENV = "ANDROID_DESIGN_WATCHDOG_WARM_MS"

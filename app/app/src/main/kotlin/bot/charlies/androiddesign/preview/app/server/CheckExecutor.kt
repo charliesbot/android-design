@@ -23,6 +23,12 @@ class CheckExecutor(val worker: RenderWorker) : AutoCloseable {
   val name: String
     get() = worker.name
 
+  val isEngineWarm: Boolean
+    get() = worker.isEngineWarm
+
+  val isCompileCold: Boolean
+    get() = worker.isCompileCold
+
   fun prepare() = worker.prepare()
 
   fun abortActiveJob() = worker.abortActiveJob()

@@ -2,6 +2,7 @@ package bot.charlies.androiddesign.preview.app.server
 
 import bot.charlies.androiddesign.preview.app.cli.RenderEntry
 import bot.charlies.androiddesign.preview.app.cli.RenderReport
+import bot.charlies.androiddesign.preview.domain.bootstrap.BootstrapMeta
 import bot.charlies.androiddesign.preview.model.BoardSurface
 import bot.charlies.androiddesign.preview.model.Brightness
 import bot.charlies.androiddesign.preview.model.DirectionMeta
@@ -1434,5 +1435,156 @@ class PreviewHttpServerTest {
       )
     action()
     assertEquals(listOf("release", "halt"), events)
+  }
+
+  @Test
+  fun `engine idle reaper stops worker while server and open SSE stay alive`() {
+    val tmp = createTempDirectory("v6-engine-idle-")
+    val cache = tmp.resolve("cache")
+    val repo = tmp.resolve("repo").also { Files.createDirectories(it) }
+    val source = repo.resolve("board.explore.kt").also { Files.writeString(it, simpleBoard()) }
+    val javaBin = Path.of(System.getProperty("java.home"), "bin", "java").toString()
+    val testCp = System.getProperty("java.class.path")
+    val meta = BootstrapMeta.locate()
+    val worker =
+      LayoutlibRenderWorker(
+        meta = meta,
+        engineIdleTimeoutMs = 250L,
+        workerCommandFactory = {
+          listOf(javaBin, "-cp", testCp, FakeLayoutlibWorkerMain::class.java.name, "normal")
+        },
+      )
+    val serverExited = CountDownLatch(1)
+    val server =
+      PreviewHttpServer(
+        repoRoot = repo,
+        cacheRoot = cache,
+        preferredPort = 0,
+        idleTimeoutMs = 30_000L,
+        worker = worker,
+        onProcessExit = { serverExited.countDown() },
+        enableFileWatcher = false,
+      )
+    val sseExec = Executors.newSingleThreadExecutor()
+    var sseConn: HttpURLConnection? = null
+    try {
+      val rec = server.start()
+      val checkBody =
+        PreviewJson.compact.encodeToString(
+          CheckRequest.serializer(),
+          CheckRequest(path = source.toString(), direction = "Main", view = "compact"),
+        )
+      val (checkStatus, checkResp) =
+        httpRequest(
+          rec.port,
+          "POST",
+          "/api/check",
+          headers = mapOf("X-Client-Secret" to rec.clientSecret),
+          body = checkBody,
+        )
+      assertEquals(200, checkStatus, checkResp)
+
+      val (warmCode, warmStatusJson) =
+        httpRequest(
+          rec.port,
+          "GET",
+          "/api/status",
+          headers = mapOf("X-Client-Secret" to rec.clientSecret),
+        )
+      assertEquals(200, warmCode, warmStatusJson)
+      val warmStatus =
+        PreviewJson.compact.decodeFromString(StatusResponse.serializer(), warmStatusJson)
+      assertTrue(warmStatus.engineWarm)
+      assertTrue(warmStatus.compileWarm)
+      assertNotNull(worker.currentWorkerPid())
+
+      // Hold an open SSE browser stream while the Engine idles out.
+      val sseConnected = CountDownLatch(1)
+      val sseEnded = AtomicBoolean(false)
+      sseConn =
+        (URI("http://127.0.0.1:${rec.port}/api/events?view=${rec.viewToken}")
+            .toURL()
+            .openConnection() as HttpURLConnection)
+          .apply {
+            connectTimeout = 2_000
+            readTimeout = 10_000
+          }
+      val activeSseConn = sseConn
+      sseExec.submit {
+        try {
+          activeSseConn.inputStream.bufferedReader(Charsets.UTF_8).use { reader ->
+            var line = reader.readLine()
+            while (line != null) {
+              if (line.startsWith("event:")) {
+                sseConnected.countDown()
+              }
+              line = reader.readLine()
+            }
+          }
+        } catch (_: IOException) {} finally {
+          sseEnded.set(true)
+        }
+      }
+      assertTrue(sseConnected.await(3, TimeUnit.SECONDS), "SSE stream failed to connect")
+
+      // Wait for Engine idle reaper without dropping the HTTP server or open SSE tab.
+      val deadline = System.currentTimeMillis() + 5_000L
+      while (worker.currentWorkerPid() != null && System.currentTimeMillis() < deadline) {
+        Thread.sleep(50L)
+      }
+      assertNull(worker.currentWorkerPid(), "Engine worker must be reaped after idle timeout")
+      assertFalse(serverExited.await(100, TimeUnit.MILLISECONDS), "HTTP server must stay alive")
+      assertFalse(sseEnded.get(), "Open SSE stream must stay connected after Engine idle reap")
+
+      val (coldCode, coldStatusJson) =
+        httpRequest(
+          rec.port,
+          "GET",
+          "/api/status",
+          headers = mapOf("X-Client-Secret" to rec.clientSecret),
+        )
+      assertEquals(200, coldCode, coldStatusJson)
+      val coldStatus =
+        PreviewJson.compact.decodeFromString(StatusResponse.serializer(), coldStatusJson)
+      assertTrue(coldStatus.running)
+      assertFalse(coldStatus.engineWarm)
+      assertFalse(coldStatus.compileWarm)
+
+      // Cached board render stays 200 without waking the Engine worker.
+      val (cachedRenderStatus, cachedRenderBody) =
+        httpRequest(
+          rec.port,
+          "POST",
+          "/api/board/render?view=${rec.viewToken}",
+          headers = mapOf("Origin" to "http://127.0.0.1:${rec.port}"),
+          body = """{"direction":"Main","screen":"home","view":"compact"}""",
+        )
+      assertEquals(200, cachedRenderStatus, cachedRenderBody)
+      val cachedRendered =
+        PreviewJson.compact.decodeFromString(BoardRenderResponse.serializer(), cachedRenderBody)
+      assertFalse(cachedRendered.pngBase64.isNullOrBlank(), "Expected cached PNG base64")
+      assertNull(worker.currentWorkerPid(), "Cached render must not wake Engine worker")
+
+      // Uncached override render wakes a fresh Engine worker and returns PNG bytes.
+      val (renderStatus, renderBody) =
+        httpRequest(
+          rec.port,
+          "POST",
+          "/api/board/render?view=${rec.viewToken}",
+          headers = mapOf("Origin" to "http://127.0.0.1:${rec.port}"),
+          body = """{"direction":"Main","screen":"home","view":"compact","seed":"#123456"}""",
+        )
+      assertEquals(200, renderStatus, renderBody)
+      val rendered =
+        PreviewJson.compact.decodeFromString(BoardRenderResponse.serializer(), renderBody)
+      assertFalse(rendered.pngBase64.isNullOrBlank(), "Expected PNG base64 on woken worker")
+      assertNotNull(worker.currentWorkerPid(), "Uncached render must wake a fresh Engine worker")
+    } finally {
+      runCatching { sseConn?.disconnect() }
+      sseExec.shutdownNow()
+      server.stop()
+      worker.close()
+      tmp.toFile().deleteRecursively()
+    }
   }
 }

@@ -144,6 +144,14 @@ data class SingleRenderRequest(
 interface RenderWorker : AutoCloseable {
   val name: String
 
+  /** True when an underlying render/compile engine process is currently warm and alive. */
+  val isEngineWarm: Boolean
+    get() = true
+
+  /** True when the next compile is expected to pay cold JIT/compiler initialization costs. */
+  val isCompileCold: Boolean
+    get() = false
+
   /**
    * Brings the worker to a warm state before a job starts. [RenderQueue] calls this outside the job
    * watchdog so a cold start (or restart after watchdog kill) is not charged to a job budget.

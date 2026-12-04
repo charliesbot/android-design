@@ -6,6 +6,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import app.cash.paparazzi.DeviceConfig
 import app.cash.paparazzi.PaparazziSdk
+import bot.charlies.androiddesign.preview.compiler.ExplorationKotlinCompiler
 import bot.charlies.androiddesign.preview.domain.bootstrap.BootstrapMeta
 import bot.charlies.androiddesign.preview.domain.sandbox.SandboxClassLoader
 import bot.charlies.androiddesign.preview.feature.preview.sandbox.ComposeBoardRenderer
@@ -16,6 +17,8 @@ import bot.charlies.androiddesign.preview.model.Views
 import bot.charlies.androiddesign.preview.model.WorkerAckResponse
 import bot.charlies.androiddesign.preview.model.WorkerBatchRequest
 import bot.charlies.androiddesign.preview.model.WorkerBatchResponse
+import bot.charlies.androiddesign.preview.model.WorkerCompileRequest
+import bot.charlies.androiddesign.preview.model.WorkerCompileResponse
 import bot.charlies.androiddesign.preview.model.WorkerMemoryStats
 import bot.charlies.androiddesign.preview.model.WorkerPingResponse
 import bot.charlies.androiddesign.preview.model.WorkerPipeCodec
@@ -31,12 +34,13 @@ import java.io.BufferedOutputStream
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.nio.file.Path
+import java.security.MessageDigest
 import kotlin.system.exitProcess
 import kotlinx.coroutines.runBlocking
 
 private const val MAX_CACHED_BOARDS = 4
 private const val RECYCLE_RELOAD_LIMIT = 200
-private const val RECYCLE_HEAP_BYTES = 768L * 1024L * 1024L
+private const val RECYCLE_HEAP_BYTES = 1280L * 1024L * 1024L
 private const val NANOS_PER_MS = 1_000_000.0
 
 fun main(args: Array<String>) {
@@ -58,7 +62,7 @@ fun main(args: Array<String>) {
   }
 
   try {
-    val worker = LayoutlibWorkerSession(sdk)
+    val worker = LayoutlibWorkerSession(sdk, meta)
     val inp = DataInputStream(BufferedInputStream(System.`in`, 65536))
     val out = DataOutputStream(BufferedOutputStream(protocolOut, 65536))
     worker.serve(inp, out)
@@ -132,7 +136,10 @@ private fun runSelfTest(sdk: PaparazziSdk): Int {
   }
 }
 
-internal class LayoutlibWorkerSession(private val sdk: PaparazziSdk) {
+internal class LayoutlibWorkerSession(
+  private val sdk: PaparazziSdk,
+  private val meta: BootstrapMeta,
+) {
   private val boardRenderer = ComposeBoardRenderer(LayoutlibBoardRenderHost(sdk))
 
   private data class LoadedBoard(val loader: SandboxClassLoader, val board: ExplorationBoard)
@@ -172,11 +179,66 @@ internal class LayoutlibWorkerSession(private val sdk: PaparazziSdk) {
             executeBatch(wireReq.classBundle, wireReq.entryClass, wireReq.request)
           WorkerPipeCodec.writeRenderBatchResponse(out, resp, frames)
         }
+        WorkerPipeOp.COMPILE_AND_PRELOAD -> {
+          val req = WorkerPipeCodec.readCompileAndPreloadRequest(inp)
+          val (resp, bundle) = executeCompileAndPreload(req)
+          WorkerPipeCodec.writeCompileAndPreloadResponse(out, resp, bundle)
+        }
         else -> {
           WorkerPipeCodec.writeAck(
             out,
             WorkerAckResponse(ok = false, error = "unknown op $op"),
           )
+        }
+      }
+    }
+  }
+
+  private fun executeCompileAndPreload(
+    req: WorkerCompileRequest,
+  ): Pair<WorkerCompileResponse, ByteArray?> {
+    return when (
+      val classesOutcome =
+        ExplorationKotlinCompiler.compileSourceToClasses(
+          fileName = req.fileName,
+          sourceText = req.sourceText,
+          meta = meta,
+          skipGuards = req.skipGuards,
+        )
+    ) {
+      is ExplorationKotlinCompiler.ClassesOutcome.Failed ->
+        WorkerCompileResponse(
+          ok = false,
+          classHash = req.classHash,
+          compileMs = classesOutcome.compileMs,
+          errors = classesOutcome.errors,
+        ) to null
+      is ExplorationKotlinCompiler.ClassesOutcome.Ready -> {
+        val bundle = ClassBundleCodec.encode(classesOutcome.classBytes)
+        val resolvedHash = req.classHash.ifBlank { sha256Hex(bundle) }
+        try {
+          val board =
+            synchronized(boardCache) {
+              boardCache[resolvedHash]?.board
+                ?: loadBoard(resolvedHash, classesOutcome.entryClass, bundle).board
+            }
+          WorkerCompileResponse(
+            ok = true,
+            classHash = resolvedHash,
+            entryClass = classesOutcome.entryClass,
+            compileMs = classesOutcome.compileMs,
+            boardMeta = ComposeBoardRenderer.buildBoardMeta(board),
+            boardTheme = ComposeBoardRenderer.boardThemeOverride(board),
+          ) to bundle
+        } catch (t: Throwable) {
+          t.printStackTrace(System.err)
+          WorkerCompileResponse(
+            ok = false,
+            classHash = resolvedHash,
+            entryClass = classesOutcome.entryClass,
+            compileMs = classesOutcome.compileMs,
+            error = "${t::class.java.name}: ${t.message}",
+          ) to null
         }
       }
     }
@@ -381,4 +443,7 @@ internal class LayoutlibWorkerSession(private val sdk: PaparazziSdk) {
 
   private fun shouldRecycle(reloads: Int, mem: WorkerMemoryStats): Boolean =
     reloads >= RECYCLE_RELOAD_LIMIT || mem.javaHeapUsedBytes > RECYCLE_HEAP_BYTES
+
+  private fun sha256Hex(bytes: ByteArray): String =
+    MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
 }

@@ -237,6 +237,8 @@ internal class PreviewSessionCoordinator(
       deviceSerial = liveSessionHost.deviceSerial,
       adbForwardPort = liveSessionHost.adbForwardPort,
       activeRepos = repos.values.map { it.repoRoot.toString() }.sorted(),
+      engineWarm = executor.isEngineWarm,
+      compileWarm = !executor.isCompileCold,
     )
   }
 

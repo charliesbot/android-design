@@ -3,11 +3,8 @@ package bot.charlies.androiddesign.preview.app.android
 import bot.charlies.androiddesign.preview.app.cli.DesignMdLoader
 import bot.charlies.androiddesign.preview.app.server.ContentHasher
 import bot.charlies.androiddesign.preview.domain.bootstrap.BootstrapMeta
-import bot.charlies.androiddesign.preview.domain.sandbox.BytecodeGuard
-import bot.charlies.androiddesign.preview.domain.sandbox.SourceTokenLinter
 import bot.charlies.androiddesign.preview.model.ThemeOverride
 import bot.charlies.androiddesign.preview.model.ValidationError
-import java.io.File
 import java.lang.reflect.Proxy
 import java.net.URLClassLoader
 import java.nio.ByteBuffer
@@ -16,46 +13,15 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.Paths
 import java.util.concurrent.ConcurrentHashMap
-import org.jetbrains.kotlin.cli.common.ExitCode as KotlinExitCode
-import org.jetbrains.kotlin.cli.common.messages.CompilerMessageSeverity
-import org.jetbrains.kotlin.cli.common.messages.CompilerMessageSourceLocation
-import org.jetbrains.kotlin.cli.common.messages.MessageCollector
-import org.jetbrains.kotlin.cli.jvm.K2JVMCompiler
-import org.jetbrains.kotlin.config.Services
-
-data class CompiledAndroidExploration(
-  val sourcePath: Path,
-  val sourceFile: String,
-  val sourceText: String,
-  val designPath: Path?,
-  val designTheme: ThemeOverride?,
-  val entryClass: String,
-  val classBytes: Map<String, ByteArray>,
-  val dexBytes: ByteArray,
-  val dexHash: String,
-  val assetMap: Map<String, String>,
-  val assetBlobs: Map<String, ByteArray>,
-  val compileMs: Long,
-)
-
-sealed interface AndroidCompileOutcome {
-  data class Success(val compiled: CompiledAndroidExploration) : AndroidCompileOutcome
-
-  data class Failed(
-    val errors: List<ValidationError>,
-    val compileMs: Long,
-    val designPath: Path? = null,
-    val designTheme: ThemeOverride? = null,
-  ) : AndroidCompileOutcome
-}
 
 /**
- * In-process Kotlin + Compose + R8 D8 compiler targeting Android (`minApi = 34`) behind
- * [SourceTokenLinter] and [BytecodeGuard].
+ * Host-side preparation (design loading, UTF-8 decoding, asset collection/confinement) and
+ * on-demand R8 D8 lowering (`minApi = 34`) for opt-in live mode.
+ *
+ * Kotlin + Compose compilation runs out-of-process in the Engine worker via `:compiler`.
  */
 object AndroidExplorationCompiler {
   private const val NANOS_PER_MS = 1_000_000L
-  private const val MIN_API_LEVEL = 34
   private const val MAX_ASSET_WALK_DEPTH = 4
   private const val MAX_ASSET_FILE_BYTES = 16L * 1024L * 1024L
 
@@ -63,83 +29,37 @@ object AndroidExplorationCompiler {
 
   private data class D8Key(val androidJar: Path, val bundleJar: Path, val d8Jar: Path)
 
-  private val compiler = K2JVMCompiler()
-  private val compilerLock = Any()
   private val d8Sessions = ConcurrentHashMap<D8Key, D8Session>()
 
-  fun compile(
-    sourcePath: Path,
-    explicitDesign: Path?,
-    meta: BootstrapMeta,
-    snapshot: ContentHasher.Snapshot? = null,
-  ): AndroidCompileOutcome {
-    val started = System.nanoTime()
-    fun elapsedMs(): Long = (System.nanoTime() - started) / NANOS_PER_MS
-
-    val stage =
-      when (val outcome = compileClassStage(sourcePath, explicitDesign, meta, snapshot)) {
-        is ClassStageOutcome.Failed ->
-          return AndroidCompileOutcome.Failed(
-            errors = outcome.errors,
-            compileMs = elapsedMs(),
-            designPath = outcome.designPath,
-            designTheme = outcome.designTheme,
-          )
-        is ClassStageOutcome.Ready -> outcome.stage
-      }
-    val dexBytes =
-      when (val lowered = lowerToDex(stage.sourceFile, stage.classBytes, meta)) {
-        is DexLowering.Failed ->
-          return AndroidCompileOutcome.Failed(
-            errors = lowered.errors,
-            compileMs = elapsedMs(),
-            designPath = stage.designPath,
-            designTheme = stage.designTheme,
-          )
-        is DexLowering.Ready -> lowered.dexBytes
-      }
-    return AndroidCompileOutcome.Success(
-      CompiledAndroidExploration(
-        sourcePath = stage.sourcePath,
-        sourceFile = stage.sourceFile,
-        sourceText = stage.sourceText,
-        designPath = stage.designPath,
-        designTheme = stage.designTheme,
-        entryClass = stage.entryClass,
-        classBytes = stage.classBytes,
-        dexBytes = dexBytes,
-        dexHash = ContentHasher.sha256Hex(dexBytes),
-        assetMap = stage.assetMap,
-        assetBlobs = stage.assetBlobs,
-        compileMs = elapsedMs(),
-      ),
-    )
-  }
-
-  /** A compiled exploration before DEX lowering. */
-  data class ClassStage(
+  /** Source text, design tokens, and confined assets prepared by the Web Host for compilation. */
+  data class PreparedSource(
     val sourcePath: Path,
     val sourceFile: String,
     val sourceText: String,
     val designPath: Path?,
     val designTheme: ThemeOverride?,
-    val entryClass: String,
-    val classBytes: Map<String, ByteArray>,
     val assetMap: Map<String, String>,
     val assetBlobs: Map<String, ByteArray>,
-    val compileMs: Long,
+    val prepareMs: Long,
   )
 
-  /**
-   * Everything [compile] does except D8: design load, asset collection with its confinement errors,
-   * then lint, kotlinc with the Compose plugin, and [BytecodeGuard].
-   */
-  fun compileClassStage(
+  sealed interface PreparedSourceOutcome {
+    data class Ready(val prepared: PreparedSource) : PreparedSourceOutcome
+
+    data class Failed(
+      val errors: List<ValidationError>,
+      val prepareMs: Long,
+      val designPath: Path? = null,
+      val designTheme: ThemeOverride? = null,
+    ) : PreparedSourceOutcome
+  }
+
+  /** Reads/decodes source text, loads `DESIGN.md` tokens, and collects confined assets. */
+  fun prepareSource(
     sourcePath: Path,
     explicitDesign: Path?,
-    meta: BootstrapMeta,
     snapshot: ContentHasher.Snapshot? = null,
-  ): ClassStageOutcome {
+  ): PreparedSourceOutcome {
     val started = System.nanoTime()
     fun elapsedMs(): Long = (System.nanoTime() - started) / NANOS_PER_MS
 
@@ -147,14 +67,14 @@ object AndroidExplorationCompiler {
     val matchingSnapshot = snapshot?.takeIf { it.sourcePath == normalized }
     val preReadSource = matchingSnapshot?.sourceBytes
     if (preReadSource == null && !Files.isRegularFile(normalized)) {
-      return ClassStageOutcome.Failed(
+      return PreparedSourceOutcome.Failed(
         errors = listOf(ValidationError(normalized.toString(), "No such file: $normalized")),
-        compileMs = elapsedMs(),
+        prepareMs = elapsedMs(),
       )
     }
     val design = DesignMdLoader.load(normalized, explicitDesign)
     if (design.errors.isNotEmpty()) {
-      return ClassStageOutcome.Failed(design.errors, elapsedMs(), design.path, design.theme)
+      return PreparedSourceOutcome.Failed(design.errors, elapsedMs(), design.path, design.theme)
     }
     val sourceText =
       try {
@@ -164,7 +84,7 @@ object AndroidExplorationCompiler {
           Files.readString(normalized)
         }
       } catch (e: CharacterCodingException) {
-        return ClassStageOutcome.Failed(
+        return PreparedSourceOutcome.Failed(
           listOf(ValidationError(normalized.toString(), "File is not valid UTF-8: ${e.message}")),
           elapsedMs(),
           design.path,
@@ -175,162 +95,19 @@ object AndroidExplorationCompiler {
     val (assetMap, assetBlobs, assetErrors) =
       collectAssets(normalized.parent, fileName, sourceText, matchingSnapshot?.assets)
     if (assetErrors.isNotEmpty()) {
-      return ClassStageOutcome.Failed(assetErrors, elapsedMs(), design.path, design.theme)
+      return PreparedSourceOutcome.Failed(assetErrors, elapsedMs(), design.path, design.theme)
     }
-    return when (val classes = compileSourceToClasses(fileName, sourceText, meta)) {
-      is ClassesOutcome.Failed ->
-        ClassStageOutcome.Failed(classes.errors, elapsedMs(), design.path, design.theme)
-      is ClassesOutcome.Ready ->
-        ClassStageOutcome.Ready(
-          ClassStage(
-            sourcePath = normalized,
-            sourceFile = fileName,
-            sourceText = sourceText,
-            designPath = design.path,
-            designTheme = design.theme,
-            entryClass = classes.entryClass,
-            classBytes = classes.classBytes,
-            assetMap = assetMap,
-            assetBlobs = assetBlobs,
-            compileMs = elapsedMs(),
-          ),
-        )
-    }
-  }
-
-  sealed interface ClassStageOutcome {
-    data class Ready(val stage: ClassStage) : ClassStageOutcome
-
-    data class Failed(
-      val errors: List<ValidationError>,
-      val compileMs: Long,
-      val designPath: Path? = null,
-      val designTheme: ThemeOverride? = null,
-    ) : ClassStageOutcome
-  }
-
-  sealed interface ClassesOutcome {
-    data class Ready(
-      val entryClass: String,
-      val classBytes: Map<String, ByteArray>,
-      val compileMs: Long,
-    ) : ClassesOutcome
-
-    data class Failed(
-      val errors: List<ValidationError>,
-      val compileMs: Long,
-    ) : ClassesOutcome
-  }
-
-  sealed interface DexCompileOutcome {
-    data class Ready(
-      val entryClass: String,
-      val classBytes: Map<String, ByteArray>,
-      val dexBytes: ByteArray,
-      val dexHash: String,
-      val compileMs: Long,
-    ) : DexCompileOutcome
-
-    data class Failed(
-      val errors: List<ValidationError>,
-      val compileMs: Long,
-    ) : DexCompileOutcome
-  }
-
-  /** Lint, kotlinc with the Compose plugin, and [BytecodeGuard]; stops before D8. */
-  fun compileSourceToClasses(
-    fileName: String,
-    sourceText: String,
-    meta: BootstrapMeta,
-    skipGuards: Boolean = false,
-  ): ClassesOutcome {
-    val started = System.nanoTime()
-    fun elapsedMs(): Long = (System.nanoTime() - started) / NANOS_PER_MS
-
-    if (!skipGuards) {
-      val lintErrors = SourceTokenLinter.lint(fileName, sourceText)
-      if (lintErrors.isNotEmpty()) {
-        return ClassesOutcome.Failed(lintErrors, elapsedMs())
-      }
-    }
-
-    val workDir = Files.createTempDirectory("adp-android-compile-")
-    return try {
-      val srcDir = workDir.resolve("src").also { Files.createDirectories(it) }
-      val classesDir = workDir.resolve("classes").also { Files.createDirectories(it) }
-      val kotlinName = if (fileName.endsWith(".kt")) fileName else "$fileName.kt"
-      val tempSource = srcDir.resolve(kotlinName)
-      Files.writeString(tempSource, sourceText)
-
-      val collector = DiagnosticCollector(tempSource, fileName)
-      val exit =
-        synchronized(compilerLock) {
-          val args = buildCompilerArgs(tempSource, classesDir, meta)
-          compiler.exec(collector, Services.EMPTY, args)
-        }
-      if (exit != KotlinExitCode.OK || collector.errors.isNotEmpty()) {
-        val errors =
-          collector.errors.ifEmpty {
-            listOf(ValidationError(fileName, "Kotlin compilation failed ($exit)"))
-          }
-        return ClassesOutcome.Failed(errors, elapsedMs())
-      }
-
-      val classBytes = readClassFiles(classesDir)
-      if (classBytes.isEmpty()) {
-        return ClassesOutcome.Failed(
-          listOf(ValidationError(fileName, "Exploration produced no compiled classes")),
-          elapsedMs(),
-        )
-      }
-
-      if (!skipGuards) {
-        val siblings = classBytes.keys
-        val secErrors =
-          classBytes.entries.flatMap { (clsName, bytes) ->
-            BytecodeGuard.verify(clsName, bytes, siblings).map { msg ->
-              ValidationError(fileName, msg)
-            }
-          }
-        if (secErrors.isNotEmpty()) {
-          return ClassesOutcome.Failed(secErrors, elapsedMs())
-        }
-      }
-
-      val entryClass =
-        classBytes.keys.firstOrNull { it.endsWith("Kt") && !it.contains('$') }
-          ?: classBytes.keys.first()
-      ClassesOutcome.Ready(entryClass, classBytes, elapsedMs())
-    } finally {
-      workDir.toFile().deleteRecursively()
-    }
-  }
-
-  fun compileSourceToDex(
-    fileName: String,
-    sourceText: String,
-    meta: BootstrapMeta,
-    skipGuards: Boolean = false,
-  ): DexCompileOutcome {
-    val started = System.nanoTime()
-    fun elapsedMs(): Long = (System.nanoTime() - started) / NANOS_PER_MS
-
-    val classes =
-      when (val outcome = compileSourceToClasses(fileName, sourceText, meta, skipGuards)) {
-        is ClassesOutcome.Failed -> return DexCompileOutcome.Failed(outcome.errors, elapsedMs())
-        is ClassesOutcome.Ready -> outcome
-      }
-    val dexBytes =
-      when (val lowered = lowerToDex(fileName, classes.classBytes, meta)) {
-        is DexLowering.Failed -> return DexCompileOutcome.Failed(lowered.errors, elapsedMs())
-        is DexLowering.Ready -> lowered.dexBytes
-      }
-    return DexCompileOutcome.Ready(
-      entryClass = classes.entryClass,
-      classBytes = classes.classBytes,
-      dexBytes = dexBytes,
-      dexHash = ContentHasher.sha256Hex(dexBytes),
-      compileMs = elapsedMs(),
+    return PreparedSourceOutcome.Ready(
+      PreparedSource(
+        sourcePath = normalized,
+        sourceFile = fileName,
+        sourceText = sourceText,
+        designPath = design.path,
+        designTheme = design.theme,
+        assetMap = assetMap,
+        assetBlobs = assetBlobs,
+        prepareMs = elapsedMs(),
+      ),
     )
   }
 
@@ -507,80 +284,6 @@ object AndroidExplorationCompiler {
       }
     }
     return String(out)
-  }
-
-  private fun buildCompilerArgs(source: Path, classesDir: Path, meta: BootstrapMeta) =
-    compiler.createArguments().apply {
-      val cp =
-        listOf(meta.androidJar.toString(), meta.bundleJar.toString())
-          .joinToString(File.pathSeparator)
-      val cli =
-        arrayOf(
-          source.toString(),
-          "-d",
-          classesDir.toString(),
-          "-classpath",
-          cp,
-          "-jvm-target",
-          "17",
-          "-no-stdlib",
-          "-no-reflect",
-          "-opt-in=kotlin.RequiresOptIn",
-          "-opt-in=androidx.compose.material3.ExperimentalMaterial3Api",
-          "-opt-in=androidx.compose.material3.ExperimentalMaterial3ExpressiveApi",
-          "-opt-in=androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi",
-          "-opt-in=androidx.wear.compose.material3.ExperimentalWearMaterial3Api",
-          "-Xplugin=${meta.composeCompilerPluginJar}",
-          "-P",
-          "plugin:androidx.compose.compiler.plugins.kotlin:sourceInformation=true",
-        )
-      compiler.parseArguments(cli, this)
-    }
-
-  private fun readClassFiles(classesDir: Path): Map<String, ByteArray> {
-    val result = linkedMapOf<String, ByteArray>()
-    Files.walk(classesDir).use { paths ->
-      paths
-        .filter { Files.isRegularFile(it) && it.fileName.toString().endsWith(".class") }
-        .sorted()
-        .forEach { file ->
-          val relative = classesDir.relativize(file).toString().removeSuffix(".class")
-          val className = relative.replace(File.separatorChar, '.')
-          result[className] = Files.readAllBytes(file)
-        }
-    }
-    return result
-  }
-
-  private class DiagnosticCollector(
-    private val tempSource: Path,
-    private val displayName: String,
-  ) : MessageCollector {
-    val errors = mutableListOf<ValidationError>()
-
-    override fun clear() {
-      errors.clear()
-    }
-
-    override fun hasErrors(): Boolean = errors.isNotEmpty()
-
-    override fun report(
-      severity: CompilerMessageSeverity,
-      message: String,
-      location: CompilerMessageSourceLocation?,
-    ) {
-      if (!severity.isError) return
-      val where =
-        if (location == null) {
-          displayName
-        } else {
-          val file =
-            if (location.path == tempSource.toString()) displayName
-            else Paths.get(location.path).fileName.toString()
-          "$file:${location.line}:${location.column}"
-        }
-      errors += ValidationError(where, message)
-    }
   }
 }
 

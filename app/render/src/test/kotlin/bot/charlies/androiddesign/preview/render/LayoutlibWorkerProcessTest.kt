@@ -1,12 +1,14 @@
 package bot.charlies.androiddesign.preview.render
 
-import bot.charlies.androiddesign.preview.app.android.AndroidExplorationCompiler
+import bot.charlies.androiddesign.preview.compiler.ExplorationKotlinCompiler
 import bot.charlies.androiddesign.preview.domain.ViewCheck
 import bot.charlies.androiddesign.preview.domain.bootstrap.BootstrapMeta
 import bot.charlies.androiddesign.preview.model.BoardSurface
 import bot.charlies.androiddesign.preview.model.ClassBundleCodec
+import bot.charlies.androiddesign.preview.model.ThemeOverride
 import bot.charlies.androiddesign.preview.model.Views
 import bot.charlies.androiddesign.preview.model.WorkerBatchRequest
+import bot.charlies.androiddesign.preview.model.WorkerCompileRequest
 import bot.charlies.androiddesign.preview.model.WorkerPipeCodec
 import bot.charlies.androiddesign.preview.model.WorkerRenderTarget
 import java.io.BufferedInputStream
@@ -68,11 +70,30 @@ class LayoutlibWorkerProcessTest {
   private fun sha256(bytes: ByteArray): String =
     MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
 
-  private fun compileFile(sourcePath: Path): AndroidExplorationCompiler.ClassStage {
-    val outcome = AndroidExplorationCompiler.compileClassStage(sourcePath, null, meta)
-    return when (outcome) {
-      is AndroidExplorationCompiler.ClassStageOutcome.Ready -> outcome.stage
-      is AndroidExplorationCompiler.ClassStageOutcome.Failed ->
+  private data class CompiledStage(
+    val sourceFile: String,
+    val sourceText: String,
+    val designTheme: ThemeOverride?,
+    val entryClass: String,
+    val classBytes: Map<String, ByteArray>,
+  )
+
+  private fun compileFile(sourcePath: Path): CompiledStage {
+    val normalized = sourcePath.toAbsolutePath().normalize()
+    val sourceFile = normalized.fileName.toString()
+    val sourceText = Files.readString(normalized)
+    return when (
+      val outcome = ExplorationKotlinCompiler.compileSourceToClasses(sourceFile, sourceText, meta)
+    ) {
+      is ExplorationKotlinCompiler.ClassesOutcome.Ready ->
+        CompiledStage(
+          sourceFile = sourceFile,
+          sourceText = sourceText,
+          designTheme = null,
+          entryClass = outcome.entryClass,
+          classBytes = outcome.classBytes,
+        )
+      is ExplorationKotlinCompiler.ClassesOutcome.Failed ->
         error("Compile failed for $sourcePath: ${outcome.errors}")
     }
   }
@@ -185,7 +206,7 @@ class LayoutlibWorkerProcessTest {
     val recipesStage = compileFile(recipesPath)
 
     withWorker { inp, out, _ ->
-      fun renderAllErrors(path: Path, stage: AndroidExplorationCompiler.ClassStage): Set<String> {
+      fun renderAllErrors(path: Path, stage: CompiledStage): Set<String> {
         val bundle = ClassBundleCodec.encode(stage.classBytes)
         val hash = sha256(bundle)
         WorkerPipeCodec.writePreloadClassesRequest(out, hash, stage.entryClass, bundle)
@@ -521,6 +542,29 @@ class LayoutlibWorkerProcessTest {
     val asset = dir.resolve("assets/cover.png")
     Files.createDirectories(asset.parent)
     Files.write(asset, out.toByteArray())
+  }
+
+  @Test
+  fun `COMPILE_AND_PRELOAD compiles inside worker and returns class bundle and board metadata`() {
+    val fixturePath = repoRoot.resolve("evals/multiturn_fixture/design/proposal.explore.kt")
+    val sourceText = Files.readString(fixturePath)
+    withWorker { inp, out, _ ->
+      WorkerPipeCodec.writeCompileAndPreloadRequest(
+        out,
+        WorkerCompileRequest(
+          fileName = fixturePath.fileName.toString(),
+          sourceText = sourceText,
+        ),
+      )
+      val compiled = WorkerPipeCodec.readCompileAndPreloadResponse(inp)
+      assertTrue(compiled.response.ok, "COMPILE_AND_PRELOAD failed: ${compiled.response.error}")
+      assertTrue(compiled.response.classHash.isNotBlank())
+      assertTrue(compiled.response.entryClass.endsWith("Kt"))
+      val boardMeta = checkNotNull(compiled.response.boardMeta)
+      assertTrue(boardMeta.directions.isNotEmpty())
+      val bundle = checkNotNull(compiled.classBundle)
+      assertTrue(ClassBundleCodec.decode(bundle).isNotEmpty())
+    }
   }
 
   companion object {

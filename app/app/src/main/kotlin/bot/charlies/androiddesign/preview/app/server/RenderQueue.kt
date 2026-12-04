@@ -351,7 +351,7 @@ class RenderQueue(
               return
             }
             try {
-              val isCold = compileCounter.get() == 0
+              val isCold = compileCounter.get() == 0 || executor.isCompileCold
               val output =
                 runWithWatchdog(snapshot.contentHash, "compile", isCold, normRepo) {
                   executor.compile(snapshot)
@@ -466,7 +466,7 @@ class RenderQueue(
               runWithWatchdog(
                 contentHash = entry.contentHash,
                 scope = scope,
-                isCold = false,
+                isCold = !executor.isEngineWarm,
                 repoRoot = entry.repoRoot,
                 minBudgetMs = if (scoped) null else Watchdog.BATCH_BUDGET_MS,
               ) {
@@ -557,7 +557,7 @@ class RenderQueue(
               runWithWatchdog(
                 contentHash = entry.contentHash,
                 scope = "batch-report",
-                isCold = false,
+                isCold = !executor.isEngineWarm,
                 repoRoot = entry.repoRoot,
                 minBudgetMs = Watchdog.BATCH_BUDGET_MS,
               ) {
@@ -725,7 +725,7 @@ class RenderQueue(
               runWithWatchdog(
                 entry.contentHash,
                 "$scope:override",
-                isCold = false,
+                isCold = !executor.isEngineWarm,
                 entry.repoRoot,
               ) {
                 executor.renderSingle(
@@ -844,7 +844,12 @@ class RenderQueue(
       try {
         val scope = renderKey.scopeLabel()
         val artifact =
-          runWithWatchdog(contentHash, scope, isCold = false, repoRoot = entry.repoRoot) {
+          runWithWatchdog(
+            contentHash,
+            scope,
+            isCold = !executor.isEngineWarm,
+            repoRoot = entry.repoRoot,
+          ) {
             executor.renderSingle(
               entry = entry,
               request =

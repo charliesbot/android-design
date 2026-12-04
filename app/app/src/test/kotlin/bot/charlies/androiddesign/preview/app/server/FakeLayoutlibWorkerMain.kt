@@ -2,11 +2,13 @@ package bot.charlies.androiddesign.preview.app.server
 
 import bot.charlies.androiddesign.preview.model.BoardMeta
 import bot.charlies.androiddesign.preview.model.Brightness
+import bot.charlies.androiddesign.preview.model.ClassBundleCodec
 import bot.charlies.androiddesign.preview.model.Device
 import bot.charlies.androiddesign.preview.model.DirectionMeta
 import bot.charlies.androiddesign.preview.model.LayoutTree
 import bot.charlies.androiddesign.preview.model.Views
 import bot.charlies.androiddesign.preview.model.WorkerBatchResponse
+import bot.charlies.androiddesign.preview.model.WorkerCompileResponse
 import bot.charlies.androiddesign.preview.model.WorkerPingResponse
 import bot.charlies.androiddesign.preview.model.WorkerPipeCodec
 import bot.charlies.androiddesign.preview.model.WorkerPipeOp
@@ -93,6 +95,41 @@ object FakeLayoutlibWorkerMain {
                   views = listOf(Views.Compact),
                 ),
             ),
+          )
+        }
+        WorkerPipeOp.COMPILE_AND_PRELOAD -> {
+          val req = WorkerPipeCodec.readCompileAndPreloadRequest(inp)
+          if (mode == "hang-compile-until-killed" && markerDir != null) {
+            if (nextCounter("compile-spawn-count.txt") == 1) {
+              Thread.sleep(60_000L)
+            }
+          }
+          val hash = req.classHash.ifBlank { "fake-hash-${req.fileName.hashCode()}" }
+          val bundle = ClassBundleCodec.encode(mapOf("FakeKt" to byteArrayOf(0xCA.toByte())))
+          WorkerPipeCodec.writeCompileAndPreloadResponse(
+            out,
+            WorkerCompileResponse(
+              ok = true,
+              classHash = hash,
+              entryClass = "FakeKt",
+              compileMs = 5L,
+              boardMeta =
+                BoardMeta(
+                  surface = "phone",
+                  boardName = "Fake",
+                  directions =
+                    listOf(
+                      DirectionMeta(
+                        name = "Main",
+                        surface = "phone",
+                        startScreen = "home",
+                        screens = listOf("home"),
+                      ),
+                    ),
+                  views = listOf(Views.Compact),
+                ),
+            ),
+            bundle,
           )
         }
         WorkerPipeOp.RENDER_BATCH -> {

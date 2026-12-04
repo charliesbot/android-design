@@ -55,6 +55,8 @@ data class StatusResponse(
   val deviceSerial: String? = null,
   val adbForwardPort: Int? = null,
   val activeRepos: List<String> = emptyList(),
+  val engineWarm: Boolean = true,
+  val compileWarm: Boolean = true,
 )
 
 @Serializable
