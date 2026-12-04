@@ -285,6 +285,60 @@ class LayoutlibRenderWorkerTest {
   }
 
   @Test
+  fun `abortActiveJob kills hanging worker without deadlocking and next render recovers`(
+    @org.junit.jupiter.api.io.TempDir tmp: Path,
+  ) {
+    val src = tmp.resolve("Board.explore.kt").also { Files.writeString(it, "") }
+    val entry = fakeCompiledEntry(src)
+    LayoutlibRenderWorker(
+        meta = meta,
+        batchTimeoutMs = 30_000L,
+        workerCommandFactory = { fakeCommand("hang-until-killed", tmp) },
+      )
+      .use { worker ->
+        worker.prepare()
+        val firstPid = assertNotNull(worker.currentWorkerPid())
+        val target =
+          listOf(
+            WorkerRenderTarget("Main", "home", Views.Compact.name, includeFrame = true),
+          )
+        val aborted = java.util.concurrent.atomic.AtomicReference<Throwable?>(null)
+        val done = java.util.concurrent.CountDownLatch(1)
+        val renderThread = Thread {
+          try {
+            worker.renderTargets(entry, target, tmp)
+          } catch (t: Throwable) {
+            aborted.set(t)
+          } finally {
+            done.countDown()
+          }
+        }
+          .apply {
+            isDaemon = true
+            start()
+          }
+
+        // Wait briefly for the render call to enter the blocked IPC read, then abort from outside.
+        Thread.sleep(250L)
+        worker.abortActiveJob()
+        assertTrue(
+          done.await(5, TimeUnit.SECONDS),
+          "renderTargets must unblock promptly after abort",
+        )
+        renderThread.join(1_000L)
+        assertTrue(
+          aborted.get() is SandboxWatchdogException,
+          "Expected SandboxWatchdogException, got ${aborted.get()}",
+        )
+        assertFalse(ProcessHandle.of(firstPid).map { it.isAlive }.orElse(false))
+
+        val recovery = worker.renderTargets(entry, target, tmp)
+        assertTrue(recovery.ok, recovery.error)
+        assertNotNull(recovery.targets.single().frame)
+      }
+  }
+
+  @Test
   fun `recycleRecommended respawns worker between batches`(
     @org.junit.jupiter.api.io.TempDir tmp: Path,
   ) {

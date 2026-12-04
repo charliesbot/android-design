@@ -303,4 +303,58 @@ class DeadlineRecoveryTest {
         proc.destroyForcibly()
       }
     }
+
+  @Test
+  fun `detachCommand prefers perl setsid, falls back to setsid and nohup, and leaves Windows untouched`() {
+    val cmd = listOf("/usr/bin/java", "-version")
+    val withPerl =
+      PreviewClient.detachCommand(
+        cmd,
+        osName = "Mac OS X",
+        resolveExecutable = { name -> if (name == "perl") "/usr/bin/perl" else "/usr/bin/$name" },
+      )
+    assertEquals("/usr/bin/perl", withPerl.first())
+    assertTrue(withPerl.any { "setsid();" in it })
+    assertEquals(cmd, withPerl.takeLast(cmd.size))
+
+    val withSetsid =
+      PreviewClient.detachCommand(
+        cmd,
+        osName = "Linux",
+        resolveExecutable = { name -> if (name == "setsid") "/usr/bin/setsid" else null },
+      )
+    assertEquals(listOf("/usr/bin/setsid", "/usr/bin/java", "-version"), withSetsid)
+
+    val withNohup =
+      PreviewClient.detachCommand(
+        cmd,
+        osName = "Linux",
+        resolveExecutable = { name -> if (name == "nohup") "/usr/bin/nohup" else null },
+      )
+    assertEquals(listOf("/usr/bin/nohup", "/usr/bin/java", "-version"), withNohup)
+
+    val onWindows =
+      PreviewClient.detachCommand(
+        cmd,
+        osName = "Windows 11",
+        resolveExecutable = { "/usr/bin/$it" },
+      )
+    assertEquals(cmd, onWindows)
+  }
+
+  @Test
+  fun `detached child runs in its own process group and preserves PID and exit code`() {
+    val cmd = listOf("sh", "-c", "ps -o pid=,pgid= -p $$; exit 7")
+    val detached = PreviewClient.detachCommand(cmd)
+    val proc = ProcessBuilder(detached).redirectErrorStream(true).start()
+    val output = proc.inputStream.bufferedReader().readText().trim()
+    val exit = proc.waitFor()
+    assertEquals(7, exit, "Detached exec must preserve exit code, output=$output")
+    val parts = output.split(Regex("\\s+")).filter { it.isNotBlank() }
+    assertEquals(2, parts.size, "Expected pid and pgid, got: '$output'")
+    val childPid = parts[0].toLong()
+    val childPgid = parts[1].toLong()
+    assertEquals(proc.pid(), childPid, "Detached exec must preserve Process.pid()")
+    assertEquals(childPid, childPgid, "Detached child must lead its own process group")
+  }
 }

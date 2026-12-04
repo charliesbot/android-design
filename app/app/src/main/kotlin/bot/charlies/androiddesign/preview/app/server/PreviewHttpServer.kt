@@ -39,6 +39,9 @@ class PreviewHttpServer(
   onWatchdogHalt: () -> Unit = { Runtime.getRuntime().halt(1) },
   private val onProcessExit: (() -> Unit)? = null,
   enableFileWatcher: Boolean = true,
+  private val clockNanos: () -> Long = System::nanoTime,
+  private val sseHeartbeatIntervalMs: Long = DEFAULT_SSE_HEARTBEAT_MS,
+  watchdogRecoveryGraceMs: Long = Watchdog.DEFAULT_RECOVERY_GRACE_MS,
 ) {
   data class FocusTarget(
     val direction: String,
@@ -52,12 +55,13 @@ class PreviewHttpServer(
     val repoId: String?,
     val exchange: HttpExchange,
     val out: OutputStream,
+    val thread: Thread,
   )
 
   private val clientSecret: String = existingClientSecret ?: ServerPaths.randomToken()
   private val viewToken: String = existingViewToken ?: ServerPaths.randomToken()
   private val startedAt: Long = System.currentTimeMillis()
-  private val lastActivityMs = AtomicLong(startedAt)
+  private val lastActivityNanos = AtomicLong(clockNanos())
   private val closed = AtomicBoolean(false)
 
   private val sseClients = CopyOnWriteArrayList<SseClient>()
@@ -93,6 +97,8 @@ class PreviewHttpServer(
       onRecycleRequested = {
         housekeepExecutor.schedule({ stop(triggerExit = true) }, 50, TimeUnit.MILLISECONDS)
       },
+      watchdogRecoveryGraceMs = watchdogRecoveryGraceMs,
+      clockNanos = clockNanos,
     )
 
   val recordPath: Path
@@ -177,7 +183,8 @@ class PreviewHttpServer(
           if (
             !closed.get() &&
               coordinator.activeInFlightChecks == 0 &&
-              System.currentTimeMillis() - lastActivityMs.get() >= idleTimeoutMs
+              sseClients.isEmpty() &&
+              idleElapsedMs() >= idleTimeoutMs
           ) {
             broadcastSse(null, "stopped", """{"reason":"idle_timeout"}""")
             stop(triggerExit = true)
@@ -190,6 +197,12 @@ class PreviewHttpServer(
     }
     return rec
   }
+
+  private fun markActivity() {
+    lastActivityNanos.set(clockNanos())
+  }
+
+  private fun idleElapsedMs(): Long = (clockNanos() - lastActivityNanos.get()) / 1_000_000L
 
   private fun buildRecord(
     portValue: Int,
@@ -219,6 +232,7 @@ class PreviewHttpServer(
       } catch (_: Exception) {
         // Ignore close errors.
       }
+      client.thread.interrupt()
     }
     sseClients.clear()
     try {
@@ -240,7 +254,7 @@ class PreviewHttpServer(
   }
 
   private fun handleExchange(exchange: HttpExchange) {
-    lastActivityMs.set(System.currentTimeMillis())
+    markActivity()
     val host = exchange.requestHeaders.getFirst("Host")
     if (host != "127.0.0.1:$boundPort") {
       sendJson(
@@ -274,7 +288,7 @@ class PreviewHttpServer(
             is CheckOutcome.HttpError -> sendJson(exchange, outcome.status, outcome.error)
           }
         } finally {
-          lastActivityMs.set(System.currentTimeMillis())
+          markActivity()
         }
       }
       path == "/api/render" && method == "POST" -> {
@@ -283,7 +297,7 @@ class PreviewHttpServer(
         try {
           sendOutcome(exchange, RenderResponse.serializer(), coordinator.renderReport(req))
         } finally {
-          lastActivityMs.set(System.currentTimeMillis())
+          markActivity()
         }
       }
       path == "/api/tree" && method == "POST" -> {
@@ -421,7 +435,7 @@ class PreviewHttpServer(
     exchange.responseHeaders.set("X-Content-Type-Options", "nosniff")
     exchange.sendResponseHeaders(200, 0L)
     val out = exchange.responseBody
-    val client = SseClient(requestedRepoId, exchange, out)
+    val client = SseClient(requestedRepoId, exchange, out, Thread.currentThread())
     try {
       out.write(": connected\n\n".toByteArray(Charsets.UTF_8))
       coordinator.getBoardPayload(requestedRepoId)?.let { payload ->
@@ -430,10 +444,11 @@ class PreviewHttpServer(
       }
       out.flush()
       sseClients.add(client)
+      markActivity()
       coordinator.refreshOnSseSubscribe(requestedRepoId)
-      while (!closed.get()) {
+      while (!closed.get() && client in sseClients) {
         try {
-          Thread.sleep(20_000L)
+          Thread.sleep(sseHeartbeatIntervalMs)
           synchronized(out) {
             out.write(": heartbeat\n\n".toByteArray(Charsets.UTF_8))
             out.flush()
@@ -446,6 +461,7 @@ class PreviewHttpServer(
       }
     } finally {
       sseClients.remove(client)
+      markActivity()
       try {
         exchange.close()
       } catch (_: Exception) {
@@ -467,7 +483,13 @@ class PreviewHttpServer(
           client.out.flush()
         }
       } catch (_: Exception) {
-        sseClients.remove(client)
+        if (sseClients.remove(client)) {
+          runCatching { client.exchange.close() }
+          client.thread.interrupt()
+          if (sseClients.isEmpty()) {
+            markActivity()
+          }
+        }
       }
     }
   }
@@ -583,6 +605,7 @@ class PreviewHttpServer(
   companion object {
     const val MAX_COMPILES_BEFORE_RECYCLE = Int.MAX_VALUE
     const val DEFAULT_IDLE_TIMEOUT_MS = 15 * 60 * 1000L
+    const val DEFAULT_SSE_HEARTBEAT_MS = 20_000L
     private const val MAX_BODY_BYTES = 64 * 1024
     private const val REPLACEMENT_DRAIN_WAIT_MS = 450L
 

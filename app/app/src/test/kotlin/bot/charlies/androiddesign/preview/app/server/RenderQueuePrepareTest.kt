@@ -1,11 +1,15 @@
 package bot.charlies.androiddesign.preview.app.server
 
 import java.nio.file.Files
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 /**
@@ -58,6 +62,75 @@ class RenderQueuePrepareTest {
       queue.stop()
       watchdog.stop()
       root.toFile().deleteRecursively()
+    }
+  }
+
+  @Test
+  fun `render queue survives spurious interrupt while waiting and watchdog synchronizes end with onTimeout`() {
+    val root = createTempDirectory("queue-interrupt-")
+    val repo = root.resolve("repo").also { Files.createDirectories(it.resolve(".git")) }
+    val source = repo.resolve("design/proposal.explore.kt")
+    Files.createDirectories(source.parent)
+    Files.writeString(source, "val x = 1\n")
+
+    val executor = CheckExecutor(InMemoryRenderWorker(name = RuntimeIdentity.BACKEND_LAYOUTLIB))
+    val queue = RenderQueue(rendersRoot = root.resolve("renders"), executor = executor)
+    queue.start()
+    try {
+      val queueThread =
+        assertNotNull(
+          Thread.getAllStackTraces().keys.firstOrNull { it.name == "android-design-render-queue" },
+          "Expected active render queue thread",
+        )
+      queueThread.interrupt()
+      Thread.sleep(50L)
+      assertTrue(queueThread.isAlive, "Queue thread must survive interrupts while running")
+
+      val entry =
+        queue
+          .submitCompile(repo, ContentHasher.snapshot(source), QueuePriority.AGENT)
+          .get(5, TimeUnit.SECONDS)
+      assertTrue(entry.contentHash.isNotEmpty())
+    } finally {
+      queue.stop()
+      root.toFile().deleteRecursively()
+    }
+
+    val timeoutStarted = CountDownLatch(1)
+    val releaseTimeout = CountDownLatch(1)
+    val timeoutCalls = AtomicInteger(0)
+    val wd =
+      Watchdog(
+        coldBudgetMs = 50L,
+        warmBudgetMs = 50L,
+        pollIntervalMs = 10L,
+        onTimeout = {
+          timeoutCalls.incrementAndGet()
+          timeoutStarted.countDown()
+          releaseTimeout.await(2, TimeUnit.SECONDS)
+        },
+        onHalt = {},
+      )
+    wd.start()
+    try {
+      val job = wd.begin("h1", "compile", isCold = true)
+      assertTrue(timeoutStarted.await(2, TimeUnit.SECONDS))
+      val endDone = CountDownLatch(1)
+      Thread {
+        wd.end(job)
+        endDone.countDown()
+      }
+        .start()
+      assertFalse(
+        endDone.await(150, TimeUnit.MILLISECONDS),
+        "Watchdog.end must wait for in-flight onTimeout to complete before returning",
+      )
+      releaseTimeout.countDown()
+      assertTrue(endDone.await(2, TimeUnit.SECONDS))
+      assertEquals(1, timeoutCalls.get())
+    } finally {
+      releaseTimeout.countDown()
+      wd.stop()
     }
   }
 }

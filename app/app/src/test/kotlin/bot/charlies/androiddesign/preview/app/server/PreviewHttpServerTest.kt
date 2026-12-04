@@ -494,13 +494,14 @@ class PreviewHttpServerTest {
   }
 
   @Test
-  fun `watchdog records timeout to server record and subsequent check fast-fails until file changes`() {
+  fun `watchdog recovers from slow compile without halting server and clears timeout on edit`() {
     val tmp = createTempDirectory("v6-watchdog-")
     val cache = tmp.resolve("cache")
     val repo = tmp.resolve("repo").also { Files.createDirectories(it) }
     val source = repo.resolve("slow.explore.kt").also { Files.writeString(it, simpleBoard("Slow")) }
-    val haltedLatch = CountDownLatch(1)
+    val halted = AtomicBoolean(false)
     val releaseSlow = CountDownLatch(1)
+    val compileAttempt = AtomicInteger(0)
 
     val server =
       PreviewHttpServer(
@@ -509,13 +510,132 @@ class PreviewHttpServerTest {
         preferredPort = 0,
         coldBudgetMs = 200L,
         warmBudgetMs = 200L,
+        watchdogRecoveryGraceMs = 2_000L,
+        worker =
+          InMemoryRenderWorker(
+            name = RuntimeIdentity.BACKEND_LAYOUTLIB,
+            directions =
+              listOf(
+                DirectionMeta("Editorial", "phone", "home", listOf("home"), emptyList()),
+              ),
+            views = PhoneSurface.views,
+            onCompile = {
+              if (compileAttempt.incrementAndGet() == 1) {
+                try {
+                  releaseSlow.await(5, TimeUnit.SECONDS)
+                } catch (_: InterruptedException) {
+                  // Expected when watchdog aborts the timed-out job.
+                }
+              }
+            },
+            onAbortActiveJob = { releaseSlow.countDown() },
+          ),
+        onWatchdogHalt = { halted.set(true) },
+        enableFileWatcher = false,
+      )
+    try {
+      val rec = server.start()
+      val reqBody =
+        PreviewJson.compact.encodeToString(
+          CheckRequest.serializer(),
+          CheckRequest(path = source.toString(), direction = "Editorial", view = "compact"),
+        )
+      val (s1, b1) =
+        httpRequest(
+          rec.port,
+          "POST",
+          "/api/check",
+          headers = mapOf("X-Client-Secret" to rec.clientSecret),
+          body = reqBody,
+        )
+      assertEquals(200, s1, b1)
+      val r1 = PreviewJson.compact.decodeFromString(CheckResponse.serializer(), b1)
+      assertFalse(r1.ok)
+      assertEquals("timeout", r1.error)
+      assertFalse(halted.get(), "Recoverable watchdog timeout must not halt the HTTP server")
+
+      val (statusCode, _) =
+        httpRequest(
+          rec.port,
+          "GET",
+          "/api/status",
+          headers = mapOf("X-Client-Secret" to rec.clientSecret),
+        )
+      assertEquals(200, statusCode, "HTTP server must stay alive after recoverable timeout")
+
+      val updatedRecord = assertNotNull(ServerPaths.readRecord(server.recordPath))
+      assertTrue(updatedRecord.timeouts.isNotEmpty(), "timeout must be recorded in server record")
+      assertNull(updatedRecord.haltedAt, "recoverable timeout must not set haltedAt")
+
+      // Next check for the exact same content hash fast-fails with error="timeout".
+      val (s2, b2) =
+        httpRequest(
+          rec.port,
+          "POST",
+          "/api/check",
+          headers = mapOf("X-Client-Secret" to rec.clientSecret),
+          body = reqBody,
+        )
+      assertEquals(200, s2)
+      val r2 = PreviewJson.compact.decodeFromString(CheckResponse.serializer(), b2)
+      assertFalse(r2.ok)
+      assertEquals("timeout", r2.error)
+
+      // Editing the file clears the timeout and succeeds on the same HTTP server.
+      Files.writeString(source, simpleBoard("Recovered"))
+      val (s3, b3) =
+        httpRequest(
+          rec.port,
+          "POST",
+          "/api/check",
+          headers = mapOf("X-Client-Secret" to rec.clientSecret),
+          body = reqBody,
+        )
+      assertEquals(200, s3, b3)
+      val r3 = PreviewJson.compact.decodeFromString(CheckResponse.serializer(), b3)
+      assertTrue(r3.ok && r3.pass, "Edited file should recover on the same server: $b3")
+    } finally {
+      releaseSlow.countDown()
+      server.stop()
+      tmp.toFile().deleteRecursively()
+    }
+  }
+
+  @Test
+  fun `watchdog invokes onWatchdogHalt only when job remains wedged past recovery grace`() {
+    val tmp = createTempDirectory("v6-watchdog-halt-")
+    val cache = tmp.resolve("cache")
+    val repo = tmp.resolve("repo").also { Files.createDirectories(it) }
+    val source =
+      repo.resolve("wedged.explore.kt").also { Files.writeString(it, simpleBoard("Wedge")) }
+    val haltedLatch = CountDownLatch(1)
+    val releaseWedge = CountDownLatch(1)
+
+    val server =
+      PreviewHttpServer(
+        repoRoot = repo,
+        cacheRoot = cache,
+        preferredPort = 0,
+        coldBudgetMs = 150L,
+        warmBudgetMs = 150L,
+        watchdogRecoveryGraceMs = 250L,
         worker =
           fakeWorker(
-            onCompile = { releaseSlow.await(3, TimeUnit.SECONDS) },
+            onCompile = {
+              // Ignore Thread.interrupt() to simulate an uninterruptible in-JVM hang.
+              val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+              while (releaseWedge.count > 0 && System.nanoTime() < deadline) {
+                try {
+                  releaseWedge.await(100, TimeUnit.MILLISECONDS)
+                } catch (_: InterruptedException) {
+                  // Intentionally swallowed to test recoveryGraceMs escalation.
+                }
+              }
+            },
           ),
         onWatchdogHalt = {
           haltedLatch.countDown()
-          releaseSlow.countDown()
+          releaseWedge.countDown()
         },
         enableFileWatcher = false,
       )
@@ -533,26 +653,14 @@ class PreviewHttpServerTest {
         headers = mapOf("X-Client-Secret" to rec.clientSecret),
         body = reqBody,
       )
-      assertTrue(haltedLatch.await(5, TimeUnit.SECONDS), "watchdog must fire on slow compile")
-
+      assertTrue(
+        haltedLatch.await(5, TimeUnit.SECONDS),
+        "watchdog must escalate to onWatchdogHalt when job ignores abort past grace",
+      )
       val updatedRecord = assertNotNull(ServerPaths.readRecord(server.recordPath))
-      assertTrue(updatedRecord.timeouts.isNotEmpty(), "timeout must be recorded in server record")
       assertNotNull(updatedRecord.haltedAt)
-
-      // Next check for the exact same content hash fast-fails with error="timeout".
-      val (s2, b2) =
-        httpRequest(
-          rec.port,
-          "POST",
-          "/api/check",
-          headers = mapOf("X-Client-Secret" to rec.clientSecret),
-          body = reqBody,
-        )
-      assertEquals(200, s2)
-      val r2 = PreviewJson.compact.decodeFromString(CheckResponse.serializer(), b2)
-      assertFalse(r2.ok)
-      assertEquals("timeout", r2.error)
     } finally {
+      releaseWedge.countDown()
       server.stop()
       tmp.toFile().deleteRecursively()
     }
@@ -1164,7 +1272,7 @@ class PreviewHttpServerTest {
   }
 
   @Test
-  fun `idle timeout stops server even with an open SSE client and broadcasts stopped event`() {
+  fun `idle timeout stays paused while SSE client is connected and stops after disconnect`() {
     val tmp = createTempDirectory("v6-idle-sse-")
     val cache = tmp.resolve("cache")
     val repo = tmp.resolve("repo").also { Files.createDirectories(it.resolve(".git")) }
@@ -1174,7 +1282,8 @@ class PreviewHttpServerTest {
         repoRoot = repo,
         cacheRoot = cache,
         preferredPort = 0,
-        idleTimeoutMs = 300L,
+        idleTimeoutMs = 250L,
+        sseHeartbeatIntervalMs = 50L,
         worker = fakeWorker(),
         onProcessExit = { exited.countDown() },
         enableFileWatcher = false,
@@ -1182,7 +1291,6 @@ class PreviewHttpServerTest {
     val sseExec = Executors.newSingleThreadExecutor()
     try {
       val rec = server.start()
-      val sseEvents = CopyOnWriteArrayList<String>()
       val sseConnected = CountDownLatch(1)
       val sseConn =
         URI("http://127.0.0.1:${rec.port}/api/events?view=${rec.viewToken}")
@@ -1196,25 +1304,61 @@ class PreviewHttpServerTest {
             var line = reader.readLine()
             while (line != null) {
               if (line.startsWith(": connected")) sseConnected.countDown()
-              sseEvents += line
               line = reader.readLine()
             }
           }
         } catch (_: Exception) {
-          // Stream closed on server shutdown.
+          // Stream closed on disconnect or server shutdown.
         }
       }
       assertTrue(sseConnected.await(2, TimeUnit.SECONDS), "SSE client must connect")
+      assertFalse(
+        exited.await(600, TimeUnit.MILLISECONDS),
+        "idle timeout must NOT stop server while an SSE tab is open",
+      )
+
+      sseConn.disconnect()
       assertTrue(
         exited.await(3, TimeUnit.SECONDS),
-        "idle timeout must stop server even while an SSE tab is open",
+        "idle timeout must fire after the last SSE client disconnects",
       )
-      val joined = sseEvents.joinToString("\n")
-      assertTrue("event: stopped" in joined, "expected stopped SSE event before shutdown: $joined")
-      assertTrue("idle_timeout" in joined, "expected idle_timeout reason in SSE event: $joined")
-      sseConn.disconnect()
     } finally {
       sseExec.shutdownNow()
+      server.stop()
+      tmp.toFile().deleteRecursively()
+    }
+  }
+
+  @Test
+  fun `idle timeout tracks monotonic clock rather than wall clock`() {
+    val tmp = createTempDirectory("v6-idle-monotonic-")
+    val cache = tmp.resolve("cache")
+    val repo = tmp.resolve("repo").also { Files.createDirectories(it.resolve(".git")) }
+    val monotonicNanos = java.util.concurrent.atomic.AtomicLong(1_000_000_000L)
+    val exited = CountDownLatch(1)
+    val server =
+      PreviewHttpServer(
+        repoRoot = repo,
+        cacheRoot = cache,
+        preferredPort = 0,
+        idleTimeoutMs = 400L,
+        clockNanos = { monotonicNanos.get() },
+        worker = fakeWorker(),
+        onProcessExit = { exited.countDown() },
+        enableFileWatcher = false,
+      )
+    try {
+      server.start()
+      assertFalse(
+        exited.await(600, TimeUnit.MILLISECONDS),
+        "idle timeout must not fire until monotonic clock advances",
+      )
+      monotonicNanos.addAndGet(500_000_000L)
+      assertTrue(
+        exited.await(3, TimeUnit.SECONDS),
+        "idle timeout must fire once monotonic clock exceeds idleTimeoutMs",
+      )
+    } finally {
       server.stop()
       tmp.toFile().deleteRecursively()
     }

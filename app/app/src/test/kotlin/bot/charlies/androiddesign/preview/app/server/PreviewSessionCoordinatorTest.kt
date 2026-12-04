@@ -8,10 +8,10 @@ import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
-import java.util.concurrent.atomic.AtomicReference
 import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
@@ -154,7 +154,7 @@ class PreviewSessionCoordinatorTest {
   }
 
   @Test
-  fun `queued renderOverride is protected by Watchdog`() {
+  fun `queued renderOverride is protected by Watchdog and recovers via worker abort`() {
     val tmp = createTempDirectory("coord-override-watchdog-")
     val halted = AtomicBoolean(false)
     val entered = CountDownLatch(1)
@@ -164,11 +164,16 @@ class PreviewSessionCoordinatorTest {
         directions = listOf(DirectionMeta("Editorial", "phone", "home", listOf("home"))),
         views = PhoneSurface.views,
         onRenderTarget = { target ->
-          if (target.seedOverride != null) {
+          if (target.seedOverride == "#ABCDEF") {
             entered.countDown()
-            release.await(5, TimeUnit.SECONDS)
+            try {
+              release.await(5, TimeUnit.SECONDS)
+            } catch (_: InterruptedException) {
+              // Aborted by watchdog.
+            }
           }
         },
+        onAbortActiveJob = { release.countDown() },
       )
     val coord =
       coordinatorFixture(
@@ -191,25 +196,25 @@ class PreviewSessionCoordinatorTest {
           CheckRequest(path = source.toString(), direction = "Editorial", view = "compact"),
         ),
       )
-      val errRef = AtomicReference<Throwable?>()
-      val t = Thread {
-        runCatching {
+      val outcome =
+        coord.boardRender(
+          null,
+          BoardRenderRequest(direction = "Editorial", view = "compact", seed = "#ABCDEF"),
+        )
+      val failure = assertIs<CoordinatorOutcome.Failure>(outcome)
+      assertEquals(504, failure.status)
+      assertEquals("timeout", failure.error.error)
+      assertEquals(1, worker.abortCount.get(), "Watchdog must abort active worker job")
+      assertFalse(halted.get(), "Recoverable override timeout must not halt coordinator")
+
+      val nextOutcome =
+        assertIs<CoordinatorOutcome.Success<BoardRenderResponse>>(
           coord.boardRender(
             null,
-            BoardRenderRequest(direction = "Editorial", view = "compact", seed = "#ABCDEF"),
-          )
-        }
-          .onFailure { errRef.set(it) }
-      }
-      t.start()
-      assertTrue(entered.await(2, TimeUnit.SECONDS))
-      val deadline = System.currentTimeMillis() + 2_000L
-      while (!halted.get() && System.currentTimeMillis() < deadline) {
-        Thread.sleep(20)
-      }
-      assertTrue(halted.get(), "Watchdog must trip when renderOverride hangs past warmBudgetMs")
-      release.countDown()
-      t.join(2_000)
+            BoardRenderRequest(direction = "Editorial", view = "compact", seed = "#123456"),
+          ),
+        )
+      assertEquals(200, nextOutcome.status)
     } finally {
       release.countDown()
       coord.stop()

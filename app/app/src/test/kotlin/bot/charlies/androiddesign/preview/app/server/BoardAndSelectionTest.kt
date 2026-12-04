@@ -429,4 +429,89 @@ class BoardAndSelectionTest {
       tmp.toFile().deleteRecursively()
     }
   }
+
+  @Test
+  fun `persisted board payload survives server restart and supports lazy board render`() {
+    val tmp = createTempDirectory("v6-board-persist-")
+    val cache = tmp.resolve("cache")
+    val repo = tmp.resolve("repo").also { Files.createDirectories(it.resolve(".git")) }
+    val source = repo.resolve("board.explore.kt").also { Files.writeString(it, boardSource()) }
+    val repoId = ServerPaths.repoHash(repo.toAbsolutePath().normalize())
+
+    val server1 =
+      PreviewHttpServer(
+        repoRoot = repo,
+        cacheRoot = cache,
+        preferredPort = 0,
+        worker = fakeBoardWorker(),
+        enableFileWatcher = false,
+      )
+    try {
+      val rec1 = server1.start()
+      val checkBody =
+        PreviewJson.compact.encodeToString(
+          CheckRequest.serializer(),
+          CheckRequest(path = source.toString(), repoRoot = repo.toString()),
+        )
+      val (checkStatus, checkResp) =
+        post(
+          rec1.port,
+          "/api/check",
+          headers = mapOf("X-Client-Secret" to rec1.clientSecret),
+          body = checkBody,
+        )
+      assertEquals(200, checkStatus, checkResp)
+    } finally {
+      server1.stop()
+    }
+
+    val server2 =
+      PreviewHttpServer(
+        repoRoot = repo,
+        cacheRoot = cache,
+        preferredPort = 0,
+        worker = fakeBoardWorker(),
+        enableFileWatcher = false,
+      )
+    try {
+      val rec2 = server2.start()
+      val (boardStatus, boardBody) =
+        get(rec2.port, "/api/board?view=${rec2.viewToken}&repo=$repoId", emptyMap())
+      assertEquals(200, boardStatus, boardBody)
+      val payload = PreviewJson.compact.decodeFromString(BoardPayload.serializer(), boardBody)
+      assertEquals(source.toAbsolutePath().normalize().toString(), payload.sourcePath)
+      assertTrue(payload.renders.isNotEmpty(), "Persisted board payload must retain renders")
+
+      val (renderStatus, renderBody) =
+        post(
+          rec2.port,
+          "/api/board/render?view=${rec2.viewToken}&repo=$repoId",
+          headers = mapOf("Origin" to "http://127.0.0.1:${rec2.port}"),
+          body =
+            """{"repo":"$repoId","direction":"Editorial","screen":"home","view":"compact","seed":"#123456"}""",
+        )
+      assertEquals(200, renderStatus, renderBody)
+      val rendered =
+        PreviewJson.compact.decodeFromString(BoardRenderResponse.serializer(), renderBody)
+      assertEquals("Editorial", rendered.direction)
+      assertEquals("compact", rendered.view)
+      assertFalse(rendered.pngBase64.isNullOrBlank(), "Lazy compile render must return PNG")
+    } finally {
+      server2.stop()
+      tmp.toFile().deleteRecursively()
+    }
+  }
+
+  @Test
+  fun `board HTML supports SSE auto-reconnect, visibility resync, and pagehide cleanup`() {
+    val html = BoardAssets.renderHtml("test-nonce")
+    assertTrue("scheduleReconnect(" in html, "Expected exponential-backoff SSE reconnect helper")
+    assertTrue("visibilitychange" in html, "Expected visibilitychange reconnect listener")
+    assertTrue("pagehide" in html, "Expected pagehide SSE teardown listener")
+    assertTrue("Offline (reconnecting)" in html, "Expected offline reconnect status pill")
+    assertTrue(
+      "Server stopped (reconnecting)" in html,
+      "Expected stopped event to transition to reconnecting state rather than dying",
+    )
+  }
 }

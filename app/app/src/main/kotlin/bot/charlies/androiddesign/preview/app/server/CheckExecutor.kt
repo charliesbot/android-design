@@ -25,6 +25,8 @@ class CheckExecutor(val worker: RenderWorker) : AutoCloseable {
 
   fun prepare() = worker.prepare()
 
+  fun abortActiveJob() = worker.abortActiveJob()
+
   override fun close() = worker.close()
 
   fun compile(snapshot: ContentHasher.Snapshot): BackendCompileOutput =

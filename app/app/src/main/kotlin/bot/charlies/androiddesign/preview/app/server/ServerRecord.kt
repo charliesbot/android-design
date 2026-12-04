@@ -227,6 +227,28 @@ object ServerPaths {
   fun rendersDir(repoRoot: Path, cacheRoot: Path = cacheRoot()): Path =
     cacheRoot.resolve("renders").resolve(repoHash(repoRoot))
 
+  fun boardsDir(cacheRoot: Path = cacheRoot()): Path = cacheRoot.resolve("boards")
+
+  fun boardPayloadPath(repoId: String, cacheRoot: Path = cacheRoot()): Path =
+    boardsDir(cacheRoot).resolve("$repoId.json")
+
+  fun readBoardPayload(path: Path): BoardPayload? {
+    if (!Files.isRegularFile(path)) return null
+    return try {
+      PreviewJson.compact.decodeFromString(BoardPayload.serializer(), Files.readString(path))
+    } catch (_: Exception) {
+      null
+    }
+  }
+
+  fun writeBoardPayload(path: Path, payload: BoardPayload) {
+    writeAtomicText(
+      path = path,
+      text = PreviewJson.compact.encodeToString(BoardPayload.serializer(), payload),
+      tempPrefix = "board-payload-",
+    )
+  }
+
   fun randomToken(): String {
     val bytes = ByteArray(32)
     rng.nextBytes(bytes)
@@ -244,25 +266,30 @@ object ServerPaths {
 
   fun writeRecord(path: Path, record: ServerRecord) {
     synchronized(recordLock) {
-      val parent = path.parent
-      if (parent != null) Files.createDirectories(parent)
-      val tmp = Files.createTempFile(parent ?: Path.of("."), "server-record-", ".tmp")
+      writeAtomicText(
+        path = path,
+        text = PreviewJson.pretty.encodeToString(ServerRecord.serializer(), record) + "\n",
+        tempPrefix = "server-record-",
+      )
+    }
+  }
+
+  private fun writeAtomicText(path: Path, text: String, tempPrefix: String) {
+    val parent = path.parent
+    if (parent != null) Files.createDirectories(parent)
+    val tmp = Files.createTempFile(parent ?: Path.of("."), tempPrefix, ".tmp")
+    try {
+      setOwnerOnlyPermissions(tmp)
+      Files.writeString(tmp, text)
+      setOwnerOnlyPermissions(tmp)
       try {
-        setOwnerOnlyPermissions(tmp)
-        Files.writeString(
-          tmp,
-          PreviewJson.pretty.encodeToString(ServerRecord.serializer(), record) + "\n",
-        )
-        setOwnerOnlyPermissions(tmp)
-        try {
-          Files.move(tmp, path, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
-        } catch (_: Exception) {
-          Files.move(tmp, path, StandardCopyOption.REPLACE_EXISTING)
-        }
-        setOwnerOnlyPermissions(path)
-      } finally {
-        Files.deleteIfExists(tmp)
+        Files.move(tmp, path, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+      } catch (_: Exception) {
+        Files.move(tmp, path, StandardCopyOption.REPLACE_EXISTING)
       }
+      setOwnerOnlyPermissions(path)
+    } finally {
+      Files.deleteIfExists(tmp)
     }
   }
 

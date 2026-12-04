@@ -12,6 +12,7 @@ import bot.charlies.androiddesign.preview.app.server.StatusResponse
 import bot.charlies.androiddesign.preview.app.server.StopRequest
 import bot.charlies.androiddesign.preview.domain.bootstrap.BootstrapMeta
 import bot.charlies.androiddesign.preview.model.PreviewJson
+import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.SocketTimeoutException
@@ -421,7 +422,7 @@ class PreviewClient(
     val logFile = ServerPaths.sharedLogPath(cacheRoot).toFile()
 
     val pb =
-      ProcessBuilder(cmd)
+      ProcessBuilder(detachCommand(cmd))
         .directory(repoRoot.toFile())
         .redirectOutput(ProcessBuilder.Redirect.appendTo(logFile))
         .redirectErrorStream(true)
@@ -600,5 +601,47 @@ class PreviewClient(
     private const val START_CLOCK_SLACK_MS = 2_000L
     private const val MAX_SERVER_BOOT_MS = STARTUP_WAIT_MS + 30_000L
     private val inProcessLock = Any()
+
+    internal fun findExecutable(
+      name: String,
+      pathEnv: String? = System.getenv("PATH"),
+      candidates: List<Path> = listOf(Path.of("/usr/bin", name), Path.of("/bin", name)),
+    ): String? {
+      for (candidate in candidates) {
+        if (Files.isRegularFile(candidate) && Files.isExecutable(candidate)) {
+          return candidate.toString()
+        }
+      }
+      val dirs = pathEnv.orEmpty().split(File.pathSeparator).filter { it.isNotBlank() }
+      for (dir in dirs) {
+        val candidate = runCatching { Path.of(dir, name) }.getOrNull() ?: continue
+        if (Files.isRegularFile(candidate) && Files.isExecutable(candidate)) {
+          return candidate.toString()
+        }
+      }
+      return null
+    }
+
+    internal fun detachCommand(
+      cmd: List<String>,
+      osName: String = System.getProperty("os.name").orEmpty(),
+      resolveExecutable: (String) -> String? = ::findExecutable,
+    ): List<String> {
+      if ("win" in osName.lowercase() || cmd.isEmpty()) return cmd
+      val perl = resolveExecutable("perl")
+      if (perl != null) {
+        return listOf(
+          perl,
+          "-e",
+          "use POSIX qw(setsid); \$SIG{HUP}='IGNORE'; setsid(); exec { \$ARGV[0] } @ARGV or die \"exec failed: \$!\\n\";",
+          "--",
+        ) + cmd
+      }
+      val setsid = resolveExecutable("setsid")
+      if (setsid != null) return listOf(setsid) + cmd
+      val nohup = resolveExecutable("nohup")
+      if (nohup != null) return listOf(nohup) + cmd
+      return cmd
+    }
   }
 }
