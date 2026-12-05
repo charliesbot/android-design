@@ -3,11 +3,14 @@ package bot.charlies.androiddesign.preview.host
 import androidx.compose.material3.Text
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
 import bot.charlies.androiddesign.preview.domain.findings.Contrast
 import bot.charlies.androiddesign.preview.feature.preview.sandbox.CallNameMapper
 import bot.charlies.androiddesign.preview.feature.preview.sandbox.LutPixelContrastSampler
 import bot.charlies.androiddesign.preview.feature.preview.sandbox.RawRgbaFrame
 import bot.charlies.androiddesign.preview.kit.BoardSurface
+import bot.charlies.androiddesign.preview.kit.boardDirective
 import bot.charlies.androiddesign.preview.kit.designBoard
 import bot.charlies.androiddesign.preview.kit.resolveConfinedAsset
 import bot.charlies.androiddesign.preview.model.BundledFont
@@ -17,6 +20,7 @@ import java.nio.file.Files
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -51,6 +55,48 @@ class DesignBoardHostTest {
     assertNotNull(b2.directions.single().placeholder)
     assertNotSame(b1.directions.single().placeholder, b2.directions.single().placeholder)
     assertEquals(null, b3.directions.single().placeholder)
+  }
+
+  @Test
+  fun listDetailStoresRailAndListPaneWidth() {
+    val withRail =
+      designBoard("A") {
+        listDetail(
+          list = { Text("List") },
+          detail = { Text("Detail") },
+          rail = { Text("Rail") },
+          listPaneWidth = 400.dp,
+        )
+      }
+    val plain =
+      designBoard("B") { listDetail(list = { Text("List") }, detail = { Text("Detail") }) }
+    assertNotNull(withRail.directions.single().rail)
+    assertEquals(400.dp, withRail.directions.single().listPaneWidth)
+    assertNull(plain.directions.single().rail)
+    assertNull(plain.directions.single().listPaneWidth)
+  }
+
+  @Test
+  fun listDetailRejectsNonPositiveListPaneWidth() {
+    val failed = runCatching {
+      designBoard("A") {
+        listDetail(list = { Text("List") }, detail = { Text("Detail") }, listPaneWidth = 0.dp)
+      }
+    }
+      .isFailure
+    assertTrue(failed)
+  }
+
+  @Test
+  fun boardDirectiveUsesMaterialPaneWidthsPerWindowClass() {
+    val medium = boardDirective(DpSize(802.dp, 802.dp), listPaneWidth = null)
+    val expanded = boardDirective(DpSize(1024.dp, 768.dp), listPaneWidth = null)
+    val large = boardDirective(DpSize(1280.dp, 800.dp), listPaneWidth = null)
+    val overridden = boardDirective(DpSize(1280.dp, 800.dp), listPaneWidth = 300.dp)
+    assertEquals(1, medium.maxHorizontalPartitions)
+    assertEquals(360.dp, expanded.defaultPanePreferredWidth)
+    assertEquals(412.dp, large.defaultPanePreferredWidth)
+    assertEquals(300.dp, overridden.defaultPanePreferredWidth)
   }
 
   @Test
