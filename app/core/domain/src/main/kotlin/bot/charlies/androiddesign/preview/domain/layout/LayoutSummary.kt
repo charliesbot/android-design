@@ -45,7 +45,6 @@ object LayoutSummary {
   /** Summarizes a rendered [tree] from its hierarchy under [surface]. */
   fun of(tree: LayoutTree, surface: SurfaceSpec = SurfaceSpecs.forView(tree.view)): ViewLayout {
     val children = tree.nodes.groupBy { it.parent }
-    val byId = tree.nodes.associateBy { it.id }
     val shown =
       tree.nodes
         .filter { it.isLaidOut && it.id != NavigationNodes.CONTAINER_ID }
@@ -53,9 +52,7 @@ object LayoutSummary {
     // A pane's entry nodes are its outermost ones. An app shell around the panes makes them
     // children of the shell's own nodes, so they are not always tree roots.
     val paneRoots = shown.mapNotNull { node ->
-      paneName(node)
-        ?.takeIf { it != paneName(node.parent?.let(byId::get)) }
-        ?.let { pane -> pane to node }
+      paneName(node.id)?.takeIf { it != paneName(node.parent) }?.let { pane -> pane to node }
     }
     val paneEntries =
       if (paneRoots.isNotEmpty()) {
@@ -81,9 +78,11 @@ object LayoutSummary {
     )
   }
 
-  /** The pane named by [node]'s id prefix, or null for a node outside every pane. */
-  private fun paneName(node: LayoutNode?): String? =
-    node?.id?.takeIf { it.startsWith(PANE_PREFIX) }?.removePrefix(PANE_PREFIX)?.substringBefore('/')
+  /**
+   * The pane named by a node [id]'s `@pane/<name>/` prefix, or null for an id outside every pane.
+   */
+  fun paneName(id: String?): String? =
+    id?.takeIf { it.startsWith(PANE_PREFIX) }?.removePrefix(PANE_PREFIX)?.substringBefore('/')
 
   private fun directContentChildren(
     root: LayoutNode,

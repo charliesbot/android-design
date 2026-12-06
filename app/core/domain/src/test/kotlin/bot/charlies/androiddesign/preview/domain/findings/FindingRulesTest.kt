@@ -972,23 +972,23 @@ class FindingRulesTest {
         primary = true,
         touch = Bounds(300f, 800f, 80f, 80f),
       )
-    val detailCook = button("plate_detail/cook", primary = true, h = 40f)
+    val detailCook = button("@pane/plate_detail/cook", primary = true, h = 40f)
     val found = evaluate(tree(Views.Expanded, listFab, detailCook))
     assertEquals(emptyList(), found.of(FindingRule.PrimaryLargest))
   }
 
   @Test
   fun `primary-largest still fails inside a pane`() {
-    val detailCook = button("plate_detail/cook", primary = true, h = 40f)
-    val detailBig = button("plate_detail/archive", y = 200f, h = 96f)
+    val detailCook = button("@pane/plate_detail/cook", primary = true, h = 40f)
+    val detailBig = button("@pane/plate_detail/archive", y = 200f, h = 96f)
     val found = evaluate(tree(Views.Expanded, detailCook, detailBig)).of(FindingRule.PrimaryLargest)
-    assertEquals(listOf("plate_detail/cook"), found.map { it.id })
+    assertEquals(listOf("@pane/plate_detail/cook"), found.map { it.id })
   }
 
   @Test
   fun `one-fab counts each pane on its own`() {
     val listFab = fab("new_plate")
-    val detailFab = fab("plate_detail/edit")
+    val detailFab = fab("@pane/plate_detail/edit")
     assertEquals(
       emptyList(),
       evaluate(tree(Views.Expanded, listFab, detailFab)).of(FindingRule.OneFab),

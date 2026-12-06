@@ -93,6 +93,17 @@ class DesignBoardHostTest {
   }
 
   @Test
+  fun topLevelShellWithOnlyNamedDirectionsFails() {
+    val orphaned = runCatching {
+      designBoard("A") {
+        shell { _, content -> content() }
+        direction("Named") { screen { Text("Home") } }
+      }
+    }
+    assertTrue(orphaned.isFailure)
+  }
+
+  @Test
   fun supportingPaneAfterListDetailDropsListDetailSettings() {
     val board =
       designBoard("A") {

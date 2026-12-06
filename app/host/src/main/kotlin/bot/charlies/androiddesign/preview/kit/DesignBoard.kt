@@ -295,6 +295,10 @@ class DirectionScope internal constructor() {
   internal fun mergeInto(extraDirections: MutableList<DirectionSpec>, fallbackName: String) {
     if (screens.isNotEmpty()) {
       extraDirections += build(fallbackName)
+    } else {
+      require(shellBlock == null) {
+        "A top-level shell needs top-level screens; declare the shell inside each direction"
+      }
     }
   }
 }

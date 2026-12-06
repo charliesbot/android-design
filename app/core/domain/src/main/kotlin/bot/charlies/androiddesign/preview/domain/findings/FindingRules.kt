@@ -388,15 +388,13 @@ object FindingRules {
   }
 
   /**
-   * The pane a node belongs to: the screen named by its `<screen>/` id prefix, or the empty string
-   * for plain ids: the requested screen's when it is the only pane, or an app shell's own chrome
-   * when the screens inside it are prefixed. A list-detail view draws more than one screen, and
-   * each keeps its own primary action and floating action button.
+   * The pane a node belongs to: the screen named by its `@pane/<screen>/` id prefix, or the empty
+   * string for plain ids: the requested screen's when it is the only pane, or an app shell's own
+   * chrome when the screens inside it are prefixed. A list-detail view draws more than one screen,
+   * and each keeps its own primary action and floating action button.
    */
   private fun pane(node: LayoutNode): String =
-    node.id
-      .removePrefix(bot.charlies.androiddesign.preview.domain.layout.LayoutSummary.PANE_PREFIX)
-      .substringBefore('/', "")
+    bot.charlies.androiddesign.preview.domain.layout.LayoutSummary.paneName(node.id).orEmpty()
 
   // endregion
 
