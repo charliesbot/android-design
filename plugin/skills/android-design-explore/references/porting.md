@@ -17,6 +17,8 @@ Move the approved `@Composable` screen functions out of `design/<slug>.explore.k
 | `designPainter("assets/...")` | `painterResource(R.drawable.<name>)` or the app's image loader |
 | `bundledFontFamily(...)` | Bundled `Font(R.font.<file>, weight, variationSettings)` resource in the theme module |
 | `listDetail(...)` / `supportingPane(...)` | Real Navigation 3 `ListDetailSceneStrategy` / `SupportingPaneSceneStrategy` entries inside `NavDisplay` |
+| `shell { screenId, content -> ... }` | The app's shell around `NavDisplay`, such as a `Row` with `WideNavigationRail` or a `NavigationSuiteScaffold` whose content is the `NavDisplay`; `screenId` becomes the back stack's last entry |
+| `listDetail(listPaneWidth = ...)` | `ListDetailSceneStrategy.preferredPaneSize(width = ...)` added to the list entry's metadata |
 | `Modifier.testTag("ad:primary")` | Keep only if app UI tests use it; otherwise remove |
 
 ## 3. Verify the wired screens

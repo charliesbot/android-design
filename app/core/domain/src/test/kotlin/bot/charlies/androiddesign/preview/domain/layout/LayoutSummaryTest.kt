@@ -84,6 +84,29 @@ class LayoutSummaryTest {
   }
 
   @Test
+  fun `panes drawn inside an app shell keep their own regions`() {
+    val shell =
+      listOf(
+        node("shell", "Row", w = 1280f),
+        node("rail", "NavigationRail", w = 96f, parent = "shell"),
+        node("body", "Box", x = 96f, w = 1184f, parent = "shell"),
+      )
+    val panes = tabletDetail.nodes.map { if (it.parent == null) it.copy(parent = "body") else it }
+    val summary = LayoutSummary.of(tabletDetail.copy(nodes = shell + panes), PhoneSurface)
+
+    assertEquals("NavigationRail", summary.nav)
+    assertEquals(listOf("plates", "plate_detail"), summary.panes.keys.toList(), "left to right")
+    assertEquals(
+      listOf("ListItem row[0] 412", "ListItem row[1] 412"),
+      summary.panes.getValue("plates"),
+    )
+    assertEquals(
+      listOf("Text title 868", "Button cook 160"),
+      summary.panes.getValue("plate_detail"),
+    )
+  }
+
+  @Test
   fun `a bar becomes a rail and no navigation is none`() {
     val bar = phoneDetail.copy(nodes = phoneDetail.nodes + node("nav", "NavigationBar"))
     val rail = tabletDetail.copy(nodes = tabletDetail.nodes + node("nav", "NavigationRail"))
