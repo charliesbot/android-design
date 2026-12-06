@@ -2,8 +2,6 @@ package bot.charlies.androiddesign.preview.kit
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -63,12 +61,26 @@ import kotlin.math.roundToInt
 
 internal val ExplorePaneKey = SemanticsPropertyKey<String>("ExplorePane")
 
+/** Marks where a direction's [DirectionScope.shell] draws its screens, for the slot tree. */
+internal val ExploreShellKey = SemanticsPropertyKey<Unit>("ExploreShell")
+
+/** A direction's app shell: draws chrome around `content`, the screens on show at `screenId`. */
+internal typealias BoardShell =
+  @Composable (screenId: String, content: @Composable () -> Unit) -> Unit
+
 typealias BoardSurface = bot.charlies.androiddesign.preview.model.BoardSurface
 
-internal enum class PaneStrategyKind {
-  Single,
-  ListDetail,
-  SupportingPane,
+/** How a direction's screens are laid out: one at a time, or as Material pane scaffold entries. */
+internal sealed interface PaneStrategy {
+  data object Single : PaneStrategy
+
+  data object SupportingPane : PaneStrategy
+
+  class ListDetail(
+    val detailId: String,
+    val placeholder: (@Composable () -> Unit)?,
+    val listPaneWidth: Dp?,
+  ) : PaneStrategy
 }
 
 data class ExplorationOverlay(
@@ -101,10 +113,8 @@ internal constructor(
   internal val screens: Map<String, ExplorationScreen>,
   val startScreen: String,
   val overlays: List<ExplorationOverlay>,
-  internal val strategyKind: PaneStrategyKind,
-  internal val placeholder: (@Composable () -> Unit)? = null,
-  internal val rail: (@Composable () -> Unit)? = null,
-  internal val listPaneWidth: Dp? = null,
+  internal val paneStrategy: PaneStrategy,
+  internal val shell: BoardShell? = null,
 ) {
   val screenIds: List<String>
     get() = screens.keys.toList()
@@ -193,10 +203,17 @@ internal constructor(
 class DirectionScope internal constructor() {
   private val screens = linkedMapOf<String, ExplorationScreen>()
   private val overlays = mutableListOf<ExplorationOverlay>()
-  private var strategyKind: PaneStrategyKind = PaneStrategyKind.Single
-  private var placeholderBlock: (@Composable () -> Unit)? = null
-  private var railBlock: (@Composable () -> Unit)? = null
-  private var listPaneWidth: Dp? = null
+  private var paneStrategy: PaneStrategy = PaneStrategy.Single
+  private var shellBlock: BoardShell? = null
+
+  /**
+   * Wraps every screen of the direction in app chrome, as an app's shell wraps its `NavDisplay`.
+   * [content] draws the screens; `screenId` is the top of the back stack.
+   */
+  fun shell(content: @Composable (screenId: String, content: @Composable () -> Unit) -> Unit) {
+    check(shellBlock == null) { "A direction declares at most one shell" }
+    shellBlock = content
+  }
 
   fun screen(id: String = "main", content: @Composable () -> Unit) {
     require(id.isNotBlank()) { "Screen id cannot be blank" }
@@ -209,14 +226,12 @@ class DirectionScope internal constructor() {
     list: @Composable (onOpenDetail: () -> Unit) -> Unit,
     detail: @Composable () -> Unit,
     placeholder: (@Composable () -> Unit)? = null,
-    rail: (@Composable () -> Unit)? = null,
     listPaneWidth: Dp? = null,
   ) {
-    require(listPaneWidth == null || listPaneWidth > 0.dp) { "listPaneWidth must be positive" }
-    strategyKind = PaneStrategyKind.ListDetail
-    placeholderBlock = placeholder
-    railBlock = rail
-    this.listPaneWidth = listPaneWidth
+    require(listPaneWidth == null || (listPaneWidth.value.isFinite() && listPaneWidth > 0.dp)) {
+      "listPaneWidth must be a finite, positive width"
+    }
+    paneStrategy = PaneStrategy.ListDetail(detailId, placeholder, listPaneWidth)
     screens[id] =
       ExplorationScreen(
         id = id,
@@ -242,7 +257,7 @@ class DirectionScope internal constructor() {
     main: @Composable (onOpenSupporting: () -> Unit) -> Unit,
     supporting: @Composable () -> Unit,
   ) {
-    strategyKind = PaneStrategyKind.SupportingPane
+    paneStrategy = PaneStrategy.SupportingPane
     screens[id] =
       ExplorationScreen(
         id = id,
@@ -272,10 +287,8 @@ class DirectionScope internal constructor() {
       screens = screens.toMap(),
       startScreen = screens.keys.first(),
       overlays = overlays.toList(),
-      strategyKind = strategyKind,
-      placeholder = placeholderBlock,
-      rail = railBlock,
-      listPaneWidth = listPaneWidth,
+      paneStrategy = paneStrategy,
+      shell = shellBlock,
     )
   }
 
@@ -308,7 +321,7 @@ class WearDirectionScope internal constructor() {
       screens = screens.toMap(),
       startScreen = screens.keys.first(),
       overlays = overlays.toList(),
-      strategyKind = PaneStrategyKind.Single,
+      paneStrategy = PaneStrategy.Single,
     )
   }
 
@@ -323,6 +336,9 @@ class DesignBoardScope internal constructor() {
     namedDirections += DirectionScope().apply(block).build(name)
   }
 
+  fun shell(content: @Composable (screenId: String, content: @Composable () -> Unit) -> Unit) =
+    defaultScope.shell(content)
+
   fun screen(id: String = "main", content: @Composable () -> Unit) =
     defaultScope.screen(id, content)
 
@@ -332,9 +348,8 @@ class DesignBoardScope internal constructor() {
     list: @Composable (onOpenDetail: () -> Unit) -> Unit,
     detail: @Composable () -> Unit,
     placeholder: (@Composable () -> Unit)? = null,
-    rail: (@Composable () -> Unit)? = null,
     listPaneWidth: Dp? = null,
-  ) = defaultScope.listDetail(id, detailId, list, detail, placeholder, rail, listPaneWidth)
+  ) = defaultScope.listDetail(id, detailId, list, detail, placeholder, listPaneWidth)
 
   fun supportingPane(
     id: String = "main",
@@ -539,11 +554,12 @@ internal fun BoardContent(
         return@CompositionLocalProvider
       }
 
-      val directive = rememberBoardDirective(frameSize, direction.listPaneWidth)
+      val directive = rememberBoardDirective(frameSize)
       val twoPanes = directive.maxHorizontalPartitions >= 2
+      val paneStrategy = direction.paneStrategy
       val emptyDetailScreen =
         if (
-          direction.strategyKind == PaneStrategyKind.ListDetail &&
+          paneStrategy is PaneStrategy.ListDetail &&
             screen.isListPane &&
             !screen.hasPlaceholder &&
             twoPanes
@@ -565,19 +581,16 @@ internal fun BoardContent(
             val supportingStrategy =
               rememberSupportingPaneSceneStrategy<String>(directive = directive)
             val strategies =
-              when (direction.strategyKind) {
-                PaneStrategyKind.ListDetail -> listOf(listDetailStrategy)
-                PaneStrategyKind.SupportingPane -> listOf(supportingStrategy)
-                PaneStrategyKind.Single -> emptyList()
+              when (paneStrategy) {
+                is PaneStrategy.ListDetail -> listOf(listDetailStrategy)
+                PaneStrategy.SupportingPane -> listOf(supportingStrategy)
+                PaneStrategy.Single -> emptyList()
               }
             val backStack =
               remember(direction.name, screen.id, screen.backStack) {
                 mutableStateListOf<String>().apply { addAll(screen.backStack) }
               }
-            val placeholder = direction.placeholder
-            // The rail sits outside the scaffold, as an app shell draws it, and only where the
-            // scaffold shows two panes: single-pane screens keep their own navigation.
-            NavigationRailFrame(rail = direction.rail.takeIf { twoPanes }) {
+            val screens: @Composable () -> Unit = {
               NavDisplay(
                 backStack = backStack,
                 modifier = Modifier.fillMaxSize(),
@@ -586,15 +599,9 @@ internal fun BoardContent(
                 entryProvider = { entryId ->
                   val entryScreen = direction.screens.getValue(entryId)
                   val metadata =
-                    paneMetadata(entryScreen.paneRole, direction.strategyKind, placeholder)
+                    paneMetadata(entryScreen.paneRole, paneStrategy, tagPanesForInspection)
                   NavEntry(entryId, metadata = metadata) {
-                    val paneMod =
-                      if (tagPanesForInspection) {
-                        Modifier.fillMaxSize().semantics { set(ExplorePaneKey, entryId) }
-                      } else {
-                        Modifier.fillMaxSize()
-                      }
-                    Box(paneMod) {
+                    Box(paneModifier(entryId, tagPanesForInspection)) {
                       entryScreen.content { next ->
                         if (next in direction.screens && backStack.lastOrNull() != next) {
                           backStack.add(next)
@@ -605,27 +612,20 @@ internal fun BoardContent(
                 },
               )
             }
+            val shell = direction.shell
+            if (shell == null) {
+              screens()
+            } else {
+              // The shell sits under the overlay, so an overlay's scrim covers its chrome too.
+              shell(backStack.last()) {
+                Box(shellContentModifier(tagPanesForInspection)) { screens() }
+              }
+            }
           }
           activeOverlay?.content?.invoke()
         }
       }
     }
-  }
-}
-
-/** Draws [rail] at the window's leading edge with [content] filling the remaining width. */
-@Composable
-private fun NavigationRailFrame(
-  rail: (@Composable () -> Unit)?,
-  content: @Composable () -> Unit,
-) {
-  if (rail == null) {
-    content()
-    return
-  }
-  Row(Modifier.fillMaxSize()) {
-    rail()
-    Box(Modifier.weight(1f).fillMaxHeight()) { content() }
   }
 }
 
@@ -637,49 +637,58 @@ private class BoardWindowInfo(
 
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
-private fun rememberBoardDirective(frameSize: DpSize, listPaneWidth: Dp?): PaneScaffoldDirective =
-  remember(frameSize, listPaneWidth) { boardDirective(frameSize, listPaneWidth) }
+private fun rememberBoardDirective(frameSize: DpSize): PaneScaffoldDirective =
+  remember(frameSize) { boardDirective(frameSize) }
 
 /**
  * Material's pane scaffold directive for a [frameSize] window. V2 breakpoints include the large
- * class, where Material widens the default pane from 360 dp to 412 dp. The detail pane fills what
- * the list leaves, so [listPaneWidth] overrides the default width to size only the list.
+ * class, where Material widens the default pane from 360 dp to 412 dp.
  */
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
-internal fun boardDirective(frameSize: DpSize, listPaneWidth: Dp?): PaneScaffoldDirective {
-  val directive =
-    calculatePaneScaffoldDirective(
-      WindowAdaptiveInfo(
-        WindowSizeClass.BREAKPOINTS_V2.computeWindowSizeClass(
-          frameSize.width.value.roundToInt().toFloat(),
-          frameSize.height.value.roundToInt().toFloat(),
-        ),
-        Posture(),
+internal fun boardDirective(frameSize: DpSize): PaneScaffoldDirective =
+  calculatePaneScaffoldDirective(
+    WindowAdaptiveInfo(
+      WindowSizeClass.BREAKPOINTS_V2.computeWindowSizeClass(
+        frameSize.width.value.roundToInt().toFloat(),
+        frameSize.height.value.roundToInt().toFloat(),
       ),
-    )
-  return if (listPaneWidth == null) directive
-  else directive.copy(defaultPanePreferredWidth = listPaneWidth)
-}
+      Posture(),
+    ),
+  )
+
+/** Fills a shell's content slot, and marks it for the slot tree when panes are tagged. */
+private fun shellContentModifier(tagged: Boolean): Modifier =
+  if (tagged) {
+    Modifier.fillMaxSize().semantics { set(ExploreShellKey, Unit) }
+  } else {
+    Modifier.fillMaxSize()
+  }
+
+/** Fills a pane, and names it [paneId] for the slot tree when panes are tagged for inspection. */
+private fun paneModifier(paneId: String, tagged: Boolean): Modifier =
+  if (tagged) {
+    Modifier.fillMaxSize().semantics { set(ExplorePaneKey, paneId) }
+  } else {
+    Modifier.fillMaxSize()
+  }
 
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 private fun paneMetadata(
   paneRole: PaneKind,
-  strategyKind: PaneStrategyKind,
-  placeholder: (@Composable () -> Unit)?,
+  strategy: PaneStrategy,
+  tagPanes: Boolean,
 ): Map<String, Any> =
-  when (strategyKind) {
-    PaneStrategyKind.Single -> emptyMap()
-    PaneStrategyKind.ListDetail ->
+  when (strategy) {
+    PaneStrategy.Single -> emptyMap()
+    is PaneStrategy.ListDetail ->
       when (paneRole) {
-        PaneKind.List ->
-          if (placeholder == null) ListDetailSceneStrategy.listPane()
-          else ListDetailSceneStrategy.listPane(detailPlaceholder = { placeholder() })
+        PaneKind.List -> listPaneMetadata(strategy, tagPanes)
         PaneKind.Detail,
         PaneKind.Supporting -> ListDetailSceneStrategy.detailPane()
         PaneKind.Single,
         PaneKind.Main -> emptyMap()
       }
-    PaneStrategyKind.SupportingPane ->
+    PaneStrategy.SupportingPane ->
       when (paneRole) {
         PaneKind.Main,
         PaneKind.List -> SupportingPaneSceneStrategy.mainPane()
@@ -688,3 +697,27 @@ private fun paneMetadata(
         PaneKind.Single -> emptyMap()
       }
   }
+
+/**
+ * The list entry's metadata. The placeholder stands in for the detail pane, so it carries the
+ * detail id for inspection; a list pane width sizes only the list, and the detail fills the rest.
+ */
+@OptIn(ExperimentalMaterial3AdaptiveApi::class)
+private fun listPaneMetadata(
+  strategy: PaneStrategy.ListDetail,
+  tagPanes: Boolean,
+): Map<String, Any> {
+  val placeholder = strategy.placeholder
+  val listPane =
+    if (placeholder == null) {
+      ListDetailSceneStrategy.listPane()
+    } else {
+      ListDetailSceneStrategy.listPane(
+        detailPlaceholder = {
+          Box(paneModifier(strategy.detailId, tagPanes)) { placeholder() }
+        },
+      )
+    }
+  val width = strategy.listPaneWidth ?: return listPane
+  return listPane + ListDetailSceneStrategy.preferredPaneSize(width = width)
+}

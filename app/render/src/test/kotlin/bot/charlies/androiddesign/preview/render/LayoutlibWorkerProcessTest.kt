@@ -3,8 +3,13 @@ package bot.charlies.androiddesign.preview.render
 import bot.charlies.androiddesign.preview.compiler.ExplorationKotlinCompiler
 import bot.charlies.androiddesign.preview.domain.ViewCheck
 import bot.charlies.androiddesign.preview.domain.bootstrap.BootstrapMeta
+import bot.charlies.androiddesign.preview.domain.layout.LayoutSummary
+import bot.charlies.androiddesign.preview.domain.layout.ViewLayout
 import bot.charlies.androiddesign.preview.model.BoardSurface
+import bot.charlies.androiddesign.preview.model.Bounds
 import bot.charlies.androiddesign.preview.model.ClassBundleCodec
+import bot.charlies.androiddesign.preview.model.LayoutTree
+import bot.charlies.androiddesign.preview.model.NavigationNodes
 import bot.charlies.androiddesign.preview.model.ThemeOverride
 import bot.charlies.androiddesign.preview.model.Views
 import bot.charlies.androiddesign.preview.model.WorkerBatchRequest
@@ -25,6 +30,7 @@ import java.util.zip.CRC32
 import java.util.zip.Deflater
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
@@ -195,6 +201,115 @@ class LayoutlibWorkerProcessTest {
         )
       }
     }
+  }
+
+  @Test
+  fun `a direction shell draws chrome outside the panes and list pane width sizes only the list`() {
+    val fixturePath =
+      repoRoot.resolve("app/render/src/test/resources/fixtures/list-detail-shell.explore.kt")
+    val stage = compileFile(fixturePath)
+    val bundleBytes = ClassBundleCodec.encode(stage.classBytes)
+    val classHash = sha256(bundleBytes)
+    val requested =
+      listOf(
+        Triple("Rail", "list", Views.Compact),
+        Triple("Rail", "list", Views.Medium),
+        Triple("Rail", "list", Views.Expanded),
+        Triple("Rail", "list", Views.Large),
+        Triple("Rail", "detail", Views.Expanded),
+        Triple("Rail", "settings", Views.Expanded),
+        Triple("Wide list", "detail", Views.Expanded),
+        Triple("Wide list", "detail", Views.Large),
+      )
+
+    withWorker { inp, out, _ ->
+      WorkerPipeCodec.writePreloadClassesRequest(out, classHash, stage.entryClass, bundleBytes)
+      val preload = WorkerPipeCodec.readPreloadClassesResponse(inp)
+      assertTrue(preload.ok, "Preload failed: ${preload.error}")
+      WorkerPipeCodec.writeRenderBatchRequest(
+        out,
+        classBundle = null,
+        entryClass = stage.entryClass,
+        request =
+          WorkerBatchRequest(
+            classHash = classHash,
+            entryClass = stage.entryClass,
+            sourceFile = stage.sourceFile,
+            sourceText = stage.sourceText,
+            designTheme = stage.designTheme,
+            targets =
+              requested.map { (direction, screen, view) ->
+                WorkerRenderTarget(direction, screen, view.name, includeFrame = false)
+              },
+            explorationDir = fixturePath.parent.toString(),
+          ),
+      )
+      val batch = WorkerPipeCodec.readRenderBatchResponse(inp)
+      assertTrue(batch.response.ok, "Batch failed: ${batch.response.error}")
+      val trees =
+        batch.response.results.associate {
+          Triple(it.direction, it.screen, it.viewName) to checkNotNull(it.tree)
+        }
+      fun tree(direction: String, screen: String, view: String): LayoutTree =
+        checkNotNull(trees[Triple(direction, screen, view)]) {
+          "No render of $direction/$screen/$view"
+        }
+
+      // The fixture's shell shows the rail from medium up, and hides it on settings by screen id.
+      assertNull(tree("Rail", "list", "compact").rail())
+      for (view in listOf("medium", "expanded", "large")) {
+        val rail = checkNotNull(tree("Rail", "list", view).rail()) { "No rail on $view" }
+        assertBounds(0f, 96f, rail.bounds, "rail on $view")
+      }
+      assertNull(tree("Rail", "settings", "expanded").rail())
+
+      // Panes take the width beside the rail: Material's 360 dp list on expanded, 412 dp on
+      // large, then the 24 dp spacer and the detail pane (here the placeholder) to the edge.
+      val expandedList = tree("Rail", "list", "expanded")
+      assertBounds(96f, 360f, expandedList.paneRoot("list"), "expanded list pane")
+      assertBounds(480f, 544f, expandedList.paneRoot("detail"), "expanded placeholder pane")
+      assertBounds(96f, 412f, tree("Rail", "list", "large").paneRoot("list"), "large list pane")
+      assertBounds(480f, 544f, tree("Rail", "detail", "expanded").paneRoot("detail"), "detail pane")
+
+      // listPaneWidth sizes the list on every two-pane view; the detail pane keeps the rest.
+      val wideExpanded = tree("Wide list", "detail", "expanded")
+      assertBounds(96f, 400f, wideExpanded.paneRoot("list"), "wide expanded list pane")
+      assertBounds(520f, 504f, wideExpanded.paneRoot("detail"), "wide expanded detail pane")
+      val wideLarge = tree("Wide list", "detail", "large")
+      assertBounds(96f, 400f, wideLarge.paneRoot("list"), "wide large list pane")
+      assertBounds(520f, 760f, wideLarge.paneRoot("detail"), "wide large detail pane")
+
+      // Two panes in the shell: the tagged placeholder is its own pane, and the shell's rail
+      // stays out of the list pane's regions and FAB bucket.
+      val twoPane = LayoutSummary.of(expandedList)
+      assertEquals("NavigationRail", twoPane.nav)
+      assertEquals(setOf("list", "detail"), twoPane.panes.keys)
+      assertEquals(listOf("Text", "FloatingActionButton"), twoPane.regionTypes("list"))
+      val fabErrors = ViewCheck.of(expandedList).errors.filter { it.rule == "one-fab" }
+      assertTrue(fabErrors.isEmpty(), "Rail FAB shares a bucket with the list FAB: $fabErrors")
+
+      // One pane in the shell on medium: the summary still reads the screen, not the shell.
+      val onePane = LayoutSummary.of(tree("Rail", "list", "medium"))
+      assertEquals("NavigationRail", onePane.nav)
+      assertEquals(listOf("list"), onePane.panes.keys.toList())
+      assertEquals(listOf("Text", "FloatingActionButton"), onePane.regionTypes("list"))
+    }
+  }
+
+  private fun LayoutTree.rail() = nodes.singleOrNull { it.type == NavigationNodes.RAIL }
+
+  /** The outermost node of [pane]: the pane's content root, whatever shell draws around it. */
+  private fun LayoutTree.paneRoot(pane: String): Bounds {
+    val prefix = "${LayoutSummary.PANE_PREFIX}$pane/"
+    return nodes.single { it.id.startsWith(prefix) && it.parent?.startsWith(prefix) != true }.bounds
+  }
+
+  private fun ViewLayout.regionTypes(pane: String): List<String> =
+    panes.getValue(pane).map { it.substringBefore(' ') }
+
+  private fun assertBounds(x: Float, width: Float, bounds: Bounds, what: String) {
+    assertEquals(x, bounds.x, 0.5f, "$what x")
+    assertEquals(width, bounds.width, 0.5f, "$what width")
   }
 
   @Test

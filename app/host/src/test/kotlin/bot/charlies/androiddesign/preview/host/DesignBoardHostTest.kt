@@ -3,6 +3,7 @@ package bot.charlies.androiddesign.preview.host
 import androidx.compose.material3.Text
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import bot.charlies.androiddesign.preview.domain.findings.Contrast
@@ -10,6 +11,8 @@ import bot.charlies.androiddesign.preview.feature.preview.sandbox.CallNameMapper
 import bot.charlies.androiddesign.preview.feature.preview.sandbox.LutPixelContrastSampler
 import bot.charlies.androiddesign.preview.feature.preview.sandbox.RawRgbaFrame
 import bot.charlies.androiddesign.preview.kit.BoardSurface
+import bot.charlies.androiddesign.preview.kit.ExplorationBoard
+import bot.charlies.androiddesign.preview.kit.PaneStrategy
 import bot.charlies.androiddesign.preview.kit.boardDirective
 import bot.charlies.androiddesign.preview.kit.designBoard
 import bot.charlies.androiddesign.preview.kit.resolveConfinedAsset
@@ -51,52 +54,75 @@ class DesignBoardHostTest {
       designBoard("C") {
         listDetail(list = { Text("List3") }, detail = { Text("Det3") })
       }
-    assertNotNull(b1.directions.single().placeholder)
-    assertNotNull(b2.directions.single().placeholder)
-    assertNotSame(b1.directions.single().placeholder, b2.directions.single().placeholder)
-    assertEquals(null, b3.directions.single().placeholder)
+    assertNotNull(b1.listDetailStrategy().placeholder)
+    assertNotNull(b2.listDetailStrategy().placeholder)
+    assertNotSame(b1.listDetailStrategy().placeholder, b2.listDetailStrategy().placeholder)
+    assertEquals(null, b3.listDetailStrategy().placeholder)
   }
 
   @Test
-  fun listDetailStoresRailAndListPaneWidth() {
-    val withRail =
+  fun listDetailStoresListPaneWidth() {
+    val sized =
       designBoard("A") {
-        listDetail(
-          list = { Text("List") },
-          detail = { Text("Detail") },
-          rail = { Text("Rail") },
-          listPaneWidth = 400.dp,
-        )
+        listDetail(list = { Text("List") }, detail = { Text("Detail") }, listPaneWidth = 400.dp)
       }
     val plain =
       designBoard("B") { listDetail(list = { Text("List") }, detail = { Text("Detail") }) }
-    assertNotNull(withRail.directions.single().rail)
-    assertEquals(400.dp, withRail.directions.single().listPaneWidth)
-    assertNull(plain.directions.single().rail)
-    assertNull(plain.directions.single().listPaneWidth)
+    assertEquals(400.dp, sized.listDetailStrategy().listPaneWidth)
+    assertNull(plain.listDetailStrategy().listPaneWidth)
   }
 
   @Test
-  fun listDetailRejectsNonPositiveListPaneWidth() {
-    val failed = runCatching {
+  fun directionStoresOneShell() {
+    val shelled =
       designBoard("A") {
-        listDetail(list = { Text("List") }, detail = { Text("Detail") }, listPaneWidth = 0.dp)
+        shell { _, content -> content() }
+        screen { Text("Home") }
+      }
+    val plain = designBoard("B") { screen { Text("Home") } }
+    assertNotNull(shelled.directions.single().shell)
+    assertNull(plain.directions.single().shell)
+    val twice = runCatching {
+      designBoard("C") {
+        shell { _, content -> content() }
+        shell { _, content -> content() }
+        screen { Text("Home") }
       }
     }
-      .isFailure
-    assertTrue(failed)
+    assertTrue(twice.isFailure)
+  }
+
+  @Test
+  fun supportingPaneAfterListDetailDropsListDetailSettings() {
+    val board =
+      designBoard("A") {
+        listDetail(list = { Text("List") }, detail = { Text("Detail") }, listPaneWidth = 400.dp)
+        supportingPane(main = { Text("Main") }, supporting = { Text("Supporting") })
+      }
+    assertEquals(PaneStrategy.SupportingPane, board.directions.single().paneStrategy)
+  }
+
+  @Test
+  fun listDetailRejectsNonPositiveOrInfiniteListPaneWidth() {
+    for (width in listOf(0.dp, (-1).dp, Dp.Infinity, Dp.Unspecified)) {
+      val failed = runCatching {
+        designBoard("A") {
+          listDetail(list = { Text("List") }, detail = { Text("Detail") }, listPaneWidth = width)
+        }
+      }
+        .isFailure
+      assertTrue("Expected rejection for $width", failed)
+    }
   }
 
   @Test
   fun boardDirectiveUsesMaterialPaneWidthsPerWindowClass() {
-    val medium = boardDirective(DpSize(802.dp, 802.dp), listPaneWidth = null)
-    val expanded = boardDirective(DpSize(1024.dp, 768.dp), listPaneWidth = null)
-    val large = boardDirective(DpSize(1280.dp, 800.dp), listPaneWidth = null)
-    val overridden = boardDirective(DpSize(1280.dp, 800.dp), listPaneWidth = 300.dp)
+    val medium = boardDirective(DpSize(802.dp, 802.dp))
+    val expanded = boardDirective(DpSize(1024.dp, 768.dp))
+    val large = boardDirective(DpSize(1280.dp, 800.dp))
     assertEquals(1, medium.maxHorizontalPartitions)
     assertEquals(360.dp, expanded.defaultPanePreferredWidth)
     assertEquals(412.dp, large.defaultPanePreferredWidth)
-    assertEquals(300.dp, overridden.defaultPanePreferredWidth)
   }
 
   @Test
@@ -174,4 +200,7 @@ class DesignBoardHostTest {
     assertEquals("'SOFT' 100, 'WONK' 1", display.fontVariation)
     assertEquals(null, typography["body-large"])
   }
+
+  private fun ExplorationBoard.listDetailStrategy(): PaneStrategy.ListDetail =
+    directions.single().paneStrategy as PaneStrategy.ListDetail
 }

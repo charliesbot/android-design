@@ -29,6 +29,7 @@ import bot.charlies.androiddesign.preview.feature.preview.theme.wear.WearThemeRe
 import bot.charlies.androiddesign.preview.kit.AD_PRIMARY_TAG
 import bot.charlies.androiddesign.preview.kit.BoardSurface
 import bot.charlies.androiddesign.preview.kit.ExplorePaneKey
+import bot.charlies.androiddesign.preview.kit.ExploreShellKey
 import bot.charlies.androiddesign.preview.model.A11yInfo
 import bot.charlies.androiddesign.preview.model.Axis
 import bot.charlies.androiddesign.preview.model.Bounds
@@ -319,7 +320,10 @@ internal object AndroidSlotTreeExtractor {
         distinctPanes += paneId
       }
     }
-    val multiPane = distinctPanes.size > 1
+    // Prefix pane ids when ids alone must tell panes apart: two panes side by side, or one pane
+    // inside an app shell, whose own nodes sit outside every pane.
+    val prefixPanes =
+      distinctPanes.size > 1 || (distinctPanes.isNotEmpty() && unmergedRoots.any(::holdsShell))
 
     val idByLayout = IdentityHashMap<LayoutInfo, String>()
     val usedIds = HashSet<String>()
@@ -330,7 +334,7 @@ internal object AndroidSlotTreeExtractor {
       val sig = semanticSignature(layout, claimed, semanticsByLayout, mergedByLayout)
       val lineSuffix = site.sourceLine?.let { "@L$it" }.orEmpty()
       val panePrefix =
-        if (multiPane) paneByLayout[layout]?.let { "${LayoutSummary.PANE_PREFIX}$it/" }.orEmpty()
+        if (prefixPanes) paneByLayout[layout]?.let { "${LayoutSummary.PANE_PREFIX}$it/" }.orEmpty()
         else ""
       val suffix =
         if (!sig.isNullOrBlank()) {
@@ -1092,6 +1096,9 @@ internal object AndroidSlotTreeExtractor {
       indexSemantics(node.children, out, paneRoots)
     }
   }
+
+  private fun holdsShell(node: SemanticsNode): Boolean =
+    node.config.contains(ExploreShellKey) || node.children.any(::holdsShell)
 
   private fun resolvePaneId(
     layout: LayoutInfo,

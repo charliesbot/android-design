@@ -45,28 +45,34 @@ object LayoutSummary {
   /** Summarizes a rendered [tree] from its hierarchy under [surface]. */
   fun of(tree: LayoutTree, surface: SurfaceSpec = SurfaceSpecs.forView(tree.view)): ViewLayout {
     val children = tree.nodes.groupBy { it.parent }
-    val roots =
+    val byId = tree.nodes.associateBy { it.id }
+    val shown =
       tree.nodes
-        .filter { it.parent == null && it.isLaidOut && it.id != NavigationNodes.CONTAINER_ID }
+        .filter { it.isLaidOut && it.id != NavigationNodes.CONTAINER_ID }
         .sortedBy { it.bounds.x }
+    // A pane's entry nodes are its outermost ones. An app shell around the panes makes them
+    // children of the shell's own nodes, so they are not always tree roots.
+    val paneRoots = shown.mapNotNull { node ->
+      paneName(node)
+        ?.takeIf { it != paneName(node.parent?.let(byId::get)) }
+        ?.let { pane -> pane to node }
+    }
     val paneEntries =
-      if (roots.any { it.id.startsWith(PANE_PREFIX) }) {
-        val byPane = linkedMapOf<String, MutableList<LayoutNode>>()
-        for (root in roots) {
-          if (!root.id.startsWith(PANE_PREFIX)) continue
-          val paneName = root.id.removePrefix(PANE_PREFIX).substringBefore('/')
-          byPane.getOrPut(paneName) { mutableListOf() } += root
-        }
-        byPane.map { (paneName, groupRoots) ->
+      if (paneRoots.isNotEmpty()) {
+        val byPane = paneRoots.groupBy({ it.first }, { it.second })
+        byPane.map { (pane, groupRoots) ->
           val paneChildren = groupRoots.flatMap {
             directContentChildren(it, children).ifEmpty { listOf(it) }
           }
-          Pane(paneName, "$PANE_PREFIX$paneName/", paneChildren)
+          Pane(pane, "$PANE_PREFIX$pane/", paneChildren)
         }
       } else {
-        val contentNodes = roots.flatMap {
-          directContentChildren(it, children).ifEmpty { listOf(it) }
-        }
+        val contentNodes =
+          shown
+            .filter { it.parent == null }
+            .flatMap {
+              directContentChildren(it, children).ifEmpty { listOf(it) }
+            }
         listOf(Pane(tree.screen, "", contentNodes))
       }
     return ViewLayout(
@@ -74,6 +80,10 @@ object LayoutSummary {
       panes = paneEntries.associate { it.screen to regions(it) },
     )
   }
+
+  /** The pane named by [node]'s id prefix, or null for a node outside every pane. */
+  private fun paneName(node: LayoutNode?): String? =
+    node?.id?.takeIf { it.startsWith(PANE_PREFIX) }?.removePrefix(PANE_PREFIX)?.substringBefore('/')
 
   private fun directContentChildren(
     root: LayoutNode,

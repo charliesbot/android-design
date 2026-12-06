@@ -10,7 +10,8 @@ val preview = designBoard(name = "Exploration", seed = 0xFFB5523BL, variant = Pa
 val preview = wearBoard(name = "Wear", seed = 0xFF3E8E7EL) { ... } // top-level property returning ExplorationBoard
 fun direction(name: String, block: DirectionScope.() -> Unit)
 fun screen(id: String = "main", content: @Composable () -> Unit) // first screen declared is start
-fun listDetail(id: String = "list", detailId: String = "detail", list: @Composable (onOpenDetail: () -> Unit) -> Unit, detail: @Composable () -> Unit, placeholder: (@Composable () -> Unit)? = null, rail: (@Composable () -> Unit)? = null, listPaneWidth: Dp? = null) // rail: drawn left of the panes only when two panes show; listPaneWidth defaults to 360.dp expanded, 412.dp large
+fun listDetail(id: String = "list", detailId: String = "detail", list: @Composable (onOpenDetail: () -> Unit) -> Unit, detail: @Composable () -> Unit, placeholder: (@Composable () -> Unit)? = null, listPaneWidth: Dp? = null) // listPaneWidth: list pane width when two panes show (Material default 360.dp expanded, 412.dp large)
+fun shell(content: @Composable (screenId: String, content: @Composable () -> Unit) -> Unit) // app chrome around every screen, e.g. BoxWithConstraints { val wide = maxWidth >= 600.dp; Row { if (wide) WideNavigationRail { ... }; Box(Modifier.weight(1f)) { content() } } }; screenId is the top of the back stack, so on expanded and large "detail" still shows the list beside it
 fun supportingPane(id: String = "main", supportingId: String = "supporting", main: @Composable (onOpenSupporting: () -> Unit) -> Unit, supporting: @Composable () -> Unit)
 fun overlay(id: String, screen: String? = null, content: @Composable () -> Unit) // opens on active overlay inspection
 @Composable fun SymbolIcon(name: String, contentDescription: String? = null, modifier: Modifier = Modifier, filled: Boolean = false, size: Dp = 24.dp, tint: Color = LocalContentColor.current)
