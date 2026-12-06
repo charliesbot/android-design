@@ -91,6 +91,31 @@ class ComposeSignaturesTest(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "Missing symbol EdgeButton"):
                 gen.verify_wear_aars("1.8.0-alpha03", gradle_files=gradle_files, require_cache=True)
 
+    def test_verify_navigation_suite_aar_checks_scaffold_and_item(self):
+        with tempfile.TemporaryDirectory() as td:
+            gradle_files = Path(td)
+            aar_dir = (
+                gradle_files
+                / "androidx.compose.material3/material3-adaptive-navigation-suite-android/1.5.0/abc"
+            )
+            aar_dir.mkdir(parents=True)
+            scaffold = "androidx/compose/material3/adaptive/navigationsuite/NavigationSuiteScaffoldKt.class"
+
+            def write_aar(symbols: bytes) -> None:
+                jar_buf = io.BytesIO()
+                with zipfile.ZipFile(jar_buf, "w") as jar:
+                    jar.writestr(scaffold, symbols)
+                with zipfile.ZipFile(aar_dir / "material3-adaptive-navigation-suite.aar", "w") as aar:
+                    aar.writestr("classes.jar", jar_buf.getvalue())
+
+            write_aar(b"NavigationSuiteScaffold NavigationSuiteItem")
+            gen.verify_navigation_suite_aar("1.5.0", gradle_files=gradle_files, require_cache=True)
+            write_aar(b"NavigationSuiteScaffold")
+            with self.assertRaisesRegex(RuntimeError, "Missing symbol NavigationSuiteItem"):
+                gen.verify_navigation_suite_aar("1.5.0", gradle_files=gradle_files, require_cache=True)
+            with self.assertRaisesRegex(RuntimeError, "Missing material3-adaptive-navigation-suite"):
+                gen.verify_navigation_suite_aar("1.4.0", gradle_files=gradle_files, require_cache=True)
+
 
 if __name__ == "__main__":
     unittest.main()

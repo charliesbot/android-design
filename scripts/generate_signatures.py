@@ -3,7 +3,7 @@
 
 Reads versions from app/gradle/libs.versions.toml, validates Material 3 names against
 scripts/material3-inventory.txt, verifies Kit DSL declarations in app/host/.../kit/, and checks
-Wear M3 and Foundation symbols from cached AndroidX Wear AARs.
+Wear M3, Foundation, and navigation suite symbols from cached AndroidX AARs.
 """
 
 import argparse
@@ -234,15 +234,43 @@ def verify_wear_aars(
         ("androidx/wear/compose/foundation/lazy/TransformingLazyColumnKt.class", b"TransformingLazyColumn"),
     )
     for aar_path, checks in ((m3_aar, m3_checks), (fn_aar, fn_checks)):
-        with zipfile.ZipFile(aar_path) as aar:
-            classes_bytes = aar.read("classes.jar")
-        with zipfile.ZipFile(io.BytesIO(classes_bytes)) as jar:
-            names = set(jar.namelist())
-            for cls_name, sym in checks:
-                if cls_name not in names:
-                    raise RuntimeError(f"Missing Wear class {cls_name} in {aar_path}")
-                if sym not in jar.read(cls_name):
-                    raise RuntimeError(f"Missing symbol {sym.decode()} in {cls_name} ({aar_path})")
+        verify_aar_symbols(aar_path, checks)
+
+
+def verify_navigation_suite_aar(
+    m3_version: str,
+    gradle_files: Path = GRADLE_FILES,
+    require_cache: bool = True,
+) -> None:
+    """Checks the navigation suite artifact, versioned with Material 3, for the symbols the sheet names."""
+    _, aar_path = find_aar(
+        "androidx.compose.material3",
+        "material3-adaptive-navigation-suite-android",
+        m3_version,
+        gradle_files=gradle_files,
+    )
+    if aar_path is None:
+        if require_cache:
+            raise RuntimeError(
+                f"Missing material3-adaptive-navigation-suite {m3_version} AAR in {gradle_files}; run `cd app && ./gradlew :host:exportBootstrap`"
+            )
+        return
+    scaffold = "androidx/compose/material3/adaptive/navigationsuite/NavigationSuiteScaffoldKt.class"
+    verify_aar_symbols(
+        aar_path, ((scaffold, b"NavigationSuiteScaffold"), (scaffold, b"NavigationSuiteItem"))
+    )
+
+
+def verify_aar_symbols(aar_path: Path, checks) -> None:
+    with zipfile.ZipFile(aar_path) as aar:
+        classes_bytes = aar.read("classes.jar")
+    with zipfile.ZipFile(io.BytesIO(classes_bytes)) as jar:
+        names = set(jar.namelist())
+        for cls_name, sym in checks:
+            if cls_name not in names:
+                raise RuntimeError(f"Missing class {cls_name} in {aar_path}")
+            if sym not in jar.read(cls_name):
+                raise RuntimeError(f"Missing symbol {sym.decode()} in {cls_name} ({aar_path})")
 
 
 def verify_inventory(inventory: set[str]) -> list[str]:
@@ -250,7 +278,7 @@ def verify_inventory(inventory: set[str]) -> list[str]:
     return missing
 
 
-def render_markdown(require_wear_cache: bool = False) -> str:
+def render_markdown(require_aar_cache: bool = False) -> str:
     inventory = load_inventory()
     missing = verify_inventory(inventory)
     if missing:
@@ -263,7 +291,8 @@ def render_markdown(require_wear_cache: bool = False) -> str:
 
     androidx_m3 = read_toml_version(APP_TOML, "androidxMaterial3")
     wear_m3 = read_toml_version(APP_TOML, "androidxWearCompose")
-    verify_wear_aars(wear_m3, require_cache=require_wear_cache)
+    verify_wear_aars(wear_m3, require_cache=require_aar_cache)
+    verify_navigation_suite_aar(androidx_m3, require_cache=require_aar_cache)
 
     shape_samples = ", ".join(
         name.removeprefix("MaterialShapes.")
@@ -320,6 +349,7 @@ def render_markdown(require_wear_cache: bool = False) -> str:
         "ShortNavigationBar { ShortNavigationBarItem(selected = ..., onClick = {}, icon = { ... }, label = { Text(...) }, iconPosition = NavigationItemIconPosition.Top) }",
         "WideNavigationRail(state = rememberWideNavigationRailState(), header = { ... }) { WideNavigationRailItem(railExpanded = false, icon = { ... }, label = { Text(...) }, selected = ..., onClick = {}, colors = WideNavigationRailItemDefaults.colors()) }",
         "ModalWideNavigationRail(state = rememberWideNavigationRailState(), hideOnCollapse = false, header = { ... }) { ... }",
+        "NavigationSuiteScaffold(navigationItems = { NavigationSuiteItem(selected = ..., onClick = {}, icon = { ... }, label = { Text(...) }) }) { ... } // import androidx.compose.material3.adaptive.navigationsuite.*; bar on compact, rail from medium up; around panes, call it in shell { _, content -> NavigationSuiteScaffold(...) { content() } }",
         "",
         "// Buttons, Toggle/Split/Button Groups, Chips, Sliders & FABs (XS 32.dp, S 40.dp, M 56.dp, L 96.dp, XL 136.dp)",
         "Button(onClick = {}, shapes = ButtonDefaults.shapesFor(56.dp), contentPadding = ButtonDefaults.contentPaddingFor(56.dp)) { ... }",
@@ -426,7 +456,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--out", type=Path, default=OUT_PATH)
     args = parser.parse_args()
-    markdown = render_markdown(require_wear_cache=True)
+    markdown = render_markdown(require_aar_cache=True)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(markdown, encoding="utf-8")
     print(f"Wrote {args.out.relative_to(ROOT)} ({len(markdown.splitlines())} lines)")

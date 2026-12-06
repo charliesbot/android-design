@@ -46,6 +46,7 @@ VerticalFloatingToolbar(expanded = true, colors = FloatingToolbarDefaults.standa
 ShortNavigationBar { ShortNavigationBarItem(selected = ..., onClick = {}, icon = { ... }, label = { Text(...) }, iconPosition = NavigationItemIconPosition.Top) }
 WideNavigationRail(state = rememberWideNavigationRailState(), header = { ... }) { WideNavigationRailItem(railExpanded = false, icon = { ... }, label = { Text(...) }, selected = ..., onClick = {}, colors = WideNavigationRailItemDefaults.colors()) }
 ModalWideNavigationRail(state = rememberWideNavigationRailState(), hideOnCollapse = false, header = { ... }) { ... }
+NavigationSuiteScaffold(navigationItems = { NavigationSuiteItem(selected = ..., onClick = {}, icon = { ... }, label = { Text(...) }) }) { ... } // import androidx.compose.material3.adaptive.navigationsuite.*; bar on compact, rail from medium up; around panes, call it in shell { _, content -> NavigationSuiteScaffold(...) { content() } }
 
 // Buttons, Toggle/Split/Button Groups, Chips, Sliders & FABs (XS 32.dp, S 40.dp, M 56.dp, L 96.dp, XL 136.dp)
 Button(onClick = {}, shapes = ButtonDefaults.shapesFor(56.dp), contentPadding = ButtonDefaults.contentPaddingFor(56.dp)) { ... }
