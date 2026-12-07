@@ -34,3 +34,5 @@ writable_roots = ["~/.cache/android-design-preview", "~/.gradle"]
 ## Local development override (contributors only)
 
 To run against a local checkout (`./gradlew :host:exportBootstrap`), set `ANDROID_DESIGN_PREVIEW_SRC` to the repository root path (`<path-to-repo>`), or run `./scripts/install_local_plugin.sh` from your clone to run `:host:exportBootstrap` and link `app/` into `~/.cache/android-design-preview/<version>/src/app`.
+
+In a Git checkout the script records which sources each bootstrap was built from. After you pull or edit `app/`, the next command stops the shared server, reruns `:host:exportBootstrap` (incremental), and starts the server on the new jars, so no manual rebuild is needed. `stop` and `status` never rebuild, and a bootstrap named by `ANDROID_DESIGN_PREVIEW_BOOTSTRAP_DIR` is yours to keep current.
