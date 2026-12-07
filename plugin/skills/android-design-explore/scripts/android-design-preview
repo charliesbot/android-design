@@ -362,47 +362,61 @@ run_gradle_bootstrap() {
 }
 
 # Prints a fingerprint of the sources in app dir $1: its committed Git tree plus a checksum of
-# uncommitted and untracked changes. Prints nothing outside a Git checkout, or when the caller
-# names its own bootstrap dir, so those bootstraps are never judged stale.
+# uncommitted and untracked changes. Prints nothing outside a Git checkout, when any Git step
+# fails, or when the caller names its own bootstrap dir, so those bootstraps are never judged
+# stale.
 source_stamp() {
   [ -z "${ANDROID_DESIGN_PREVIEW_BOOTSTRAP_DIR:-}" ] || return 0
   command -v git >/dev/null 2>&1 || return 0
   _tree="$(git -C "$1" rev-parse HEAD:./ 2>/dev/null)" || return 0
+  _diff="$(git -C "$1" diff HEAD --no-ext-diff --binary -- . 2>/dev/null)" || return 0
   _untracked="$(git -C "$1" -c core.quotePath=false ls-files --others --exclude-standard -- . 2>/dev/null)" || return 0
-  _changes="$(
-    {
-      git -C "$1" diff HEAD --no-ext-diff --binary -- . 2>/dev/null
-      if [ -n "$_untracked" ]; then
-        printf '%s\n' "$_untracked"
-        printf '%s\n' "$_untracked" | (cd "$1" && git hash-object --stdin-paths) 2>/dev/null
-      fi
-    } | cksum
-  )"
+  # Git hashes regular files, by absolute path because it reads --stdin-paths from the repo's top
+  # level; a link counts by its target, so a dangling or directory link cannot stop the files
+  # after it from being hashed.
+  _files=""
+  _links=""
+  if [ -n "$_untracked" ]; then
+    _files="$(printf '%s\n' "$_untracked" | while IFS= read -r _path; do
+      if [ -f "$1/$_path" ] && [ ! -L "$1/$_path" ]; then printf '%s\n' "$1/$_path"; fi
+    done)"
+    _links="$(printf '%s\n' "$_untracked" | while IFS= read -r _path; do
+      if [ -L "$1/$_path" ]; then printf '%s -> %s\n' "$_path" "$(readlink "$1/$_path")"; fi
+    done)"
+  fi
+  _hashes=""
+  if [ -n "$_files" ]; then
+    _hashes="$(printf '%s\n' "$_files" | git -C "$1" hash-object --stdin-paths 2>/dev/null)" || return 0
+  fi
+  _changes="$(printf '%s\n%s\n%s\n%s\n' "$_diff" "$_untracked" "$_hashes" "$_links" | cksum)"
   printf '%s %s\n' "$_tree" "$_changes"
 }
 
-# True when bootstrap dir $1 was built from the app sources as they are now. `stop` and `status`
-# never wait on a rebuild, and unfingerprinted sources count as current.
+# True when bootstrap dir $2 was built from the sources in app dir $1 as they are now. Commands
+# that need no fresh runtime never wait on a rebuild (a missing or broken bootstrap still builds),
+# and unfingerprinted sources count as current.
 bootstrap_current() {
-  case "$2" in stop|status) return 0 ;; esac
-  _stamp="$(source_stamp "$APP_DIR")"
+  case "${3:-}" in stop|status|install|--help|-h|--version|"") return 0 ;; esac
+  _stamp="$(source_stamp "$1")"
   [ -n "$_stamp" ] || return 0
-  [ "$(cat "$1/source-stamp" 2>/dev/null || true)" = "$_stamp" ]
+  [ "$(cat "$2/source-stamp" 2>/dev/null || true)" = "$_stamp" ]
 }
 
 # Stops the shared server before Gradle rewrites the jars it runs from. The bootstrap is still
 # valid here, so its client classpath can ask; the next command starts a server on the new jars.
 stop_shared_server() {
-  ANDROID_DESIGN_CACHE_DIR="$CACHE_ROOT" "$JAVA_BIN" -Djava.awt.headless=true "@$1/client.cp" bot.charlies.androiddesign.preview.app.MainKt stop >/dev/null 2>&1 || true
+  ANDROID_DESIGN_CACHE_DIR="$CACHE_ROOT" "$JAVA_BIN" -Djava.awt.headless=true -XX:+TieredCompilation -XX:TieredStopAtLevel=1 "@$1/client.cp" bot.charlies.androiddesign.preview.app.MainKt stop >/dev/null 2>&1 || true
 }
 
-# Builds the bootstrap for app dir $1 into $2 and records the sources it was built from.
+# Builds the bootstrap for app dir $1 into $2 and records the sources it was built from. The
+# stamp is renamed into place so a concurrent reader never sees half of it.
 rebuild_bootstrap() {
   _stamp="$(source_stamp "$1")"
   run_gradle_bootstrap "$1"
   bootstrap_valid "$2" || fail_json "bootstrap_invalid" "Gradle bootstrap completed but outputs in $2 are incomplete"
   if [ -n "$_stamp" ]; then
-    printf '%s\n' "$_stamp" > "$2/source-stamp"
+    printf '%s\n' "$_stamp" > "$2/source-stamp.tmp.$$"
+    mv -f "$2/source-stamp.tmp.$$" "$2/source-stamp"
   fi
 }
 
@@ -457,7 +471,7 @@ BOOTSTRAP_DIR=""
 _warm_ready=0
 if resolve_existing_app_dir "$SCRIPT_DIR"; then
   BOOTSTRAP_DIR="${ANDROID_DESIGN_PREVIEW_BOOTSTRAP_DIR:-$APP_DIR/host/build/bootstrap}"
-  if bootstrap_valid "$BOOTSTRAP_DIR" "$cmd" && bootstrap_current "$BOOTSTRAP_DIR" "$cmd"; then
+  if bootstrap_valid "$BOOTSTRAP_DIR" "$cmd" && bootstrap_current "$APP_DIR" "$BOOTSTRAP_DIR" "$cmd"; then
     _warm_ready=1
   fi
 fi
@@ -475,7 +489,7 @@ if [ "$_warm_ready" -ne 1 ]; then
 
   if ! bootstrap_valid "$BOOTSTRAP_DIR" "$cmd"; then
     rebuild_bootstrap "$APP_DIR" "$BOOTSTRAP_DIR"
-  elif ! bootstrap_current "$BOOTSTRAP_DIR" "$cmd"; then
+  elif ! bootstrap_current "$APP_DIR" "$BOOTSTRAP_DIR" "$cmd"; then
     stop_shared_server "$BOOTSTRAP_DIR"
     rebuild_bootstrap "$APP_DIR" "$BOOTSTRAP_DIR"
   fi
