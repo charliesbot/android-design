@@ -79,6 +79,7 @@ internal object AndroidSlotTreeExtractor {
 
   private data class FrameContext(
     val sourceFile: String?,
+    /** The exploration line of the nearest call in the exploration file, through library frames. */
     val lineNumber: Int?,
     val rawName: String?,
     val inCrossLayerCall: Boolean = false,
@@ -156,6 +157,12 @@ internal object AndroidSlotTreeExtractor {
           else -> ownFile ?: caller?.sourceFile
         }
 
+      // Chrome the library draws for an exploration call, such as a NavigationSuiteScaffold's bar
+      // or rail, points at that call: the line the exploration can change.
+      val drawnForExploration = resolvedFile != explorationFile && caller?.lineNumber != null
+      val siteFile = if (drawnForExploration) explorationFile else resolvedFile
+      val siteLine = if (drawnForExploration) caller.lineNumber else resolvedLine
+
       val isKnownComponent = CallNameMapper.isKnown(fnName, surface)
       val isDirectLayout = group.node is LayoutInfo
       val isTargetCall =
@@ -175,8 +182,8 @@ internal object AndroidSlotTreeExtractor {
                   CallSite(
                     rawName = fnName,
                     mappedType = CallNameMapper.map(fnName, surface),
-                    sourceFile = resolvedFile,
-                    sourceLine = resolvedLine,
+                    sourceFile = siteFile,
+                    sourceLine = siteLine,
                     order = orderCounter++,
                   ),
                 )
@@ -191,8 +198,8 @@ internal object AndroidSlotTreeExtractor {
               CallSite(
                 rawName = fnName,
                 mappedType = mapped,
-                sourceFile = resolvedFile,
-                sourceLine = resolvedLine,
+                sourceFile = siteFile,
+                sourceLine = siteLine,
                 order = orderCounter++,
               )
           }

@@ -16,7 +16,7 @@ python3 run.py prepare --out /tmp/design-eval --cases music
 
 Preparation makes `music/` a fresh Git repository fixture (one empty commit) with `design/` holding the brief's assets in `design/assets/`, and a snapshot of both skills (copied from `plugin/skills/` into `skills/android-design` and `skills/android-design-explore`). There is no starter and no `DESIGN.md`: the agent writes only the exploration at `design/proposal.explore.kt`, keeping its tokens on the board. `music/case.json` records the exploration path and title, and the command prints the target path.
 
-Read `/tmp/design-eval/music/prompt.md` in the agent session you want to test. Have that agent design the brief using the copied skills. The agent verifies its work through the `android-design-preview` CLI (`check` and `tree`); the runner compiles and renders again device-free with layoutlib. The output directory must be new; preparation never overwrites existing work. Omit `--cases` to prepare all eight cases: the phone cases music, finance, settings, trek, and recipes, and the Wear cases workout, player, and reminder.
+Read `/tmp/design-eval/music/prompt.md` in the agent session you want to test. Have that agent design the brief using the copied skills. The agent verifies its work through the `android-design-preview` CLI (`check` and `tree`); the runner compiles and renders again device-free with layoutlib. The output directory must be new; preparation never overwrites existing work. Omit `--cases` to prepare all nine cases: the phone cases music, finance, settings, trek, recipes, and mail, and the Wear cases workout, player, and reminder.
 
 ## Surfaces
 
@@ -24,7 +24,7 @@ Each case in `evals.json` has a `surface`. A `.explore.kt` file declares `design
 
 | Surface | Cases | Views | Checks | Rubric |
 | --- | --- | --- | --- | --- |
-| `phone` | music, finance, settings, trek, recipes | five, below | `C-valid`, `C-review`, `C-palette` | General items, the four code items, and the case's own |
+| `phone` | music, finance, settings, trek, recipes, mail | five, below | `C-valid`, `C-review`, `C-palette` | General items, the four code items, and the case's own |
 | `wear` | workout, player, reminder | `watch` (204x204) and `watch-large` (227x227), both round and dark | `C-valid`, `C-review` | `R-hierarchy`, `R-controls`, `R-text`, the five `R-wear-*` items, and the case's own |
 
 Wear renders natively with `androidx.wear.compose.material3` inside the device-free layoutlib runtime (`docs/design/visual-design-exploration-v7.md`). `agent-prompt.md` is shared; `SURFACE_PROMPT` in `run.py` fills in where the exploration must work and how to interpret `android-design-preview check` layout summaries for each surface. `C-palette` is skipped for Wear on purpose: it guards the phone theme variant against neon surfaces, while a Wear board builds from black through Wear's own color mapping, and `R-wear-color` judges the rendered color directly. `rubric.md` says which items each surface judges. To point eval runs at a custom checkout or bootstrap directory, set `ANDROID_DESIGN_PREVIEW_SRC=/path/to/repo/app` or `ANDROID_DESIGN_PREVIEW_BOOTSTRAP_DIR=/path/to/bootstrap`.

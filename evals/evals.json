@@ -537,6 +537,106 @@
       ]
     },
     {
+      "id": 9,
+      "name": "mail",
+      "surface": "phone",
+      "prompt": "The inbox of an email app called \"Relay\". The app has four top-level destinations (Inbox, Starred, Sent, and Settings), and the navigation between them is part of this design. Show the inbox: 8 conversations (fake senders, subjects, a one-line preview, and a time, with 3 of them unread) and a way to write a new email. Opening a conversation shows its subject, the sender and time, a body of two or three short paragraphs, and a way to reply. It must work and adapt across compact (411x923), medium (802x802), expanded (1024x768), and large (1280x800) windows; light and dark should both work. In-memory state only.",
+      "expected_output": "A navigation bar on compact and a navigation rail beside the panes from medium up, drawn once; the inbox beside the open conversation (or an empty state) on expanded and large; compose as the one FAB; unread conversations read at a glance",
+      "files": [],
+      "assertions": [
+        {
+          "id": "C-valid",
+          "text": "The proposal (and DESIGN.md when present) is valid: the previewer app's `render` accepted it (`valid` in report.json)",
+          "type": "code"
+        },
+        {
+          "id": "C-review",
+          "text": "Every render in report.json passes the app's finding rules; no renders counts as a failure",
+          "type": "code"
+        },
+        {
+          "id": "C-palette",
+          "text": "The merged theme variant in report.json is not expressive or vibrant",
+          "type": "code"
+        },
+        {
+          "id": "R-hierarchy",
+          "text": "See rubric.md",
+          "type": "rubric"
+        },
+        {
+          "id": "R-fill",
+          "text": "See rubric.md",
+          "type": "rubric"
+        },
+        {
+          "id": "R-surfaces",
+          "text": "See rubric.md",
+          "type": "rubric"
+        },
+        {
+          "id": "R-controls",
+          "text": "See rubric.md",
+          "type": "rubric"
+        },
+        {
+          "id": "R-font",
+          "text": "See rubric.md",
+          "type": "rubric"
+        },
+        {
+          "id": "R-platform",
+          "text": "See rubric.md",
+          "type": "rubric"
+        },
+        {
+          "id": "R-text",
+          "text": "See rubric.md",
+          "type": "rubric"
+        },
+        {
+          "id": "R-dark",
+          "text": "See rubric.md",
+          "type": "rubric"
+        },
+        {
+          "id": "R-adaptive",
+          "text": "See rubric.md",
+          "type": "rubric"
+        },
+        {
+          "id": "R-idea",
+          "text": "See rubric.md",
+          "type": "rubric"
+        },
+        {
+          "id": "R-semantics",
+          "text": "See rubric.md",
+          "type": "rubric"
+        },
+        {
+          "id": "R-fields",
+          "text": "See rubric.md",
+          "type": "rubric"
+        },
+        {
+          "id": "R-visibility",
+          "text": "See rubric.md",
+          "type": "rubric"
+        },
+        {
+          "id": "R-blur",
+          "text": "See rubric.md",
+          "type": "rubric"
+        },
+        {
+          "id": "R-mail-navigation",
+          "text": "Navigation to the four destinations appears exactly once in every render of the inbox: a navigation bar on compact, a navigation rail on expanded and large, and either on medium. The compact conversation is a child screen and may hide the bar, since bars serve top-level destinations. When the rail shows, it sits in the window's leading rail region beside the content and spans the window height, never inside the inbox pane or repeated in the conversation pane. On expanded and large, the inbox and the open conversation (or an empty state while none is open) show side by side.",
+          "type": "rubric"
+        }
+      ]
+    },
+    {
       "id": 5,
       "name": "workout",
       "surface": "wear",
