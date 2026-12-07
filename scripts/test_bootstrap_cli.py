@@ -49,6 +49,7 @@ fi
   printf 'CACHE_DIR=%s\\n' "${{ANDROID_DESIGN_CACHE_DIR:-}}"
   printf 'JAVA_HOME=%s\\n' "${{JAVA_HOME:-}}"
 }} > "{capture_file}"
+printf 'ARGS=%s\\n' "$*" >> "{capture_file}.log"
 exit 0
 """,
   )
@@ -135,6 +136,27 @@ printf -- '-cp\\n%s:%s\\n' "$bdir/dep1.jar" "$bdir/dep2.jar" > "$bdir/worker.cp"
   return app_dir, marker
 
 
+def _git(repo: pathlib.Path, *args: str) -> None:
+  subprocess.run(
+      ["git", "-c", "user.name=t", "-c", "user.email=t@example.com", "-C", str(repo), *args],
+      check=True,
+      capture_output=True,
+  )
+
+
+def _make_git_app_dir(root: pathlib.Path) -> tuple[pathlib.Path, pathlib.Path]:
+  """A fake app dir inside a committed Git checkout that ignores build outputs, as the repo does."""
+  repo = root / "repo"
+  repo.mkdir()
+  app_dir, marker = _make_fake_app_dir(repo, name="app")
+  (app_dir / "Source.kt").write_text("val a = 1\n", encoding="utf-8")
+  (repo / ".gitignore").write_text("build/\n*_gradle_marker*\n", encoding="utf-8")
+  _git(repo, "init", "-q")
+  _git(repo, "add", "-A")
+  _git(repo, "commit", "-q", "-m", "init")
+  return app_dir, marker
+
+
 class BootstrapCliTest(unittest.TestCase):
 
   def _base_env(self, tmp: pathlib.Path, capture_file: pathlib.Path) -> dict[str, str]:
@@ -197,6 +219,120 @@ class BootstrapCliTest(unittest.TestCase):
       captured_srv = capture.read_text(encoding="utf-8")
       self.assertNotIn("TieredStopAtLevel=1", captured_srv)
       self.assertIn(f"@{resolved_bdir / 'server.cp'}", captured_srv)
+
+  def test_bootstrap_built_from_other_sources_is_rebuilt_after_stopping_the_server(self) -> None:
+    with tempfile.TemporaryDirectory() as td:
+      tmp = pathlib.Path(td)
+      capture = tmp / "java_capture.txt"
+      env = self._base_env(tmp, capture)
+      app_dir, marker = _make_git_app_dir(tmp)
+      _populate_bootstrap(app_dir)
+      env["ANDROID_DESIGN_PREVIEW_SRC"] = str(app_dir)
+      runs = pathlib.Path(f"{marker}.runs")
+      java_log = pathlib.Path(f"{capture}.log")
+
+      def check() -> None:
+        res = subprocess.run(
+            [str(SKILL_SCRIPT), "check", "board.explore.kt"],
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        self.assertEqual(res.returncode, 0, res.stderr)
+
+      def build_count() -> int:
+        return len(runs.read_text(encoding="utf-8").splitlines()) if runs.exists() else 0
+
+      # A bootstrap with no record of its sources (built by hand) is rebuilt once, after the
+      # shared server running its jars is stopped, and then reused.
+      check()
+      self.assertEqual(build_count(), 1)
+      calls = java_log.read_text(encoding="utf-8").splitlines()
+      self.assertEqual(calls[0].split()[-1], "stop", calls)
+      self.assertTrue(calls[-1].endswith("check board.explore.kt"), calls)
+      check()
+      self.assertEqual(build_count(), 1, "Unchanged sources reuse the bootstrap")
+
+      # Uncommitted edits, untracked files, and new commits each make it stale again.
+      (app_dir / "Source.kt").write_text("val a = 2\n", encoding="utf-8")
+      check()
+      self.assertEqual(build_count(), 2)
+      check()
+      self.assertEqual(build_count(), 2)
+      (app_dir / "Added.kt").write_text("val b = 1\n", encoding="utf-8")
+      check()
+      self.assertEqual(build_count(), 3)
+      _git(app_dir.parent, "add", "-A")
+      _git(app_dir.parent, "commit", "-q", "-m", "edit")
+      check()
+      self.assertEqual(build_count(), 4)
+      check()
+      self.assertEqual(build_count(), 4)
+
+      # Edits outside the app dir do not touch the bootstrap.
+      (app_dir.parent / "README.md").write_text("notes\n", encoding="utf-8")
+      check()
+      self.assertEqual(build_count(), 4)
+
+  def test_commands_that_need_no_fresh_runtime_and_explicit_bootstrap_dir_never_rebuild(self) -> None:
+    with tempfile.TemporaryDirectory() as td:
+      tmp = pathlib.Path(td)
+      capture = tmp / "java_capture.txt"
+      env = self._base_env(tmp, capture)
+      app_dir, marker = _make_git_app_dir(tmp)
+      bdir = _populate_bootstrap(app_dir)
+      env["ANDROID_DESIGN_PREVIEW_SRC"] = str(app_dir)
+
+      for args in (["stop"], ["status"], ["install"], ["--help"], ["-h"], ["--version"], []):
+        res = subprocess.run(
+            [str(SKILL_SCRIPT), *args], env=env, capture_output=True, text=True, timeout=30
+        )
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertFalse(marker.exists(), f"{args} must not rebuild for stale sources")
+
+      env["ANDROID_DESIGN_PREVIEW_BOOTSTRAP_DIR"] = str(bdir)
+      res = subprocess.run(
+          [str(SKILL_SCRIPT), "check", "board.explore.kt"],
+          env=env,
+          capture_output=True,
+          text=True,
+          timeout=30,
+      )
+      self.assertEqual(res.returncode, 0, res.stderr)
+      self.assertFalse(marker.exists(), "An explicit bootstrap dir is the caller's to keep current")
+
+  def test_untracked_symlinks_do_not_hide_edits_to_other_untracked_files(self) -> None:
+    with tempfile.TemporaryDirectory() as td:
+      tmp = pathlib.Path(td)
+      capture = tmp / "java_capture.txt"
+      env = self._base_env(tmp, capture)
+      app_dir, marker = _make_git_app_dir(tmp)
+      _populate_bootstrap(app_dir)
+      env["ANDROID_DESIGN_PREVIEW_SRC"] = str(app_dir)
+      runs = pathlib.Path(f"{marker}.runs")
+      # Sorted before the regular file, so a hash that stops at the first bad entry skips it.
+      os.symlink(str(tmp / "missing-target"), app_dir / "a-dangling-link")
+      (app_dir / "b-notes.kt").write_text("val n = 1\n", encoding="utf-8")
+
+      def check_and_count() -> int:
+        res = subprocess.run(
+            [str(SKILL_SCRIPT), "check", "board.explore.kt"],
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        self.assertEqual(res.returncode, 0, res.stderr)
+        return len(runs.read_text(encoding="utf-8").splitlines()) if runs.exists() else 0
+
+      self.assertEqual(check_and_count(), 1)
+      self.assertEqual(check_and_count(), 1)
+      (app_dir / "b-notes.kt").write_text("val n = 2\n", encoding="utf-8")
+      self.assertEqual(check_and_count(), 2, "Editing an untracked file next to a dangling link rebuilds")
+      os.remove(app_dir / "a-dangling-link")
+      os.symlink(str(tmp / "other-target"), app_dir / "a-dangling-link")
+      self.assertEqual(check_and_count(), 3, "Retargeting an untracked link rebuilds")
 
   def test_evicted_cp_entry_triggers_gradle_rebootstrap(self) -> None:
     with tempfile.TemporaryDirectory() as td:
