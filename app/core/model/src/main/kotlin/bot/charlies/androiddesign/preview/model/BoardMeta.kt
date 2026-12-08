@@ -23,10 +23,22 @@ data class DirectionMeta(
 }
 
 /** Canonical board structure metadata shared by the render worker, server, and browser board. */
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class BoardMeta(
   val surface: String = "phone",
   val boardName: String? = null,
   val directions: List<DirectionMeta>,
   val views: List<ViewSpec>,
-)
+  @EncodeDefault(EncodeDefault.Mode.ALWAYS)
+  val defaultBrightness: Brightness = SurfaceSpecs.forKey(surface).defaultBrightness,
+  @EncodeDefault(EncodeDefault.Mode.ALWAYS)
+  val allowedBrightnesses: List<Brightness> =
+    SurfaceSpecs.forKey(surface).allowedBrightnesses.toList(),
+  @EncodeDefault(EncodeDefault.Mode.ALWAYS)
+  val defaultTargets: List<ViewTarget> = SurfaceSpecs.forKey(surface).defaultTargets,
+  @EncodeDefault(EncodeDefault.Mode.ALWAYS)
+  val primaryTargets: List<ViewTarget> = SurfaceSpecs.forKey(surface).primaryTargets,
+) {
+  fun surfaceSpec(): SurfaceSpec = SurfaceSpecs.forKey(surface)
+}

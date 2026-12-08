@@ -5,6 +5,7 @@ import bot.charlies.androiddesign.preview.domain.CheckError
 import bot.charlies.androiddesign.preview.domain.ViewCheck
 import bot.charlies.androiddesign.preview.model.BoardSurface
 import bot.charlies.androiddesign.preview.model.Brightness
+import bot.charlies.androiddesign.preview.model.ViewTarget
 import bot.charlies.androiddesign.preview.model.Views
 import java.nio.file.Files
 import java.nio.file.Path
@@ -52,11 +53,11 @@ class CheckImagePolicyTest {
   @Test
   fun `primaryTargets and initial frame gating match phone and wear surfaces`() {
     assertEquals(
-      setOf("compact" to Brightness.Light, "large" to Brightness.Light),
+      setOf(ViewTarget("compact", Brightness.Light), ViewTarget("large", Brightness.Light)),
       CheckImagePolicy.primaryTargets(BoardSurface.Phone),
     )
     assertEquals(
-      setOf("watch" to Brightness.Dark, "watch-large" to Brightness.Dark),
+      setOf(ViewTarget("watch", Brightness.Dark), ViewTarget("watch-large", Brightness.Dark)),
       CheckImagePolicy.primaryTargets(BoardSurface.Wear),
     )
 

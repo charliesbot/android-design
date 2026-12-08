@@ -2,6 +2,7 @@ package bot.charlies.androiddesign.preview.app.server
 
 import bot.charlies.androiddesign.preview.model.BoardSurface
 import bot.charlies.androiddesign.preview.model.Brightness
+import bot.charlies.androiddesign.preview.model.ViewTarget
 import java.nio.file.Files
 
 /**
@@ -13,12 +14,7 @@ object CheckImagePolicy {
   private const val MAX_FAILING_IMAGES = 2
   private const val MAX_FOLLOWUP_TARGETS = 3
 
-  fun primaryTargets(surface: BoardSurface): Set<Pair<String, Brightness>> =
-    if (surface == BoardSurface.Wear) {
-      setOf("watch" to Brightness.Dark, "watch-large" to Brightness.Dark)
-    } else {
-      setOf("compact" to Brightness.Light, "large" to Brightness.Light)
-    }
+  fun primaryTargets(surface: BoardSurface): Set<ViewTarget> = surface.spec.primaryTargets.toSet()
 
   fun shouldRequestInitialFrame(
     scoped: Boolean,
@@ -26,7 +22,8 @@ object CheckImagePolicy {
     overlayId: String?,
     viewName: String,
     brightness: Brightness = Brightness.Light,
-  ): Boolean = scoped || (overlayId == null && (viewName to brightness) in primaryTargets(surface))
+  ): Boolean =
+    scoped || (overlayId == null && ViewTarget(viewName, brightness) in primaryTargets(surface))
 
   /**
    * Selects up to [MAX_FOLLOWUP_TARGETS] failing specs that still need a follow-up frame fetch,
@@ -68,7 +65,7 @@ object CheckImagePolicy {
       allPass = specs.all(isPass),
       isPass = isPass,
       isPrimary = { spec ->
-        spec.overlayId == null && (spec.view.name to spec.brightness) in primaryTargets(surface)
+        spec.overlayId == null && spec.address.viewTarget() in primaryTargets(surface)
       },
       dedupKey = { spec ->
         frameBytesFor(spec)?.takeIf { it.isNotEmpty() }?.let(ContentHasher::sha256Hex)
@@ -93,7 +90,8 @@ object CheckImagePolicy {
         allPass = allPass,
         isPass = { it.pass },
         isPrimary = { art ->
-          art.overlay == null && (art.view.name to art.view.brightness) in primaryTargets(surface)
+          art.overlay == null &&
+            ViewTarget(art.view.name, art.view.brightness) in primaryTargets(surface)
         },
         dedupKey = { art ->
           if (art.pngPath == null) {
@@ -125,7 +123,7 @@ object CheckImagePolicy {
       return artifacts.any { !it.pass && fileExists(it) }
     }
     val primaries = artifacts.filter {
-      it.overlay == null && (it.view.name to it.view.brightness) in primaryTargets(surface)
+      it.overlay == null && ViewTarget(it.view.name, it.view.brightness) in primaryTargets(surface)
     }
     return primaries.isEmpty() || primaries.all(::fileExists)
   }

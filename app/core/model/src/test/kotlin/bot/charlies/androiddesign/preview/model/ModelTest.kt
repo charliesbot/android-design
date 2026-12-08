@@ -113,12 +113,52 @@ class ModelTest {
         Views.Expanded to Brightness.Light,
         Views.Large to Brightness.Light,
       ),
-      Views.defaultTargets(Views.all, BoardSurface.Phone),
+      PhoneSurface.defaultTargetsFor(),
     )
     assertEquals(
       listOf(Views.Watch to Brightness.Dark, Views.WatchLarge to Brightness.Dark),
-      Views.defaultTargets(Views.wear, BoardSurface.Wear),
+      WearSurface.defaultTargetsFor(),
     )
+    assertEquals(Brightness.Light, PhoneSurface.defaultBrightness)
+    assertEquals(setOf(Brightness.Light, Brightness.Dark), PhoneSurface.allowedBrightnesses)
+    assertEquals(Brightness.Dark, WearSurface.defaultBrightness)
+    assertEquals(setOf(Brightness.Dark), WearSurface.allowedBrightnesses)
+    assertEquals(
+      listOf(
+        ViewTarget(Views.Compact.name, Brightness.Light),
+        ViewTarget(Views.Large.name, Brightness.Light),
+      ),
+      PhoneSurface.primaryTargets,
+    )
+    assertEquals(
+      listOf(
+        ViewTarget(Views.Watch.name, Brightness.Dark),
+        ViewTarget(Views.WatchLarge.name, Brightness.Dark),
+      ),
+      WearSurface.primaryTargets,
+    )
+    assertEquals(
+      listOf(Views.Medium to Brightness.Dark),
+      PhoneSurface.resolveViewBrightnessPairs(Views.all, listOf(Views.Medium), Brightness.Dark),
+    )
+  }
+
+  @Test
+  fun `target address and frame key format labels and base addresses`() {
+    val overlayAddr =
+      TargetAddress(
+        direction = "Main",
+        screen = "home",
+        overlay = "sheet",
+        view = "compact",
+        brightness = Brightness.Dark,
+      )
+    assertEquals("Main/home+sheet/compact/dark", overlayAddr.label())
+    assertEquals(overlayAddr.copy(overlay = null), overlayAddr.base())
+    assertEquals(ViewTarget("compact", Brightness.Dark), overlayAddr.viewTarget())
+    val frame = FrameKey(overlayAddr, isEndFrame = true)
+    val encoded = PreviewJson.compact.encodeToString(FrameKey.serializer(), frame)
+    assertEquals(frame, PreviewJson.compact.decodeFromString(FrameKey.serializer(), encoded))
   }
 
   /** A layout that adapts across breakpoints matches its width size class. */
@@ -240,6 +280,8 @@ class ModelTest {
 
     val compact = PreviewJson.compact.encodeToString(BoardMeta.serializer(), meta)
     assertTrue("\"overlays\":[]" in compact, "compact JSON omitted empty overlays: $compact")
+    assertTrue("\"defaultBrightness\":\"light\"" in compact, compact)
+    assertTrue("\"primaryTargets\":" in compact, compact)
     assertEquals(meta, PreviewJson.compact.decodeFromString(BoardMeta.serializer(), compact))
 
     val pretty = PreviewJson.pretty.encodeToString(BoardMeta.serializer(), meta)

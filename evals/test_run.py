@@ -6,6 +6,7 @@ from pathlib import Path
 from unittest import mock
 
 import judge
+import report
 import run
 
 BINARY = '/Apps/AndroidDesignPreview'
@@ -743,6 +744,27 @@ class ArtifactPipelineTests(unittest.TestCase):
             self.assertEqual(seen_render_env, [False])
             self.assertIsNone(error)
             self.assertEqual(len(images), 1)
+
+    def test_report_primary_first_prefers_explicit_primary_target(self):
+        renders = [
+            {"screen": "home", "view": "compact", "brightness": "light"},
+            {"screen": "home", "view": "large", "brightness": "dark"},
+            {"screen": "home", "view": "large", "brightness": "light"},
+        ]
+        ordered = report.primary_first(
+            renders,
+            "phone",
+            primary_target={"view": "large", "brightness": "dark"},
+        )
+        self.assertEqual(
+            (ordered[0]["view"], ordered[0]["brightness"]),
+            ("large", "dark"),
+        )
+        fallback = report.primary_first(renders, "phone")
+        self.assertEqual(
+            (fallback[0]["view"], fallback[0]["brightness"]),
+            ("compact", "light"),
+        )
 
 
 if __name__ == "__main__":

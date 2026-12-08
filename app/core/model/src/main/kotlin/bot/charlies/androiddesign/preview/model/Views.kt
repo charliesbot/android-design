@@ -109,7 +109,11 @@ data class ViewSpec(
     get() = if (dark) Brightness.Dark else Brightness.Light
 
   fun withBrightness(brightness: Brightness): ViewSpec =
-    if (device == Device.Watch) this else copy(dark = brightness.isDark)
+    if (!SurfaceSpecs.forView(this).supportsBrightness(brightness)) {
+      this
+    } else {
+      copy(dark = brightness.isDark)
+    }
 }
 
 object Views {
@@ -136,22 +140,4 @@ object Views {
   val every: List<ViewSpec> = all + wear
 
   fun byName(name: String): ViewSpec? = every.firstOrNull { it.name == name }
-
-  /** Default `(view, brightness)` pairs when no view or brightness filter is given. */
-  fun defaultTargets(
-    views: List<ViewSpec>,
-    surface: BoardSurface,
-  ): List<Pair<ViewSpec, Brightness>> =
-    if (surface == BoardSurface.Wear) {
-      views.map { it to Brightness.Dark }
-    } else {
-      buildList {
-        for (v in views) {
-          add(v to Brightness.Light)
-          if (v.name == Compact.name) {
-            add(v to Brightness.Dark)
-          }
-        }
-      }
-    }
 }

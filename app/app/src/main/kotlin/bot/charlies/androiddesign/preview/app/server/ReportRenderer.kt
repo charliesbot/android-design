@@ -15,6 +15,7 @@ import bot.charlies.androiddesign.preview.model.PhoneSurface
 import bot.charlies.androiddesign.preview.model.PreviewJson
 import bot.charlies.androiddesign.preview.model.SurfaceSpec
 import bot.charlies.androiddesign.preview.model.ValidationError
+import bot.charlies.androiddesign.preview.model.ViewTarget
 import bot.charlies.androiddesign.preview.model.WearSurface
 import java.nio.charset.CharacterCodingException
 import java.nio.file.Files
@@ -199,6 +200,7 @@ object ReportRenderer {
         system = entry.loaded.designSystem,
         errors = emptyList(),
         renders = entries,
+        primaryTarget = surface.leadTarget,
       )
     val failures =
       entries
@@ -264,6 +266,7 @@ object ReportRenderer {
     system: DesignSystem,
     errors: List<ValidationError>,
     renders: List<RenderEntry>,
+    primaryTarget: ViewTarget? = null,
   ): RenderReport {
     val valid = errors.isEmpty()
     val report =
@@ -275,6 +278,7 @@ object ReportRenderer {
         errors = errors,
         renders = renders,
         pass = valid && renders.all { it.pass },
+        primaryTarget = primaryTarget,
       )
     Files.createDirectories(outDir)
     Files.writeString(

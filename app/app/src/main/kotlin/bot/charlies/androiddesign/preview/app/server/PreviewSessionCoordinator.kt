@@ -9,6 +9,7 @@ import bot.charlies.androiddesign.preview.model.LayoutNode
 import bot.charlies.androiddesign.preview.model.LayoutTree
 import bot.charlies.androiddesign.preview.model.PaletteVariant
 import bot.charlies.androiddesign.preview.model.PreviewJson
+import bot.charlies.androiddesign.preview.model.TargetAddress
 import bot.charlies.androiddesign.preview.model.ValidationError
 import java.nio.file.Files
 import java.nio.file.Path
@@ -31,7 +32,7 @@ internal class RepoState(
 ) {
   @Volatile var activeSourcePath: Path? = null
   @Volatile var activeDesignPath: Path? = null
-  @Volatile var currentFocus: PreviewHttpServer.FocusTarget? = null
+  @Volatile var currentFocus: TargetAddress? = null
   @Volatile var latestBoardPayload: BoardPayload? = null
   val lastBoardQueuedHash = ConcurrentHashMap<String, String>()
   val boardPayloadLock = Any()
@@ -371,7 +372,7 @@ internal class PreviewSessionCoordinator(
             compileMs = loaded.compileMs,
             compileCount = renderQueue.compileCount,
             cached = compileEntry.fromCache,
-            surface = if (compileEntry.surface == BoardSurface.Wear) "wear" else "phone",
+            surface = compileEntry.surface.spec.key,
             boardName = compileEntry.boardName,
             sourcePath = sourcePath.toString(),
             designPath = loaded.designPath?.toString(),
@@ -404,13 +405,15 @@ internal class PreviewSessionCoordinator(
       }
 
     if (state.currentFocus == null) {
+      val firstTarget = selection.targets.first()
+      val firstView = selection.views.first()
       state.currentFocus =
-        PreviewHttpServer.FocusTarget(
-          direction = selection.targets.first().direction.name,
-          screen = selection.targets.first().screenId,
+        TargetAddress(
+          direction = firstTarget.direction.name,
+          screen = firstTarget.screenId,
           overlay = null,
-          view = selection.views.first().name,
-          brightness = selection.views.first().brightness,
+          view = firstView.name,
+          brightness = firstView.brightness,
         )
     }
 
@@ -433,6 +436,7 @@ internal class PreviewSessionCoordinator(
           scope = scopeKey,
           budgetMs = warmBudgetMs,
           repoRoot = state.repoRoot.toString(),
+          filter = req.scope(),
         )
         return timeoutCheckOutcome(
           scoped = scoped,
@@ -492,7 +496,7 @@ internal class PreviewSessionCoordinator(
         renderMs = totalRenderMs,
         compileCount = renderQueue.compileCount,
         cached = compileEntry.fromCache,
-        surface = if (compileEntry.surface == BoardSurface.Wear) "wear" else "phone",
+        surface = compileEntry.surface.spec.key,
         boardName = compileEntry.boardName,
         sourcePath = sourcePath.toString(),
         designPath = loaded.designPath?.toString(),
@@ -990,12 +994,14 @@ internal class PreviewSessionCoordinator(
 
     val latestEntry = state.activeSourcePath?.let { renderQueue.latestCompiled(state.repoRoot, it) }
     val resolvedBrightness =
-      req.brightness
-        ?: if (latestEntry?.surface == BoardSurface.Wear) Brightness.Dark else Brightness.Light
+      req.brightness ?: latestEntry?.surface?.spec?.defaultBrightness ?: Brightness.Light
+    val defaultScreen =
+      latestEntry?.boardMeta?.directions?.firstOrNull { it.name == req.direction }?.startScreen
+        ?: ""
     state.currentFocus =
-      PreviewHttpServer.FocusTarget(
+      TargetAddress(
         direction = req.direction,
-        screen = req.screen?.takeIf { it.isNotBlank() },
+        screen = req.screen?.takeIf { it.isNotBlank() } ?: defaultScreen,
         overlay = req.overlay?.takeIf { it.isNotBlank() },
         view = req.view,
         brightness = resolvedBrightness,
@@ -1211,7 +1217,7 @@ internal class PreviewSessionCoordinator(
         val (focused, rest) =
           allTargets.partition { t ->
             t.direction == focus.direction &&
-              (focus.screen == null || t.screenId == focus.screen) &&
+              (focus.screen.isBlank() || t.screenId == focus.screen) &&
               t.overlayId == focus.overlay &&
               t.view.name == focus.view &&
               t.brightness == focus.brightness
@@ -1226,9 +1232,7 @@ internal class PreviewSessionCoordinator(
           target to prio
         }
       }
-    val staleRefs = ordered.map { (t, _) ->
-      BoardViewRef(t.direction, t.screenId, t.overlayId, t.view.name, t.brightness)
-    }
+    val staleRefs = ordered.map { (t, _) -> t.address }
     val existing2x = renderQueue.completedBoardArtifacts(state.repoRoot, normSource).values.toList()
     val metaPayload =
       buildBoardPayload(state.repoId, compiledEntry, existing2x, staleRefs, overallPass)
@@ -1389,6 +1393,7 @@ internal class PreviewSessionCoordinator(
     scope: String,
     budgetMs: Long,
     repoRoot: String?,
+    filter: CheckScope? = null,
   ) {
     val now = System.currentTimeMillis()
     val jobRepoRoot = repoRoot ?: defaultRepoRoot.toString()
@@ -1399,6 +1404,7 @@ internal class PreviewSessionCoordinator(
         recordedAt = now,
         reason = "Exceeded $budgetMs ms budget",
         repoRoot = jobRepoRoot,
+        filter = filter,
       )
     ServerPaths.updateRecord(recordPath) { rec ->
       val updatedTimeouts =
@@ -1413,7 +1419,7 @@ internal class PreviewSessionCoordinator(
 
   private fun handleWatchdogTimeout(job: Watchdog.ActiveJob) {
     lastTimedOutJob.set(job)
-    recordTimeoutEntry(job.contentHash, job.scope, job.budgetMs, job.repoRoot)
+    recordTimeoutEntry(job.contentHash, job.scope, job.budgetMs, job.repoRoot, job.filter)
     runCatching { executor.abortActiveJob() }
     job.jobThread.interrupt()
     val jobRepoRoot = job.repoRoot ?: defaultRepoRoot.toString()
@@ -1542,9 +1548,7 @@ internal class PreviewSessionCoordinator(
 
   private fun buildStaleViewRefs(entry: CompileEntry?): List<BoardViewRef> {
     val meta = entry?.boardMeta ?: return emptyList()
-    return TargetResolver.enumerateBoardTargets(meta).map {
-      BoardViewRef(it.direction, it.screenId, it.overlayId, it.view.name, it.brightness)
-    }
+    return TargetResolver.enumerateBoardTargets(meta).map { it.address }
   }
 
   private fun buildBoardPayload(
@@ -1566,7 +1570,7 @@ internal class PreviewSessionCoordinator(
       compileMs = loaded.compileMs,
       renderMs = artifacts.sumOf { it.renderMs },
       compileCount = renderQueue.compileCount,
-      surface = if (entry.surface == BoardSurface.Wear) "wear" else "phone",
+      surface = entry.surface.spec.key,
       boardName = entry.boardName,
       sourcePath = entry.sourcePath.toString(),
       sourceFile = entry.sourcePath.fileName.toString(),

@@ -25,6 +25,7 @@ class Watchdog(
     val budgetMs: Long,
     val startedAtMs: Long,
     val repoRoot: String? = null,
+    val filter: CheckScope? = null,
     val startedAtNanos: Long = System.nanoTime(),
     val jobThread: Thread = Thread.currentThread(),
     val timedOut: AtomicBoolean = AtomicBoolean(false),
@@ -90,6 +91,7 @@ class Watchdog(
     isCold: Boolean,
     repoRoot: String? = null,
     minBudgetMs: Long? = null,
+    filter: CheckScope? = null,
   ): ActiveJob {
     val base = if (isCold) coldBudgetMs else warmBudgetMs
     val budget = if (minBudgetMs != null && base == warmBudgetMs) maxOf(base, minBudgetMs) else base
@@ -100,6 +102,7 @@ class Watchdog(
         budgetMs = budget,
         startedAtMs = System.currentTimeMillis(),
         repoRoot = repoRoot,
+        filter = filter,
         startedAtNanos = clockNanos(),
         jobThread = Thread.currentThread(),
       )
@@ -119,9 +122,10 @@ class Watchdog(
     isCold: Boolean,
     repoRoot: String? = null,
     minBudgetMs: Long? = null,
+    filter: CheckScope? = null,
     block: () -> T,
   ): T {
-    val token = begin(contentHash, scope, isCold, repoRoot, minBudgetMs)
+    val token = begin(contentHash, scope, isCold, repoRoot, minBudgetMs, filter)
     try {
       val value = block()
       end(token)

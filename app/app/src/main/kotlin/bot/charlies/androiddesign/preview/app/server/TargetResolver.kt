@@ -1,13 +1,11 @@
 package bot.charlies.androiddesign.preview.app.server
 
 import bot.charlies.androiddesign.preview.model.BoardMeta
-import bot.charlies.androiddesign.preview.model.BoardSurface
 import bot.charlies.androiddesign.preview.model.Brightness
 import bot.charlies.androiddesign.preview.model.DirectionMeta
 import bot.charlies.androiddesign.preview.model.SurfaceSpec
+import bot.charlies.androiddesign.preview.model.TargetAddress
 import bot.charlies.androiddesign.preview.model.ViewSpec
-import bot.charlies.androiddesign.preview.model.Views
-import bot.charlies.androiddesign.preview.model.WearSurface
 
 private val SANITIZE_SEGMENT_REGEX = Regex("""[^A-Za-z0-9._-]+""")
 
@@ -30,13 +28,20 @@ internal sealed interface TargetResolution<out T> {
 }
 
 internal data class SingleTargetSelection(
+  val address: TargetAddress,
   val direction: DirectionMeta,
-  val screenId: String,
-  val overlayId: String?,
   val view: ViewSpec,
-  val brightness: Brightness,
   val prefix: String,
-)
+) {
+  val screenId: String
+    get() = address.screen
+
+  val overlayId: String?
+    get() = address.overlay
+
+  val brightness: Brightness
+    get() = address.brightness
+}
 
 internal data class CheckTargetSelection(
   val targets: List<MetaScreenTarget>,
@@ -56,9 +61,12 @@ internal object TargetResolver {
     view: String?,
     brightness: Brightness? = null,
   ): TargetResolution<SingleTargetSelection> {
-    val isWear = meta.surface == WearSurface.key
-    if (isWear && brightness == Brightness.Light) {
-      return TargetResolution.Error("invalid_brightness", "Wear views are always dark")
+    val spec = meta.surfaceSpec()
+    if (brightness != null && !spec.supportsBrightness(brightness)) {
+      return TargetResolution.Error(
+        "invalid_brightness",
+        "${spec.key} views do not support ${brightness.wire}",
+      )
     }
     val dir =
       direction
@@ -82,14 +90,20 @@ internal object TargetResolver {
           meta.views.firstOrNull { it.name == name }
             ?: return TargetResolution.Error("unknown_view", "Unknown view '$name'")
         } ?: meta.views.first()
-    val resolvedBrightness = brightness ?: if (isWear) Brightness.Dark else Brightness.Light
+    val resolvedBrightness = brightness ?: spec.defaultBrightness
+    val resolvedView = baseView.withBrightness(resolvedBrightness)
     return TargetResolution.Ok(
       SingleTargetSelection(
+        address =
+          TargetAddress(
+            direction = dir.name,
+            screen = screenId,
+            overlay = overlayId,
+            view = resolvedView.name,
+            brightness = resolvedBrightness,
+          ),
         direction = dir,
-        screenId = screenId,
-        overlayId = overlayId,
-        view = baseView.withBrightness(resolvedBrightness),
-        brightness = resolvedBrightness,
+        view = resolvedView,
         prefix = prefixFor(meta, dir.name, screenId),
       ),
     )
@@ -103,9 +117,12 @@ internal object TargetResolver {
     brightness: Brightness? = null,
     scoped: Boolean,
   ): TargetResolution<CheckTargetSelection> {
-    val isWear = meta.surface == WearSurface.key
-    if (isWear && brightness == Brightness.Light) {
-      return TargetResolution.Error("invalid_brightness", "Wear views are always dark")
+    val spec = meta.surfaceSpec()
+    if (brightness != null && !spec.supportsBrightness(brightness)) {
+      return TargetResolution.Error(
+        "invalid_brightness",
+        "${spec.key} views do not support ${brightness.wire}",
+      )
     }
     val directionFilter = direction?.takeIf { it.isNotBlank() }?.let { setOf(it.trim()) }
     if (directionFilter != null && meta.directions.none { it.name in directionFilter }) {
@@ -136,7 +153,7 @@ internal object TargetResolver {
       } else {
         null
       }
-    val pairs = resolveViewBrightnessPairs(meta.views, isWear, matchedViews, brightness)
+    val pairs = spec.resolveViewBrightnessPairs(meta.views, matchedViews, brightness)
     val planned = planBatchTargetsWithBrightness(targets, pairs, includeOverlays = !scoped)
     val resolvedViews = pairs.map { (v, b) -> v.withBrightness(b) }
     return TargetResolution.Ok(CheckTargetSelection(targets, resolvedViews, planned))
@@ -149,9 +166,11 @@ internal object TargetResolver {
     requestedScreens: List<String>?,
     requestedBrightness: Brightness? = null,
   ): TargetResolution<List<CheckTargetSpec>> {
-    val isWear = surface == WearSurface
-    if (isWear && requestedBrightness == Brightness.Light) {
-      return TargetResolution.Error("invalid_brightness", "Wear views are always dark")
+    if (requestedBrightness != null && !surface.supportsBrightness(requestedBrightness)) {
+      return TargetResolution.Error(
+        "invalid_brightness",
+        "${surface.key} views do not support ${requestedBrightness.wire}",
+      )
     }
     val matchedViews = requestedViews?.map { name ->
       surface.views.firstOrNull { it.name == name }
@@ -179,7 +198,7 @@ internal object TargetResolver {
       }
     }
     val targets = resolveMetaTargets(meta.directions, requestedScreens, directionFilter = null)
-    val pairs = resolveViewBrightnessPairs(surface.views, isWear, matchedViews, requestedBrightness)
+    val pairs = surface.resolveViewBrightnessPairs(surface.views, matchedViews, requestedBrightness)
     return TargetResolution.Ok(
       planBatchTargetsWithBrightness(targets, pairs, includeOverlays = true),
     )
@@ -187,39 +206,27 @@ internal object TargetResolver {
 
   fun enumerateBoardTargets(meta: BoardMeta): List<CheckTargetSpec> {
     val targets = resolveMetaTargets(meta.directions, null, directionFilter = null)
-    val surface = if (meta.surface == WearSurface.key) BoardSurface.Wear else BoardSurface.Phone
-    val pairs = Views.defaultTargets(meta.views, surface)
+    val pairs = meta.surfaceSpec().defaultTargetsFor(meta.views)
     return buildList {
       for (t in targets) {
         for ((view, brightness) in pairs) {
           add(
             CheckTargetSpec(
-              t.direction.name,
-              t.screenId,
-              t.prefix,
-              null,
-              view.withBrightness(brightness),
-              brightness,
+              address =
+                TargetAddress(
+                  direction = t.direction.name,
+                  screen = t.screenId,
+                  overlay = null,
+                  view = view.name,
+                  brightness = brightness,
+                ),
+              prefix = t.prefix,
+              view = view.withBrightness(brightness),
             ),
           )
         }
       }
     }
-  }
-
-  private fun resolveViewBrightnessPairs(
-    availableViews: List<ViewSpec>,
-    isWear: Boolean,
-    matchedViews: List<ViewSpec>?,
-    brightness: Brightness?,
-  ): List<Pair<ViewSpec, Brightness>> {
-    val surface = if (isWear) BoardSurface.Wear else BoardSurface.Phone
-    if (matchedViews == null && brightness == null) {
-      return Views.defaultTargets(availableViews, surface)
-    }
-    val viewsToUse = matchedViews ?: availableViews
-    val resolvedBrightness = brightness ?: if (isWear) Brightness.Dark else Brightness.Light
-    return viewsToUse.map { it to resolvedBrightness }
   }
 }
 

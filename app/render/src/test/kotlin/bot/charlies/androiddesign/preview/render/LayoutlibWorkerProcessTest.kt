@@ -5,7 +5,6 @@ import bot.charlies.androiddesign.preview.domain.ViewCheck
 import bot.charlies.androiddesign.preview.domain.bootstrap.BootstrapMeta
 import bot.charlies.androiddesign.preview.domain.layout.LayoutSummary
 import bot.charlies.androiddesign.preview.domain.layout.ViewLayout
-import bot.charlies.androiddesign.preview.model.BoardSurface
 import bot.charlies.androiddesign.preview.model.Bounds
 import bot.charlies.androiddesign.preview.model.ClassBundleCodec
 import bot.charlies.androiddesign.preview.model.LayoutTree
@@ -141,7 +140,7 @@ class LayoutlibWorkerProcessTest {
       assertTrue(preload.ok, "Preload failed: ${preload.error}")
       val boardMeta = checkNotNull(preload.boardMeta)
 
-      val defaultPairs = Views.defaultTargets(boardMeta.views, BoardSurface.Phone)
+      val defaultPairs = boardMeta.surfaceSpec().defaultTargetsFor(boardMeta.views)
       val targets =
         boardMeta.directions.flatMap { dir ->
           val baseTargets =

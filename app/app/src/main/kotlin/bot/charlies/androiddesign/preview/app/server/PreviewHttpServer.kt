@@ -1,7 +1,6 @@
 package bot.charlies.androiddesign.preview.app.server
 
 import bot.charlies.androiddesign.preview.app.AppInfo
-import bot.charlies.androiddesign.preview.model.Brightness
 import bot.charlies.androiddesign.preview.model.PreviewJson
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
@@ -43,14 +42,6 @@ class PreviewHttpServer(
   private val sseHeartbeatIntervalMs: Long = DEFAULT_SSE_HEARTBEAT_MS,
   watchdogRecoveryGraceMs: Long = Watchdog.DEFAULT_RECOVERY_GRACE_MS,
 ) {
-  data class FocusTarget(
-    val direction: String,
-    val screen: String?,
-    val overlay: String?,
-    val view: String,
-    val brightness: Brightness = Brightness.Light,
-  )
-
   private class SseClient(
     val repoId: String?,
     val exchange: HttpExchange,
