@@ -1,24 +1,10 @@
-package bot.charlies.androiddesign.preview.host
+package bot.charlies.androiddesign.preview.kit
 
 import androidx.compose.material3.Text
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
-import bot.charlies.androiddesign.preview.domain.findings.Contrast
-import bot.charlies.androiddesign.preview.feature.preview.sandbox.CallNameMapper
-import bot.charlies.androiddesign.preview.feature.preview.sandbox.LutPixelContrastSampler
-import bot.charlies.androiddesign.preview.feature.preview.sandbox.RawRgbaFrame
-import bot.charlies.androiddesign.preview.kit.BoardSurface
-import bot.charlies.androiddesign.preview.kit.ExplorationBoard
-import bot.charlies.androiddesign.preview.kit.PaneStrategy
-import bot.charlies.androiddesign.preview.kit.boardDirective
-import bot.charlies.androiddesign.preview.kit.designBoard
-import bot.charlies.androiddesign.preview.kit.resolveConfinedAsset
 import bot.charlies.androiddesign.preview.model.BundledFont
-import bot.charlies.androiddesign.preview.model.M3Component
-import bot.charlies.androiddesign.preview.model.WearComponent
 import java.nio.file.Files
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -29,7 +15,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
-class DesignBoardHostTest {
+class DesignBoardKitTest {
   @get:Rule val tempFolder = TemporaryFolder()
 
   @Test
@@ -149,53 +135,6 @@ class DesignBoardHostTest {
       assertTrue("Expected rejection for '$bad'", failed)
     }
     assertTrue(Files.isDirectory(base))
-  }
-
-  @Test
-  fun lutPixelContrastSamplerMatchesWcagContrastFormula() {
-    val w = 32
-    val h = 32
-    val rgba = ByteArray(w * h * 4)
-    // Paint background #1C1B1F across entire frame.
-    val bgR = 0x1C
-    val bgG = 0x1B
-    val bgB = 0x1F
-    for (i in 0 until w * h) {
-      rgba[i * 4] = bgR.toByte()
-      rgba[i * 4 + 1] = bgG.toByte()
-      rgba[i * 4 + 2] = bgB.toByte()
-      rgba[i * 4 + 3] = 0xFF.toByte()
-    }
-    val frame = RawRgbaFrame(w, h, rgba)
-    val lineRect = Rect(8f, 8f, 24f, 18f)
-    val sample =
-      LutPixelContrastSampler.sample(
-        frame = frame,
-        fgColor = Color.White,
-        lineRectsPx = listOf(lineRect),
-        perimeterPx = 2,
-      )
-    assertNotNull(sample)
-    assertEquals("#FFFFFF", sample!!.fgHex)
-    assertEquals("#1C1B1F", sample.bgHex)
-    val expectedRatio = Contrast.ratio("#FFFFFF", "#1C1B1F")!!
-    assertEquals(expectedRatio, sample.ratio, 0.01)
-  }
-
-  @Test
-  fun callNameMapperCoversPhoneAndWearComponents() {
-    assertEquals(
-      M3Component.Button.wire,
-      CallNameMapper.map("FilledTonalButton", BoardSurface.Phone),
-    )
-    assertEquals(
-      M3Component.BottomSheet.wire,
-      CallNameMapper.map("ModalBottomSheet", BoardSurface.Phone),
-    )
-    assertEquals(M3Component.Scrim.wire, CallNameMapper.map("Scrim", BoardSurface.Phone))
-    assertEquals(WearComponent.Screen.wire, CallNameMapper.map("ScreenScaffold", BoardSurface.Wear))
-    assertEquals(WearComponent.EdgeButton.wire, CallNameMapper.map("EdgeButton", BoardSurface.Wear))
-    assertEquals("DatePicker", CallNameMapper.map("DatePicker", BoardSurface.Wear))
   }
 
   @Test

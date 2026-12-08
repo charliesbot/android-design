@@ -30,6 +30,10 @@ class BootstrapAndStandaloneRunnerTest {
     var storedClasses = 0
     var kotlinModules = 0
     var kotlinBuiltins = 0
+    var hasDesignBoardClass = false
+    var hasProposalThemeClass = false
+    var hasHostActivityClass = false
+    var hasComposeRendererClass = false
     ZipFile(meta.bundleJar.toFile()).use { bundle ->
       val entries = bundle.entries()
       while (entries.hasMoreElements()) {
@@ -40,11 +44,32 @@ class BootstrapAndStandaloneRunnerTest {
           e.method,
         )
         if (e.name.endsWith(".class")) storedClasses++
+        if (e.name == "bot/charlies/androiddesign/preview/kit/DesignBoardKt.class") {
+          hasDesignBoardClass = true
+        }
+        if (
+          e.name == "bot/charlies/androiddesign/preview/feature/preview/theme/ProposalThemeKt.class"
+        ) {
+          hasProposalThemeClass = true
+        }
+        if (e.name == "bot/charlies/androiddesign/preview/host/LivePreviewActivity.class") {
+          hasHostActivityClass = true
+        }
+        if (e.name == "bot/charlies/androiddesign/preview/render/ComposeBoardRenderer.class") {
+          hasComposeRendererClass = true
+        }
         if (e.name.startsWith("META-INF/") && e.name.endsWith(".kotlin_module")) kotlinModules++
         if (e.name.startsWith("kotlin/") && e.name.endsWith(".kotlin_builtins")) kotlinBuiltins++
       }
     }
     assertTrue("Expected >10000 classes in bundle, got $storedClasses", storedClasses > 10_000)
+    assertTrue("Expected DesignBoardKt in bundle", hasDesignBoardClass)
+    assertTrue("Expected ProposalThemeKt in bundle", hasProposalThemeClass)
+    assertFalse("LivePreviewActivity must not leak into compile bundle", hasHostActivityClass)
+    assertFalse(
+      "ComposeBoardRenderer must not leak into compile bundle",
+      hasComposeRendererClass,
+    )
     assertTrue("Expected >30 .kotlin_module entries, got $kotlinModules", kotlinModules > 30)
     assertTrue("Expected >=4 .kotlin_builtins entries, got $kotlinBuiltins", kotlinBuiltins >= 4)
 

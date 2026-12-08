@@ -38,6 +38,8 @@ include(":compiler")
 
 include(":app")
 
+include(":kit")
+
 include(":host")
 
 include(":render")

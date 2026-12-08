@@ -53,42 +53,6 @@ class WorkerPipeCodecTest {
   }
 
   @Test
-  fun `PRELOAD_CLASSES request and response round-trip cleanly`() {
-    val bundle = byteArrayOf(1, 2, 3, 4, 5)
-    val resp =
-      WorkerPreloadResponse(
-        ok = true,
-        classHash = "hash-1",
-        boardMeta =
-          BoardMeta(
-            surface = "phone",
-            boardName = "Sample",
-            directions =
-              listOf(
-                DirectionMeta(
-                  name = "Dir",
-                  surface = "phone",
-                  startScreen = "home",
-                  screens = listOf("home"),
-                  overlays = listOf(OverlayMeta(id = "dialog", screen = "home")),
-                ),
-              ),
-            views = listOf(Views.Compact),
-          ),
-      )
-    val inp = pipe { out ->
-      WorkerPipeCodec.writePreloadClassesRequest(out, "hash-1", "SampleKt", bundle)
-      WorkerPipeCodec.writePreloadClassesResponse(out, resp)
-    }
-    assertEquals(WorkerPipeOp.PRELOAD_CLASSES, WorkerPipeCodec.readOpOrNull(inp))
-    val decodedReq = WorkerPipeCodec.readPreloadClassesRequest(inp)
-    assertEquals("hash-1", decodedReq.classHash)
-    assertEquals("SampleKt", decodedReq.entryClass)
-    assertContentEquals(bundle, decodedReq.classBundle)
-    assertEquals(resp, WorkerPipeCodec.readPreloadClassesResponse(inp))
-  }
-
-  @Test
   fun `RENDER_BATCH request and response preserve frames and overlays`() {
     val req =
       WorkerBatchRequest(

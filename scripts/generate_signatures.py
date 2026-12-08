@@ -2,7 +2,7 @@
 """Generates compose-signatures.md and compose-signatures-wear.md from pinned sources.
 
 Reads versions from app/gradle/libs.versions.toml, validates Material 3 names against
-scripts/material3-inventory.txt, verifies Kit DSL declarations in app/host/.../kit/, and checks
+scripts/material3-inventory.txt, verifies Kit DSL declarations in app/kit/.../kit/, and checks
 Wear M3, Foundation, and navigation suite symbols from cached AndroidX AARs.
 """
 
@@ -17,7 +17,7 @@ from material3_inventory import find_aar
 ROOT = Path(__file__).resolve().parent.parent
 APP_TOML = ROOT / "app/gradle/libs.versions.toml"
 INVENTORY_PATH = ROOT / "scripts/material3-inventory.txt"
-KIT_DIR = ROOT / "app/host/src/main/kotlin/bot/charlies/androiddesign/preview/kit"
+KIT_DIR = ROOT / "app/kit/src/main/kotlin/bot/charlies/androiddesign/preview/kit"
 TOKENS_KT = ROOT / "app/core/model/src/main/kotlin/bot/charlies/androiddesign/preview/model/Tokens.kt"
 GRADLE_FILES = Path.home() / ".gradle/caches/modules-2/files-2.1"
 OUT_PATH = ROOT / "plugin/skills/android-design-explore/references/compose-signatures.md"

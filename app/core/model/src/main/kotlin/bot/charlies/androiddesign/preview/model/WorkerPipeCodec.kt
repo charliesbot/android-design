@@ -30,39 +30,6 @@ object WorkerPipeCodec {
   fun readPingResponse(inp: DataInputStream): WorkerPingResponse =
     WireFraming.readJson(inp, PING_MAX_BYTES, "PING response", WorkerPingResponse.serializer())
 
-  fun writePreloadClassesRequest(
-    out: DataOutputStream,
-    classHash: String,
-    entryClass: String,
-    classBundle: ByteArray,
-  ) {
-    out.writeByte(WorkerPipeOp.PRELOAD_CLASSES)
-    WireFraming.writeUtf8(out, classHash)
-    WireFraming.writeUtf8(out, entryClass)
-    WireFraming.writeBytes(out, classBundle)
-    out.flush()
-  }
-
-  fun readPreloadClassesRequest(inp: DataInputStream): WorkerPreloadWireRequest {
-    val classHash = WireFraming.readUtf8(inp, MAX_JSON_BYTES)
-    val entryClass = WireFraming.readUtf8(inp, MAX_JSON_BYTES)
-    val classBundle = WireFraming.readBytes(inp, MAX_BUNDLE_BYTES, "PRELOAD_CLASSES bundle")
-    return WorkerPreloadWireRequest(classHash, entryClass, classBundle)
-  }
-
-  fun writePreloadClassesResponse(out: DataOutputStream, response: WorkerPreloadResponse) {
-    WireFraming.writeJson(out, WorkerPreloadResponse.serializer(), response)
-    out.flush()
-  }
-
-  fun readPreloadClassesResponse(inp: DataInputStream): WorkerPreloadResponse =
-    WireFraming.readJson(
-      inp,
-      MAX_JSON_BYTES,
-      "PRELOAD_CLASSES response",
-      WorkerPreloadResponse.serializer(),
-    )
-
   fun writeRenderBatchRequest(
     out: DataOutputStream,
     classBundle: ByteArray?,

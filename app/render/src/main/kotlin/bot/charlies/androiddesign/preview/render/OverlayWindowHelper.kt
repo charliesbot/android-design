@@ -1,4 +1,4 @@
-package bot.charlies.androiddesign.preview.feature.preview.sandbox
+package bot.charlies.androiddesign.preview.render
 
 import android.view.View
 import android.view.ViewGroup

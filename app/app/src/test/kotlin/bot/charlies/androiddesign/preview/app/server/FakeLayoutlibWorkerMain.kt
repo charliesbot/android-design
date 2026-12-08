@@ -1,5 +1,6 @@
 package bot.charlies.androiddesign.preview.app.server
 
+import bot.charlies.androiddesign.preview.domain.image.FastPngEncoder
 import bot.charlies.androiddesign.preview.model.BoardMeta
 import bot.charlies.androiddesign.preview.model.Brightness
 import bot.charlies.androiddesign.preview.model.ClassBundleCodec
@@ -12,7 +13,6 @@ import bot.charlies.androiddesign.preview.model.WorkerCompileResponse
 import bot.charlies.androiddesign.preview.model.WorkerPingResponse
 import bot.charlies.androiddesign.preview.model.WorkerPipeCodec
 import bot.charlies.androiddesign.preview.model.WorkerPipeOp
-import bot.charlies.androiddesign.preview.model.WorkerPreloadResponse
 import bot.charlies.androiddesign.preview.model.WorkerTargetResult
 import bot.charlies.androiddesign.preview.model.WorkerWireFrame
 import java.io.BufferedInputStream
@@ -71,30 +71,6 @@ object FakeLayoutlibWorkerMain {
           WorkerPipeCodec.writePingResponse(
             out,
             WorkerPingResponse(ok = pingOk, pid = ProcessHandle.current().pid().toInt()),
-          )
-        }
-        WorkerPipeOp.PRELOAD_CLASSES -> {
-          WorkerPipeCodec.readPreloadClassesRequest(inp)
-          WorkerPipeCodec.writePreloadClassesResponse(
-            out,
-            WorkerPreloadResponse(
-              ok = true,
-              boardMeta =
-                BoardMeta(
-                  surface = "phone",
-                  boardName = "Fake",
-                  directions =
-                    listOf(
-                      DirectionMeta(
-                        name = "Main",
-                        surface = "phone",
-                        startScreen = "home",
-                        screens = listOf("home"),
-                      ),
-                    ),
-                  views = listOf(Views.Compact),
-                ),
-            ),
           )
         }
         WorkerPipeOp.COMPILE_AND_PRELOAD -> {
@@ -202,7 +178,7 @@ object FakeLayoutlibWorkerMain {
                   isEndFrame = false,
                   widthPx = 2,
                   heightPx = 2,
-                  payload = ByteArray(16) { 0x7F.toByte() },
+                  payload = FastPngEncoder.encodeFast(2, 2, ByteArray(16) { 0x7F.toByte() }),
                 )
               }
             }

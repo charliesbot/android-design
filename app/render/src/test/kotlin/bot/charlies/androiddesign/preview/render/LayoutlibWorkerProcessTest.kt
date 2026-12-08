@@ -1,6 +1,5 @@
 package bot.charlies.androiddesign.preview.render
 
-import bot.charlies.androiddesign.preview.compiler.ExplorationKotlinCompiler
 import bot.charlies.androiddesign.preview.domain.ViewCheck
 import bot.charlies.androiddesign.preview.domain.bootstrap.BootstrapMeta
 import bot.charlies.androiddesign.preview.domain.layout.LayoutSummary
@@ -9,25 +8,26 @@ import bot.charlies.androiddesign.preview.model.Bounds
 import bot.charlies.androiddesign.preview.model.ClassBundleCodec
 import bot.charlies.androiddesign.preview.model.LayoutTree
 import bot.charlies.androiddesign.preview.model.NavigationNodes
-import bot.charlies.androiddesign.preview.model.ThemeOverride
 import bot.charlies.androiddesign.preview.model.ViewSpec
 import bot.charlies.androiddesign.preview.model.Views
 import bot.charlies.androiddesign.preview.model.WorkerBatchRequest
 import bot.charlies.androiddesign.preview.model.WorkerCompileRequest
+import bot.charlies.androiddesign.preview.model.WorkerCompileResponse
 import bot.charlies.androiddesign.preview.model.WorkerPipeCodec
 import bot.charlies.androiddesign.preview.model.WorkerRenderTarget
 import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
+import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.nio.ByteBuffer
 import java.nio.file.Files
 import java.nio.file.Path
-import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 import java.util.zip.CRC32
 import java.util.zip.Deflater
+import javax.imageio.ImageIO
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
@@ -73,34 +73,29 @@ class LayoutlibWorkerProcessTest {
     }
   }
 
-  private fun sha256(bytes: ByteArray): String =
-    MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+  private fun compileAndPreload(
+    inp: DataInputStream,
+    out: DataOutputStream,
+    sourceFile: String,
+    sourceText: String,
+  ): WorkerCompileResponse {
+    WorkerPipeCodec.writeCompileAndPreloadRequest(
+      out,
+      WorkerCompileRequest(fileName = sourceFile, sourceText = sourceText),
+    )
+    val compiled = WorkerPipeCodec.readCompileAndPreloadResponse(inp)
+    assertTrue(compiled.response.ok, "COMPILE_AND_PRELOAD failed: ${compiled.response.error}")
+    return compiled.response
+  }
 
-  private data class CompiledStage(
-    val sourceFile: String,
-    val sourceText: String,
-    val designTheme: ThemeOverride?,
-    val entryClass: String,
-    val classBytes: Map<String, ByteArray>,
-  )
-
-  private fun compileFile(sourcePath: Path): CompiledStage {
-    val normalized = sourcePath.toAbsolutePath().normalize()
-    val sourceFile = normalized.fileName.toString()
-    val sourceText = Files.readString(normalized)
-    return when (
-      val outcome = ExplorationKotlinCompiler.compileSourceToClasses(sourceFile, sourceText, meta)
-    ) {
-      is ExplorationKotlinCompiler.ClassesOutcome.Ready ->
-        CompiledStage(
-          sourceFile = sourceFile,
-          sourceText = sourceText,
-          designTheme = null,
-          entryClass = outcome.entryClass,
-          classBytes = outcome.classBytes,
-        )
-      is ExplorationKotlinCompiler.ClassesOutcome.Failed ->
-        error("Compile failed for $sourcePath: ${outcome.errors}")
+  private fun decodePng(bytes: ByteArray): java.awt.image.BufferedImage {
+    assertTrue(bytes.size > 8, "Expected PNG bytes")
+    assertEquals(0x89.toByte(), bytes[0])
+    assertEquals(0x50.toByte(), bytes[1])
+    assertEquals(0x4E.toByte(), bytes[2])
+    assertEquals(0x47.toByte(), bytes[3])
+    return checkNotNull(ImageIO.read(ByteArrayInputStream(bytes))) {
+      "Worker frame payload must be decodable PNG"
     }
   }
 
@@ -130,15 +125,12 @@ class LayoutlibWorkerProcessTest {
   @Test
   fun `worker renders all 15 views of multiturn fixture with zero finding errors`() {
     val fixturePath = repoRoot.resolve("evals/multiturn_fixture/design/proposal.explore.kt")
-    val stage = compileFile(fixturePath)
-    val bundleBytes = ClassBundleCodec.encode(stage.classBytes)
-    val classHash = sha256(bundleBytes)
+    val sourceFile = fixturePath.fileName.toString()
+    val sourceText = Files.readString(fixturePath)
 
     withWorker { inp, out, _ ->
-      WorkerPipeCodec.writePreloadClassesRequest(out, classHash, stage.entryClass, bundleBytes)
-      val preload = WorkerPipeCodec.readPreloadClassesResponse(inp)
-      assertTrue(preload.ok, "Preload failed: ${preload.error}")
-      val boardMeta = checkNotNull(preload.boardMeta)
+      val compiled = compileAndPreload(inp, out, sourceFile, sourceText)
+      val boardMeta = checkNotNull(compiled.boardMeta)
 
       val defaultPairs = boardMeta.surfaceSpec().defaultTargetsFor(boardMeta.views)
       val targets =
@@ -177,14 +169,13 @@ class LayoutlibWorkerProcessTest {
       WorkerPipeCodec.writeRenderBatchRequest(
         out,
         classBundle = null,
-        entryClass = stage.entryClass,
+        entryClass = compiled.entryClass,
         request =
           WorkerBatchRequest(
-            classHash = classHash,
-            entryClass = stage.entryClass,
-            sourceFile = stage.sourceFile,
-            sourceText = stage.sourceText,
-            designTheme = stage.designTheme,
+            classHash = compiled.classHash,
+            entryClass = compiled.entryClass,
+            sourceFile = sourceFile,
+            sourceText = sourceText,
             targets = targets,
             explorationDir = fixturePath.parent.toString(),
           ),
@@ -343,24 +334,20 @@ class LayoutlibWorkerProcessTest {
     requested: List<Triple<String, String, ViewSpec>>,
   ): Map<Triple<String, String, String>, LayoutTree> {
     val fixturePath = repoRoot.resolve("app/render/src/test/resources/fixtures/$fixture")
-    val stage = compileFile(fixturePath)
-    val bundleBytes = ClassBundleCodec.encode(stage.classBytes)
-    val classHash = sha256(bundleBytes)
+    val sourceFile = fixturePath.fileName.toString()
+    val sourceText = Files.readString(fixturePath)
     return withWorker { inp, out, _ ->
-      WorkerPipeCodec.writePreloadClassesRequest(out, classHash, stage.entryClass, bundleBytes)
-      val preload = WorkerPipeCodec.readPreloadClassesResponse(inp)
-      assertTrue(preload.ok, "Preload failed: ${preload.error}")
+      val compiled = compileAndPreload(inp, out, sourceFile, sourceText)
       WorkerPipeCodec.writeRenderBatchRequest(
         out,
         classBundle = null,
-        entryClass = stage.entryClass,
+        entryClass = compiled.entryClass,
         request =
           WorkerBatchRequest(
-            classHash = classHash,
-            entryClass = stage.entryClass,
-            sourceFile = stage.sourceFile,
-            sourceText = stage.sourceText,
-            designTheme = stage.designTheme,
+            classHash = compiled.classHash,
+            entryClass = compiled.entryClass,
+            sourceFile = sourceFile,
+            sourceText = sourceText,
             targets =
               requested.map { (direction, screen, view) ->
                 WorkerRenderTarget(direction, screen, view.name, includeFrame = false)
@@ -397,17 +384,12 @@ class LayoutlibWorkerProcessTest {
     val settingsPath = repoRoot.resolve("evals/calibration/code-settings-bad.explore.kt")
     val recipesPath = repoRoot.resolve("evals/calibration/code-recipes-bad.explore.kt")
 
-    val settingsStage = compileFile(settingsPath)
-    val recipesStage = compileFile(recipesPath)
-
     withWorker { inp, out, _ ->
-      fun renderAllErrors(path: Path, stage: CompiledStage): Set<String> {
-        val bundle = ClassBundleCodec.encode(stage.classBytes)
-        val hash = sha256(bundle)
-        WorkerPipeCodec.writePreloadClassesRequest(out, hash, stage.entryClass, bundle)
-        val preload = WorkerPipeCodec.readPreloadClassesResponse(inp)
-        assertTrue(preload.ok, preload.error)
-        val metaBoard = checkNotNull(preload.boardMeta)
+      fun renderAllErrors(path: Path): Set<String> {
+        val sourceFile = path.fileName.toString()
+        val sourceText = Files.readString(path)
+        val compiled = compileAndPreload(inp, out, sourceFile, sourceText)
+        val metaBoard = checkNotNull(compiled.boardMeta)
         val targets =
           metaBoard.directions.flatMap { dir ->
             dir.screens.flatMap { scr ->
@@ -419,14 +401,13 @@ class LayoutlibWorkerProcessTest {
         WorkerPipeCodec.writeRenderBatchRequest(
           out,
           classBundle = null,
-          entryClass = stage.entryClass,
+          entryClass = compiled.entryClass,
           request =
             WorkerBatchRequest(
-              classHash = hash,
-              entryClass = stage.entryClass,
-              sourceFile = stage.sourceFile,
-              sourceText = stage.sourceText,
-              designTheme = stage.designTheme,
+              classHash = compiled.classHash,
+              entryClass = compiled.entryClass,
+              sourceFile = sourceFile,
+              sourceText = sourceText,
               targets = targets,
               explorationDir = path.parent.toString(),
             ),
@@ -439,13 +420,13 @@ class LayoutlibWorkerProcessTest {
           .toSet()
       }
 
-      val settingsRules = renderAllErrors(settingsPath, settingsStage)
+      val settingsRules = renderAllErrors(settingsPath)
       assertTrue(
         "line-length" in settingsRules,
         "Expected line-length error on code-settings-bad, got: $settingsRules",
       )
 
-      val recipesRules = renderAllErrors(recipesPath, recipesStage)
+      val recipesRules = renderAllErrors(recipesPath)
       assertTrue(
         "contrast" in recipesRules,
         "Expected contrast error on code-recipes-bad, got: $recipesRules",
@@ -454,18 +435,92 @@ class LayoutlibWorkerProcessTest {
   }
 
   @Test
+  fun `includeFrameOnFailure emits encoded PNG only when rendered target fails ViewCheck`() {
+    val failingPath = repoRoot.resolve("evals/calibration/code-recipes-bad.explore.kt")
+    val failingSourceFile = failingPath.fileName.toString()
+    val failingSourceText = Files.readString(failingPath)
+    val passingPath = repoRoot.resolve("evals/multiturn_fixture/design/proposal.explore.kt")
+    val passingSourceFile = passingPath.fileName.toString()
+    val passingSourceText = Files.readString(passingPath)
+
+    withWorker { inp, out, _ ->
+      val failingCompiled = compileAndPreload(inp, out, failingSourceFile, failingSourceText)
+      val failingDir = failingCompiled.boardMeta!!.directions.first()
+      WorkerPipeCodec.writeRenderBatchRequest(
+        out,
+        classBundle = null,
+        entryClass = failingCompiled.entryClass,
+        request =
+          WorkerBatchRequest(
+            classHash = failingCompiled.classHash,
+            entryClass = failingCompiled.entryClass,
+            sourceFile = failingSourceFile,
+            sourceText = failingSourceText,
+            targets =
+              listOf(
+                WorkerRenderTarget(
+                  direction = failingDir.name,
+                  screen = failingDir.startScreen,
+                  viewName = Views.Compact.name,
+                  includeFrame = false,
+                  includeEndFrame = false,
+                  includeFrameOnFailure = true,
+                ),
+              ),
+            explorationDir = failingPath.parent.toString(),
+          ),
+      )
+      val failingBatch = WorkerPipeCodec.readRenderBatchResponse(inp)
+      assertTrue(failingBatch.response.ok, failingBatch.response.error)
+      assertEquals(1, failingBatch.frames.size)
+      val frame = failingBatch.frames.single()
+      val img = decodePng(frame.payload)
+      assertEquals(frame.widthPx, img.width)
+      assertEquals(frame.heightPx, img.height)
+
+      val passingCompiled = compileAndPreload(inp, out, passingSourceFile, passingSourceText)
+      val passingDir = passingCompiled.boardMeta!!.directions.first()
+      WorkerPipeCodec.writeRenderBatchRequest(
+        out,
+        classBundle = null,
+        entryClass = passingCompiled.entryClass,
+        request =
+          WorkerBatchRequest(
+            classHash = passingCompiled.classHash,
+            entryClass = passingCompiled.entryClass,
+            sourceFile = passingSourceFile,
+            sourceText = passingSourceText,
+            targets =
+              listOf(
+                WorkerRenderTarget(
+                  direction = passingDir.name,
+                  screen = passingDir.startScreen,
+                  viewName = Views.Compact.name,
+                  includeFrame = false,
+                  includeEndFrame = false,
+                  includeFrameOnFailure = true,
+                ),
+              ),
+            explorationDir = passingPath.parent.toString(),
+          ),
+      )
+      val passingBatch = WorkerPipeCodec.readRenderBatchResponse(inp)
+      assertTrue(passingBatch.response.ok, passingBatch.response.error)
+      assertTrue(
+        passingBatch.frames.isEmpty(),
+        "Expected zero frames when includeFrameOnFailure target passes ViewCheck",
+      )
+    }
+  }
+
+  @Test
   fun `worker renders Wear fixture with scrolled end tree and curved screen`(@TempDir tmp: Path) {
     val wearFile = tmp.resolve("WearFixture.explore.kt")
     Files.writeString(wearFile, WEAR_EXPLORE_SOURCE)
-    val stage = compileFile(wearFile)
-    val bundle = ClassBundleCodec.encode(stage.classBytes)
-    val hash = sha256(bundle)
 
     withWorker { inp, out, _ ->
-      WorkerPipeCodec.writePreloadClassesRequest(out, hash, stage.entryClass, bundle)
-      val preload = WorkerPipeCodec.readPreloadClassesResponse(inp)
-      assertTrue(preload.ok, preload.error)
-      val dirName = preload.boardMeta!!.directions.single().name
+      val compiled = compileAndPreload(inp, out, wearFile.fileName.toString(), WEAR_EXPLORE_SOURCE)
+      val dirName = compiled.boardMeta!!.directions.single().name
 
       val wearViews = listOf(Views.Watch, Views.WatchLarge)
       val targets = wearViews.flatMap { view ->
@@ -492,13 +547,13 @@ class LayoutlibWorkerProcessTest {
       WorkerPipeCodec.writeRenderBatchRequest(
         out,
         classBundle = null,
-        entryClass = stage.entryClass,
+        entryClass = compiled.entryClass,
         request =
           WorkerBatchRequest(
-            classHash = hash,
-            entryClass = stage.entryClass,
-            sourceFile = stage.sourceFile,
-            sourceText = stage.sourceText,
+            classHash = compiled.classHash,
+            entryClass = compiled.entryClass,
+            sourceFile = wearFile.fileName.toString(),
+            sourceText = WEAR_EXPLORE_SOURCE,
             targets = targets,
             explorationDir = tmp.toString(),
           ),
@@ -549,18 +604,17 @@ class LayoutlibWorkerProcessTest {
               it.overlayId == null &&
               !it.isEndFrame
           }
+        val confirmImg = decodePng(confirmFrame.payload)
+        val mainImg = decodePng(mainFrame.payload)
+        assertEquals(mainImg.width, confirmImg.width)
+        assertEquals(mainImg.height, confirmImg.height)
         var diffPixels = 0
-        var offset = 0
-        while (offset + 3 < confirmFrame.payload.size && offset + 3 < mainFrame.payload.size) {
-          if (
-            confirmFrame.payload[offset] != mainFrame.payload[offset] ||
-              confirmFrame.payload[offset + 1] != mainFrame.payload[offset + 1] ||
-              confirmFrame.payload[offset + 2] != mainFrame.payload[offset + 2] ||
-              confirmFrame.payload[offset + 3] != mainFrame.payload[offset + 3]
-          ) {
-            diffPixels++
+        for (y in 0 until confirmImg.height) {
+          for (x in 0 until confirmImg.width) {
+            if (confirmImg.getRGB(x, y) != mainImg.getRGB(x, y)) {
+              diffPixels++
+            }
           }
-          offset += 4
         }
         assertTrue(
           diffPixels > 10_000,
@@ -577,15 +631,11 @@ class LayoutlibWorkerProcessTest {
     writeSampleCoverPng(tmp)
     val phoneFile = tmp.resolve("PhoneFixture.explore.kt")
     Files.writeString(phoneFile, PHONE_EXPLORE_SOURCE)
-    val stage = compileFile(phoneFile)
-    val bundle = ClassBundleCodec.encode(stage.classBytes)
-    val hash = sha256(bundle)
 
     withWorker { inp, out, _ ->
-      WorkerPipeCodec.writePreloadClassesRequest(out, hash, stage.entryClass, bundle)
-      val preload = WorkerPipeCodec.readPreloadClassesResponse(inp)
-      assertTrue(preload.ok, preload.error)
-      val dirName = preload.boardMeta!!.directions.single().name
+      val compiled =
+        compileAndPreload(inp, out, phoneFile.fileName.toString(), PHONE_EXPLORE_SOURCE)
+      val dirName = compiled.boardMeta!!.directions.single().name
 
       val targets =
         listOf(
@@ -616,14 +666,13 @@ class LayoutlibWorkerProcessTest {
       WorkerPipeCodec.writeRenderBatchRequest(
         out,
         classBundle = null,
-        entryClass = stage.entryClass,
+        entryClass = compiled.entryClass,
         request =
           WorkerBatchRequest(
-            classHash = hash,
-            entryClass = stage.entryClass,
-            sourceFile = stage.sourceFile,
-            sourceText = stage.sourceText,
-            designTheme = stage.designTheme,
+            classHash = compiled.classHash,
+            entryClass = compiled.entryClass,
+            sourceFile = phoneFile.fileName.toString(),
+            sourceText = PHONE_EXPLORE_SOURCE,
             targets = targets,
             explorationDir = tmp.toString(),
           ),
@@ -636,22 +685,24 @@ class LayoutlibWorkerProcessTest {
       // Verify cover.png purple pixels (#5B4CEE) rendered onto home screen rather than gray
       // fallback.
       val homeFrame = batch.frames.first { it.overlayId == null }
+      val homeImg = decodePng(homeFrame.payload)
       var sawPurple = false
-      val bytes = homeFrame.payload
-      var i = 0
-      while (i + 3 < bytes.size) {
-        val r = bytes[i].toInt() and 0xFF
-        val g = bytes[i + 1].toInt() and 0xFF
-        val b = bytes[i + 2].toInt() and 0xFF
-        if (
-          kotlin.math.abs(r - 0x5B) <= 4 &&
-            kotlin.math.abs(g - 0x4C) <= 4 &&
-            kotlin.math.abs(b - 0xEE) <= 4
-        ) {
-          sawPurple = true
-          break
+      for (y in 0 until homeImg.height) {
+        for (x in 0 until homeImg.width) {
+          val rgb = homeImg.getRGB(x, y)
+          val r = (rgb ushr 16) and 0xFF
+          val g = (rgb ushr 8) and 0xFF
+          val b = rgb and 0xFF
+          if (
+            kotlin.math.abs(r - 0x5B) <= 4 &&
+              kotlin.math.abs(g - 0x4C) <= 4 &&
+              kotlin.math.abs(b - 0xEE) <= 4
+          ) {
+            sawPurple = true
+            break
+          }
         }
-        i += 4
+        if (sawPurple) break
       }
       assertTrue(sawPurple, "Expected sample cover.png purple pixels in home frame")
 

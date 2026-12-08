@@ -2,7 +2,6 @@ package bot.charlies.androiddesign.preview.app.server
 
 import bot.charlies.androiddesign.preview.app.android.AndroidExplorationCompiler
 import bot.charlies.androiddesign.preview.domain.bootstrap.BootstrapMeta
-import bot.charlies.androiddesign.preview.domain.image.FastPngEncoder
 import bot.charlies.androiddesign.preview.model.ClassBundleCodec
 import bot.charlies.androiddesign.preview.model.FrameKey
 import bot.charlies.androiddesign.preview.model.ValidationError
@@ -566,8 +565,7 @@ class LayoutlibRenderWorker(
 
   private fun WorkerWireFrame.toPngWorkerFrame(): WorkerFrame? {
     if (payload.isEmpty() || widthPx <= 0 || heightPx <= 0) return null
-    val png = FastPngEncoder.encodeFast(widthPx, heightPx, payload)
-    return WorkerFrame(bytes = png)
+    return WorkerFrame(bytes = payload)
   }
 
   companion object {

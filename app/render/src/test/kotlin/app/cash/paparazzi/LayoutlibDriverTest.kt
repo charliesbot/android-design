@@ -60,11 +60,10 @@ import androidx.wear.compose.material3.MaterialTheme as WearMaterialTheme
 import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.Text as WearText
 import app.cash.paparazzi.internal.interceptors.RasterizeSkipAdvice
-import bot.charlies.androiddesign.preview.domain.bootstrap.BootstrapMeta
-import bot.charlies.androiddesign.preview.feature.preview.sandbox.SettlePolicy
 import bot.charlies.androiddesign.preview.feature.preview.theme.FontFace
 import bot.charlies.androiddesign.preview.feature.preview.theme.ProposalFonts
-import bot.charlies.androiddesign.preview.render.LayoutlibEnvironment
+import bot.charlies.androiddesign.preview.render.SettlePolicy
+import bot.charlies.androiddesign.preview.render.TestLayoutlibSdk
 import com.android.resources.Density
 import com.android.resources.NightMode
 import com.android.resources.ScreenOrientation
@@ -80,7 +79,8 @@ import org.junit.jupiter.api.Test
 
 class LayoutlibDriverTest {
   companion object {
-    private val sdk: PaparazziSdk by lazy { LayoutlibEnvironment.open(BootstrapMeta.locate()) }
+    private val sdk: PaparazziSdk
+      get() = TestLayoutlibSdk.sdk
 
     private val navOwner =
       object : NavigationEventDispatcherOwner {

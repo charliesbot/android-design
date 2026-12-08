@@ -1,4 +1,4 @@
-package bot.charlies.androiddesign.preview.feature.preview.sandbox
+package bot.charlies.androiddesign.preview.render
 
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.runtime.tooling.ComposeToolingApi
