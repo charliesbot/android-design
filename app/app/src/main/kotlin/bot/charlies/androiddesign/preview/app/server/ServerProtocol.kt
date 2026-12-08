@@ -7,12 +7,14 @@ import bot.charlies.androiddesign.preview.model.BoardMeta
 import bot.charlies.androiddesign.preview.model.Bounds
 import bot.charlies.androiddesign.preview.model.Brightness
 import bot.charlies.androiddesign.preview.model.LayoutTree
+import bot.charlies.androiddesign.preview.model.TargetAddress
 import bot.charlies.androiddesign.preview.model.ValidationError
 import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 
 /** Target filter shared by `check`, `tree`, and recorded watchdog timeout matching. */
+@Serializable
 data class CheckScope(
   val direction: String? = null,
   val screen: String? = null,
@@ -36,6 +38,27 @@ data class CheckScope(
         )
         .ifEmpty { listOf("full") }
         .joinToString(",")
+
+  /** True when a timeout recorded under this filter blocks a request with [query]. */
+  fun matchesQuery(query: CheckScope): Boolean {
+    val dirOk =
+      query.direction.isNullOrBlank() || direction.isNullOrBlank() || direction == query.direction
+    val scrOk = query.screen.isNullOrBlank() || screen.isNullOrBlank() || screen == query.screen
+    val viewOk = query.view.isNullOrBlank() || view.isNullOrBlank() || view == query.view
+    val brightnessOk =
+      query.brightness == null || brightness == null || brightness == query.brightness
+    return dirOk && scrOk && viewOk && brightnessOk
+  }
+
+  companion object {
+    fun fromAddress(address: TargetAddress): CheckScope =
+      CheckScope(
+        direction = address.direction,
+        screen = address.screen,
+        view = address.view,
+        brightness = address.brightness,
+      )
+  }
 }
 
 @Serializable
@@ -274,15 +297,7 @@ data class BoardRenderResponse(
   val failures: List<String> = emptyList(),
 )
 
-@OptIn(ExperimentalSerializationApi::class)
-@Serializable
-data class BoardViewRef(
-  val direction: String,
-  val screen: String,
-  val overlay: String? = null,
-  val view: String,
-  @EncodeDefault(EncodeDefault.Mode.ALWAYS) val brightness: Brightness = Brightness.Light,
-)
+typealias BoardViewRef = TargetAddress
 
 @Serializable
 data class BoardPayload(

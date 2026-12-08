@@ -398,8 +398,26 @@
       toast: document.getElementById("toast"),
     };
 
+    function defaultBrightnessForBoard(board = state.board) {
+      return board?.boardMeta?.defaultBrightness || (board?.surface === "wear" ? "dark" : "light");
+    }
+
+    function allowedBrightnessesForBoard(board = state.board) {
+      return board?.boardMeta?.allowedBrightnesses || (board?.surface === "wear" ? ["dark"] : ["light", "dark"]);
+    }
+
+    function defaultViewForBoard(board = state.board) {
+      return (
+        board?.boardMeta?.primaryTargets?.[0]?.view ||
+        board?.boardMeta?.views?.[0]?.name ||
+        (board?.surface === "wear" ? "watch" : "compact")
+      );
+    }
+
     function effectiveBrightness() {
-      return state.board?.surface === "wear" ? "dark" : (state.brightness || "light");
+      const allowed = allowedBrightnessesForBoard();
+      if (state.brightness && allowed.includes(state.brightness)) return state.brightness;
+      return defaultBrightnessForBoard();
     }
 
     function viewKey(direction, screen, overlay, view, brightness) {
@@ -431,7 +449,7 @@
 
     function reportFocus() {
       if (!state.board?.sourcePath) return;
-      const defaultView = state.board.surface === "wear" ? "watch" : "compact";
+      const defaultView = defaultViewForBoard();
       apiPost("/api/board/focus", {
         ...(REPO_ID ? { repo: REPO_ID } : {}),
         path: state.board.sourcePath,
@@ -615,10 +633,12 @@
       els.ctrlVariant.value = state.variant || b.theme?.variant || "tonal-spot";
 
       const isWear = b.surface === "wear";
+      const allowed = allowedBrightnessesForBoard(b);
       els.lblCtrlView.textContent = isWear ? "Size" : "Breakpoint";
       const activeBrightness = effectiveBrightness();
       const effectiveDark = activeBrightness === "dark";
-      els.btnLight.disabled = isWear;
+      els.btnLight.disabled = !allowed.includes("light");
+      els.btnDark.disabled = !allowed.includes("dark");
       els.btnLight.classList.toggle("active", !effectiveDark);
       els.btnDark.classList.toggle("active", effectiveDark);
     }
@@ -628,8 +648,8 @@
       els.gridView.innerHTML = "";
       if (!b || !b.valid || !b.boardMeta) return;
 
-      const defaultView = b.surface === "wear" ? "watch" : "compact";
-      const defaultBrightness = b.surface === "wear" ? "dark" : "light";
+      const defaultView = defaultViewForBoard(b);
+      const defaultBrightness = defaultBrightnessForBoard(b);
       for (const dir of b.boardMeta.directions) {
         const cardKey = viewKey(dir.name, dir.startScreen, "", defaultView, defaultBrightness);
         const cached = state.viewsByKey.get(cardKey);

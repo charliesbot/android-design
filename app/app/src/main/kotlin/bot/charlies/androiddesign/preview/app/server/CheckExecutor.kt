@@ -5,11 +5,10 @@ import bot.charlies.androiddesign.preview.domain.ViewCheck
 import bot.charlies.androiddesign.preview.domain.design.DesignSystemResolver
 import bot.charlies.androiddesign.preview.domain.layout.ViewLayout
 import bot.charlies.androiddesign.preview.model.BoardSurface
-import bot.charlies.androiddesign.preview.model.Brightness
-import bot.charlies.androiddesign.preview.model.PhoneSurface
+import bot.charlies.androiddesign.preview.model.FrameKey
 import bot.charlies.androiddesign.preview.model.SurfaceSpec
+import bot.charlies.androiddesign.preview.model.TargetAddress
 import bot.charlies.androiddesign.preview.model.ViewSpec
-import bot.charlies.androiddesign.preview.model.WearSurface
 import bot.charlies.androiddesign.preview.model.WorkerRenderTarget
 import java.nio.file.Files
 import java.nio.file.Path
@@ -57,7 +56,7 @@ class CheckExecutor(val worker: RenderWorker) : AutoCloseable {
       is WorkerCompileResult.Ready -> {
         val boardSurface =
           if (res.boardMeta.surface == "wear") BoardSurface.Wear else BoardSurface.Phone
-        val surfaceSpec = surfaceSpecFor(boardSurface)
+        val surfaceSpec = boardSurface.spec
         BackendCompileOutput(
           loaded =
             LoadedExploration(
@@ -84,7 +83,7 @@ class CheckExecutor(val worker: RenderWorker) : AutoCloseable {
     scoped: Boolean,
     rendersRoot: Path,
   ): List<RenderArtifact> {
-    val surfaceSpec = surfaceSpecFor(entry.surface)
+    val surfaceSpec = entry.surface.spec
     val densityScale = CHECK_DENSITY_SCALE
 
     val workerTargets =
@@ -119,12 +118,12 @@ class CheckExecutor(val worker: RenderWorker) : AutoCloseable {
       )
     }
 
-    val resultsByKey = LinkedHashMap<TargetKey, WorkerTargetOutput>(batch.targets.size)
+    val resultsByKey = LinkedHashMap<TargetAddress, WorkerTargetOutput>(batch.targets.size)
     val framesByKey = LinkedHashMap<FrameKey, WorkerFrame>(batch.targets.size * 2)
     collectBatchOutputs(batch.targets, resultsByKey, framesByKey)
 
     val evaluated = evaluateTargets(targets, resultsByKey, surfaceSpec)
-    val evaluatedByKey = evaluated.associateBy { targetKey(it.spec) }
+    val evaluatedByKey = evaluated.associateBy { it.spec.address }
     val allPass = evaluated.all { it.check.pass }
     if (!scoped && !allPass) {
       fetchMissingFailingFrames(
@@ -142,16 +141,18 @@ class CheckExecutor(val worker: RenderWorker) : AutoCloseable {
           specs = evaluated.map { it.spec },
           scoped = scoped,
           surface = entry.surface,
-          isPass = { spec -> evaluatedByKey.getValue(targetKey(spec)).check.pass },
-          frameBytesFor = { spec -> framesByKey[frameKey(spec, isEndFrame = false)]?.bytes },
+          isPass = { spec -> evaluatedByKey.getValue(spec.address).check.pass },
+          frameBytesFor = { spec ->
+            framesByKey[FrameKey(spec.address, isEndFrame = false)]?.bytes
+          },
         )
-        .mapTo(LinkedHashSet(), ::targetKey)
+        .mapTo(LinkedHashSet()) { it.address }
 
     return evaluated.map { ev ->
       val t = ev.spec
-      val key = targetKey(t)
-      val mainFrame = framesByKey[frameKey(t, isEndFrame = false)]
-      val endFrame = framesByKey[frameKey(t, isEndFrame = true)]
+      val key = t.address
+      val mainFrame = framesByKey[FrameKey(key, isEndFrame = false)]
+      val endFrame = framesByKey[FrameKey(key, isEndFrame = true)]
       val artName = artifactName(t.prefix, t.overlayId)
       buildRenderArtifact(
         contentHash = entry.contentHash,
@@ -185,7 +186,7 @@ class CheckExecutor(val worker: RenderWorker) : AutoCloseable {
     densityScale: Int = CHECK_DENSITY_SCALE,
   ): List<RenderArtifact> {
     if (targets.isEmpty()) return emptyList()
-    val surfaceSpec = surfaceSpecFor(entry.surface)
+    val surfaceSpec = entry.surface.spec
     val orderedTargets = orderTargetsForBatchRender(targets)
     val workerTargets = orderedTargets.map { t ->
       WorkerRenderTarget(
@@ -200,7 +201,7 @@ class CheckExecutor(val worker: RenderWorker) : AutoCloseable {
       )
     }
 
-    val resultsByKey = LinkedHashMap<TargetKey, WorkerTargetOutput>(targets.size)
+    val resultsByKey = LinkedHashMap<TargetAddress, WorkerTargetOutput>(targets.size)
     val framesByKey = LinkedHashMap<FrameKey, WorkerFrame>(targets.size * 2)
     val batch =
       try {
@@ -213,7 +214,7 @@ class CheckExecutor(val worker: RenderWorker) : AutoCloseable {
         if (workerTargets.size <= 1) throw e
         // Isolate per-target crashes so healthy screens are still written to the report.
         for ((spec, singleTarget) in orderedTargets.zip(workerTargets)) {
-          val singleKey = targetKey(spec)
+          val singleKey = spec.address
           try {
             val singleBatch = worker.renderTargets(entry, listOf(singleTarget), rendersRoot)
             collectBatchOutputs(singleBatch.targets, resultsByKey, framesByKey)
@@ -251,8 +252,8 @@ class CheckExecutor(val worker: RenderWorker) : AutoCloseable {
     val evaluated = evaluateTargets(targets, resultsByKey, surfaceSpec)
     return evaluated.map { ev ->
       val t = ev.spec
-      val mainFrame = framesByKey[frameKey(t, isEndFrame = false)]
-      val endFrame = framesByKey[frameKey(t, isEndFrame = true)]
+      val mainFrame = framesByKey[FrameKey(t.address, isEndFrame = false)]
+      val endFrame = framesByKey[FrameKey(t.address, isEndFrame = true)]
       val artName = artifactName(t.prefix, t.overlayId)
       buildRenderArtifact(
         contentHash = entry.contentHash,
@@ -275,7 +276,7 @@ class CheckExecutor(val worker: RenderWorker) : AutoCloseable {
   }
 
   fun renderSingle(entry: CompileEntry, request: SingleRenderRequest): RenderArtifact {
-    val surfaceSpec = surfaceSpecFor(entry.surface)
+    val surfaceSpec = entry.surface.spec
     val target =
       WorkerRenderTarget(
         direction = request.direction,
@@ -352,40 +353,35 @@ class CheckExecutor(val worker: RenderWorker) : AutoCloseable {
 
   private fun evaluateTargets(
     targets: List<CheckTargetSpec>,
-    resultsByKey: Map<TargetKey, WorkerTargetOutput>,
+    resultsByKey: Map<TargetAddress, WorkerTargetOutput>,
     surfaceSpec: SurfaceSpec,
   ): List<EvaluatedTarget> {
-    val baseChecks = HashMap<BaseKey, ViewCheck>()
+    val baseChecks = HashMap<TargetAddress, ViewCheck>()
     for (t in targets) {
       if (t.overlayId != null) continue
-      val res = resultsByKey[targetKey(t)]
+      val res = resultsByKey[t.address]
       val tree = res?.tree
       if (res != null && res.error == null && tree != null) {
-        baseChecks[BaseKey(t.direction, t.screenId, t.view.name, t.brightness)] =
-          ViewCheck.of(tree, surfaceSpec)
+        baseChecks[t.address] = ViewCheck.of(tree, surfaceSpec)
       }
     }
     val evaluated = ArrayList<EvaluatedTarget>(targets.size)
     for (t in targets) {
-      val res = resultsByKey[targetKey(t)]
+      val res = resultsByKey[t.address]
       val tree = res?.tree
       val check: ViewCheck
       val layout: ViewLayout?
       if (res == null || res.error != null || tree == null) {
-        val msg =
-          res?.error
-            ?: "Missing result for ${t.direction}/${t.screenId}/${t.view.name}/${t.brightness.wire}"
+        val msg = res?.error ?: "Missing result for ${t.address.label()}"
         check = ViewCheck.renderError(RuntimeException(msg))
         layout = null
       } else if (t.overlayId == null) {
-        val full =
-          baseChecks[BaseKey(t.direction, t.screenId, t.view.name, t.brightness)]
-            ?: ViewCheck.of(tree, surfaceSpec)
+        val full = baseChecks[t.address] ?: ViewCheck.of(tree, surfaceSpec)
         check = full
         layout = full.layout
       } else {
         val full = ViewCheck.of(tree, surfaceSpec)
-        val base = baseChecks[BaseKey(t.direction, t.screenId, t.view.name, t.brightness)]
+        val base = baseChecks[t.address.base()]
         check = if (base == null) full else full.overlaying(base)
         layout = null
       }
@@ -397,7 +393,7 @@ class CheckExecutor(val worker: RenderWorker) : AutoCloseable {
   private fun fetchMissingFailingFrames(
     entry: CompileEntry,
     targets: List<CheckTargetSpec>,
-    evaluatedByKey: Map<TargetKey, EvaluatedTarget>,
+    evaluatedByKey: Map<TargetAddress, EvaluatedTarget>,
     densityScale: Int,
     rendersRoot: Path,
     framesByKey: MutableMap<FrameKey, WorkerFrame>,
@@ -405,9 +401,9 @@ class CheckExecutor(val worker: RenderWorker) : AutoCloseable {
     val missingFailing =
       CheckImagePolicy.selectFollowUpFailingSpecs(
         specs = targets,
-        isPass = { spec -> evaluatedByKey.getValue(targetKey(spec)).check.pass },
-        hasRenderError = { spec -> evaluatedByKey.getValue(targetKey(spec)).output?.error != null },
-        frameBytesFor = { spec -> framesByKey[frameKey(spec, isEndFrame = false)]?.bytes },
+        isPass = { spec -> evaluatedByKey.getValue(spec.address).check.pass },
+        hasRenderError = { spec -> evaluatedByKey.getValue(spec.address).output?.error != null },
+        frameBytesFor = { spec -> framesByKey[FrameKey(spec.address, isEndFrame = false)]?.bytes },
       )
     if (missingFailing.isEmpty()) return
 
@@ -530,11 +526,11 @@ class CheckExecutor(val worker: RenderWorker) : AutoCloseable {
 
   private fun collectBatchOutputs(
     targets: List<WorkerTargetOutput>,
-    resultsByKey: MutableMap<TargetKey, WorkerTargetOutput>,
+    resultsByKey: MutableMap<TargetAddress, WorkerTargetOutput>,
     framesByKey: MutableMap<FrameKey, WorkerFrame>,
   ) {
     for (r in targets) {
-      resultsByKey[TargetKey(r.direction, r.screen, r.overlayId, r.viewName, r.brightness)] = r
+      resultsByKey[r.address] = r
       storeFrames(r, framesByKey)
     }
   }
@@ -543,68 +539,15 @@ class CheckExecutor(val worker: RenderWorker) : AutoCloseable {
     output: WorkerTargetOutput,
     framesByKey: MutableMap<FrameKey, WorkerFrame>,
   ) {
-    output.frame?.let { f ->
-      framesByKey[
-        FrameKey(
-          output.direction,
-          output.screen,
-          output.overlayId,
-          output.viewName,
-          output.brightness,
-          false,
-        )] = f
-    }
-    output.endFrame?.let { ef ->
-      framesByKey[
-        FrameKey(
-          output.direction,
-          output.screen,
-          output.overlayId,
-          output.viewName,
-          output.brightness,
-          true,
-        )] = ef
-    }
+    output.frame?.let { f -> framesByKey[FrameKey(output.address, false)] = f }
+    output.endFrame?.let { ef -> framesByKey[FrameKey(output.address, true)] = ef }
   }
-
-  private fun surfaceSpecFor(surface: BoardSurface): SurfaceSpec =
-    if (surface == BoardSurface.Wear) WearSurface else PhoneSurface
 
   private fun artifactName(prefix: String, overlayId: String?): String =
     overlayId?.let { ViewCheck.renderOverlayName(prefix, it) } ?: prefix
 
-  private fun targetKey(t: CheckTargetSpec): TargetKey =
-    TargetKey(t.direction, t.screenId, t.overlayId, t.view.name, t.brightness)
-
-  private fun frameKey(t: CheckTargetSpec, isEndFrame: Boolean): FrameKey =
-    FrameKey(t.direction, t.screenId, t.overlayId, t.view.name, t.brightness, isEndFrame)
-
   private fun sanitizeFileName(raw: String): String =
     raw.replace(Regex("""[^A-Za-z0-9._+-]+"""), "_").ifBlank { "render" }
-
-  private data class TargetKey(
-    val direction: String,
-    val screen: String,
-    val overlayId: String?,
-    val viewName: String,
-    val brightness: Brightness,
-  )
-
-  private data class BaseKey(
-    val direction: String,
-    val screen: String,
-    val viewName: String,
-    val brightness: Brightness,
-  )
-
-  private data class FrameKey(
-    val direction: String,
-    val screen: String,
-    val overlayId: String?,
-    val viewName: String,
-    val brightness: Brightness,
-    val isEndFrame: Boolean,
-  )
 
   private data class EvaluatedTarget(
     val spec: CheckTargetSpec,

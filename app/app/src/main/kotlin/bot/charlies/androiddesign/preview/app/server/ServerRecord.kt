@@ -20,6 +20,7 @@ data class TimeoutEntry(
   val recordedAt: Long,
   val reason: String? = null,
   val repoRoot: String? = null,
+  val filter: CheckScope? = null,
 )
 
 /** Runtime identity of the client or running host server so upgrades/rebuilds replace cleanly. */
@@ -144,30 +145,7 @@ data class ServerRecord(
     ) {
       return@any true
     }
-    // Match RenderKey.scopeLabel() format:
-    // "<dir>/<screen>[+<overlay>]/<view>/<brightness>@<density>x"
-    val base = entry.scope.substringBefore('@')
-    val parts = base.split('/')
-    when (parts.size) {
-      4 -> {
-        val (eDir, eScrRaw, eView, eBrightness) = parts
-        val eScr = eScrRaw.substringBefore('+')
-        val dirOk = scope.direction.isNullOrBlank() || eDir == scope.direction
-        val scrOk = scope.screen.isNullOrBlank() || eScr == scope.screen
-        val viewOk = scope.view.isNullOrBlank() || eView == scope.view
-        val brightnessOk = scope.brightness == null || eBrightness == scope.brightness.wire
-        dirOk && scrOk && viewOk && brightnessOk
-      }
-      3 -> {
-        val (eDir, eScrRaw, eView) = parts
-        val eScr = eScrRaw.substringBefore('+')
-        val dirOk = scope.direction.isNullOrBlank() || eDir == scope.direction
-        val scrOk = scope.screen.isNullOrBlank() || eScr == scope.screen
-        val viewOk = scope.view.isNullOrBlank() || eView == scope.view
-        dirOk && scrOk && viewOk && scope.brightness == null
-      }
-      else -> false
-    }
+    entry.filter?.matchesQuery(scope) == true
   }
 }
 

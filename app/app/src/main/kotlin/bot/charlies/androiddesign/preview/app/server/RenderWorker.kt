@@ -6,6 +6,7 @@ import bot.charlies.androiddesign.preview.model.BoardSurface
 import bot.charlies.androiddesign.preview.model.Brightness
 import bot.charlies.androiddesign.preview.model.DesignSystem
 import bot.charlies.androiddesign.preview.model.LayoutTree
+import bot.charlies.androiddesign.preview.model.TargetAddress
 import bot.charlies.androiddesign.preview.model.ThemeOverride
 import bot.charlies.androiddesign.preview.model.ValidationError
 import bot.charlies.androiddesign.preview.model.ViewSpec
@@ -38,13 +39,42 @@ data class CompiledBoardData(
 
 /** One target screen/overlay/view/brightness tuple planned for a check or board render. */
 data class CheckTargetSpec(
-  val direction: String,
-  val screenId: String,
+  val address: TargetAddress,
   val prefix: String,
-  val overlayId: String?,
   val view: ViewSpec,
-  val brightness: Brightness = view.brightness,
-)
+) {
+  constructor(
+    direction: String,
+    screenId: String,
+    prefix: String,
+    overlayId: String?,
+    view: ViewSpec,
+    brightness: Brightness = view.brightness,
+  ) : this(
+    address =
+      TargetAddress(
+        direction = direction,
+        screen = screenId,
+        overlay = overlayId,
+        view = view.name,
+        brightness = brightness,
+      ),
+    prefix = prefix,
+    view = view,
+  )
+
+  val direction: String
+    get() = address.direction
+
+  val screenId: String
+    get() = address.screen
+
+  val overlayId: String?
+    get() = address.overlay
+
+  val brightness: Brightness
+    get() = address.brightness
+}
 
 data class BackendCompileOutput(
   val loaded: LoadedExploration,
@@ -89,18 +119,51 @@ data class WorkerFrame(val bytes: ByteArray) {
 
 /** Per-target tree and optional PNG frame bytes returned from a [RenderWorker]. */
 data class WorkerTargetOutput(
-  val direction: String,
-  val screen: String,
-  val viewName: String,
-  val overlayId: String? = null,
-  val brightness: Brightness = Brightness.Light,
+  val address: TargetAddress,
   val renderMs: Long = 0L,
   val tree: LayoutTree? = null,
   val endTree: LayoutTree? = null,
   val frame: WorkerFrame? = null,
   val endFrame: WorkerFrame? = null,
   val error: String? = null,
-)
+) {
+  constructor(
+    direction: String,
+    screen: String,
+    viewName: String,
+    overlayId: String? = null,
+    brightness: Brightness = Brightness.Light,
+    renderMs: Long = 0L,
+    tree: LayoutTree? = null,
+    endTree: LayoutTree? = null,
+    frame: WorkerFrame? = null,
+    endFrame: WorkerFrame? = null,
+    error: String? = null,
+  ) : this(
+    address = TargetAddress(direction, screen, overlayId, viewName, brightness),
+    renderMs = renderMs,
+    tree = tree,
+    endTree = endTree,
+    frame = frame,
+    endFrame = endFrame,
+    error = error,
+  )
+
+  val direction: String
+    get() = address.direction
+
+  val screen: String
+    get() = address.screen
+
+  val viewName: String
+    get() = address.view
+
+  val overlayId: String?
+    get() = address.overlay
+
+  val brightness: Brightness
+    get() = address.brightness
+}
 
 /** Batch render result returned from [RenderWorker.renderTargets]. */
 data class WorkerBatchResult(

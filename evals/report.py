@@ -80,10 +80,14 @@ def label(render):
     return base + (" (end of list)" if render.get("end") else "")
 
 
-def primary_first(renders, surface):
+def primary_first(renders, surface, primary_target=None):
     """Renders with the surface's primary (view, brightness) first, otherwise in report order."""
-    primary = PRIMARY[surface]
-    default_brightness = "dark" if surface == "wear" else "light"
+    if isinstance(primary_target, dict) and primary_target.get("view"):
+        default_brightness = primary_target.get("brightness") or ("dark" if surface == "wear" else "light")
+        primary = (primary_target["view"], default_brightness)
+    else:
+        primary = PRIMARY[surface]
+        default_brightness = "dark" if surface == "wear" else "light"
     return sorted(
         renders,
         key=lambda r: (r.get("view"), r.get("brightness", default_brightness)) != primary,
@@ -127,7 +131,7 @@ def write_report(out: Path, results, baseline_dir: Path):
         shots = "".join(
             f'<figure><img src="{html.escape(r["name"])}/renders/{html.escape(n["png"])}">'
             f'<figcaption>{html.escape(label(n))}{"" if n.get("pass") is not False else " (fails checks)"}</figcaption></figure>'
-            for n in primary_first(r["renders"], r["surface"])
+            for n in primary_first(r["renders"], r["surface"], r.get("primaryTarget"))
         )
         m = case_metrics(r)
         cost = (r.get("agent") or {}).get("cost")

@@ -2,6 +2,7 @@ package bot.charlies.androiddesign.preview.domain
 
 import bot.charlies.androiddesign.preview.model.Brightness
 import bot.charlies.androiddesign.preview.model.ValidationError
+import bot.charlies.androiddesign.preview.model.ViewTarget
 import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
@@ -78,4 +79,5 @@ data class RenderReport(
   val errors: List<ValidationError>,
   val renders: List<RenderEntry>,
   val pass: Boolean,
+  val primaryTarget: ViewTarget? = null,
 )

@@ -72,7 +72,16 @@ data class WorkerTargetResult(
   val tree: LayoutTree? = null,
   val endTree: LayoutTree? = null,
   val error: String? = null,
-)
+) {
+  fun address(): TargetAddress =
+    TargetAddress(
+      direction = direction,
+      screen = screen,
+      overlay = overlayId,
+      view = viewName,
+      brightness = brightness,
+    )
+}
 
 @Serializable
 data class WorkerBatchResponse(
@@ -174,6 +183,17 @@ data class WorkerWireFrame(
     result = 31 * result + payload.contentHashCode()
     return result
   }
+
+  fun address(): TargetAddress =
+    TargetAddress(
+      direction = direction,
+      screen = screen,
+      overlay = overlayId,
+      view = viewName,
+      brightness = brightness,
+    )
+
+  fun frameKey(): FrameKey = FrameKey(address(), isEndFrame)
 }
 
 /** Decoded `PRELOAD_CLASSES` request received by the layoutlib worker. */

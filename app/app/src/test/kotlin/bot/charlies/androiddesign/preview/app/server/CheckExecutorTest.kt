@@ -111,7 +111,7 @@ class CheckExecutorTest {
       val executor = CheckExecutor(worker)
       val entry = compileEntry(tmp)
       val targets =
-        Views.defaultTargets(PhoneSurface.views, BoardSurface.Phone).map { (view, brightness) ->
+        PhoneSurface.defaultTargetsFor().map { (view, brightness) ->
           CheckTargetSpec(
             "Main",
             "home",

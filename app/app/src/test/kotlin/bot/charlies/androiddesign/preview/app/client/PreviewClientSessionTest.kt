@@ -12,6 +12,7 @@ import bot.charlies.androiddesign.preview.app.server.TimeoutEntry
 import bot.charlies.androiddesign.preview.domain.bootstrap.BootstrapMeta
 import bot.charlies.androiddesign.preview.model.Brightness
 import bot.charlies.androiddesign.preview.model.PreviewJson
+import bot.charlies.androiddesign.preview.model.TargetAddress
 import com.sun.net.httpserver.HttpServer
 import java.io.ByteArrayOutputStream
 import java.io.PrintStream
@@ -130,6 +131,16 @@ class PreviewClientSessionTest {
               contentHash = "h1",
               scope = "Main/home+dialog/compact/light@2x",
               recordedAt = 1L,
+              filter =
+                CheckScope.fromAddress(
+                  TargetAddress("Main", "home", "dialog", "compact", Brightness.Light),
+                ),
+            ),
+            TimeoutEntry(
+              contentHash = "h1-partial",
+              scope = "dir=Main,view=compact",
+              recordedAt = 1L,
+              filter = CheckScope(direction = "Main", view = "compact"),
             ),
             TimeoutEntry(contentHash = "h2", scope = "compile", recordedAt = 1L),
           ),
@@ -167,6 +178,15 @@ class PreviewClientSessionTest {
     )
     assertTrue(rec.hasTimeout("h2", CheckScope(direction = "Other", view = "large")))
     assertFalse(rec.hasTimeout("h3", CheckScope()))
+    assertTrue(
+      rec.hasTimeout(
+        "h1-partial",
+        CheckScope(direction = "Main", screen = "home", view = "compact"),
+      ),
+    )
+    assertFalse(
+      rec.hasTimeout("h1-partial", CheckScope(direction = "Main", screen = "home", view = "large")),
+    )
   }
 
   @Test

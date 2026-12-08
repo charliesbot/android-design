@@ -3,8 +3,8 @@ package bot.charlies.androiddesign.preview.app.server
 import bot.charlies.androiddesign.preview.app.android.AndroidExplorationCompiler
 import bot.charlies.androiddesign.preview.domain.bootstrap.BootstrapMeta
 import bot.charlies.androiddesign.preview.domain.image.FastPngEncoder
-import bot.charlies.androiddesign.preview.model.Brightness
 import bot.charlies.androiddesign.preview.model.ClassBundleCodec
+import bot.charlies.androiddesign.preview.model.FrameKey
 import bot.charlies.androiddesign.preview.model.ValidationError
 import bot.charlies.androiddesign.preview.model.WorkerBatchRequest
 import bot.charlies.androiddesign.preview.model.WorkerBatchWireResult
@@ -308,47 +308,16 @@ class LayoutlibRenderWorker(
     val resp = batchWire.response
     val framesByKey = HashMap<FrameKey, WorkerWireFrame>(batchWire.frames.size * 2)
     for (frame in batchWire.frames) {
-      framesByKey[
-        FrameKey(
-          frame.direction,
-          frame.screen,
-          frame.overlayId,
-          frame.viewName,
-          frame.brightness,
-          frame.isEndFrame,
-        )] = frame
+      framesByKey[frame.frameKey()] = frame
     }
 
     val outputs =
       resp.results.map { res ->
-        val mainFrame =
-          framesByKey[
-              FrameKey(
-                res.direction,
-                res.screen,
-                res.overlayId,
-                res.viewName,
-                res.brightness,
-                false,
-              )]
-            ?.toPngWorkerFrame()
-        val endFrame =
-          framesByKey[
-              FrameKey(
-                res.direction,
-                res.screen,
-                res.overlayId,
-                res.viewName,
-                res.brightness,
-                true,
-              )]
-            ?.toPngWorkerFrame()
+        val addr = res.address()
+        val mainFrame = framesByKey[FrameKey(addr, isEndFrame = false)]?.toPngWorkerFrame()
+        val endFrame = framesByKey[FrameKey(addr, isEndFrame = true)]?.toPngWorkerFrame()
         WorkerTargetOutput(
-          direction = res.direction,
-          screen = res.screen,
-          viewName = res.viewName,
-          overlayId = res.overlayId,
-          brightness = res.brightness,
+          address = addr,
           renderMs = res.renderMs.toLong(),
           tree = res.tree,
           endTree = res.endTree,
@@ -600,15 +569,6 @@ class LayoutlibRenderWorker(
     val png = FastPngEncoder.encodeFast(widthPx, heightPx, payload)
     return WorkerFrame(bytes = png)
   }
-
-  private data class FrameKey(
-    val direction: String,
-    val screen: String,
-    val overlayId: String?,
-    val viewName: String,
-    val brightness: Brightness,
-    val isEndFrame: Boolean,
-  )
 
   companion object {
     const val WORKER_MAIN_CLASS = "bot.charlies.androiddesign.preview.render.LayoutlibWorkerMainKt"

@@ -2,7 +2,14 @@ package bot.charlies.androiddesign.preview.model
 
 enum class BoardSurface {
   Phone,
-  Wear,
+  Wear;
+
+  val spec: SurfaceSpec
+    get() =
+      when (this) {
+        Phone -> PhoneSurface
+        Wear -> WearSurface
+      }
 }
 
 /**
@@ -27,6 +34,46 @@ interface SurfaceSpec {
   val modalNames: Set<String>
   val fabNames: Set<String>
   val roundEdgeNames: Set<String>
+  val defaultBrightness: Brightness
+  val allowedBrightnesses: Set<Brightness>
+  val defaultTargets: List<ViewTarget>
+  val primaryTargets: List<ViewTarget>
+
+  val leadTarget: ViewTarget
+    get() = primaryTargets.first()
+
+  fun supportsBrightness(brightness: Brightness): Boolean = brightness in allowedBrightnesses
+
+  /** Default `(view, brightness)` pairs resolved against [availableViews]. */
+  fun defaultTargetsFor(availableViews: List<ViewSpec> = views): List<Pair<ViewSpec, Brightness>> {
+    val viewsByName = availableViews.associateBy { it.name }
+    val resolved = buildList {
+      for (target in defaultTargets) {
+        val match = viewsByName[target.view] ?: continue
+        add(match to target.brightness)
+      }
+    }
+    val coveredNames = resolved.map { it.first.name }.toSet()
+    val extras = availableViews.filter { it.name !in coveredNames }.map { it to defaultBrightness }
+    return resolved + extras
+  }
+
+  /**
+   * Resolves requested view and brightness filters into concrete `(ViewSpec, Brightness)` pairs,
+   * falling back to [defaultTargetsFor] when both filters are omitted.
+   */
+  fun resolveViewBrightnessPairs(
+    availableViews: List<ViewSpec>,
+    matchedViews: List<ViewSpec>?,
+    requestedBrightness: Brightness?,
+  ): List<Pair<ViewSpec, Brightness>> {
+    if (matchedViews == null && requestedBrightness == null) {
+      return defaultTargetsFor(availableViews)
+    }
+    val viewsToUse = matchedViews ?: availableViews
+    val resolvedBrightness = requestedBrightness ?: defaultBrightness
+    return viewsToUse.map { it to resolvedBrightness }
+  }
 }
 
 object PhoneSurface : SurfaceSpec {
@@ -105,6 +152,21 @@ object PhoneSurface : SurfaceSpec {
   override val fabNames: Set<String> =
     setOf(M3Component.FloatingActionButton.wire, M3Component.FabMenu.wire)
   override val roundEdgeNames: Set<String> = emptySet()
+  override val defaultBrightness: Brightness = Brightness.Light
+  override val allowedBrightnesses: Set<Brightness> = setOf(Brightness.Light, Brightness.Dark)
+  override val defaultTargets: List<ViewTarget> =
+    listOf(
+      ViewTarget(Views.Compact.name, Brightness.Light),
+      ViewTarget(Views.Compact.name, Brightness.Dark),
+      ViewTarget(Views.Medium.name, Brightness.Light),
+      ViewTarget(Views.Expanded.name, Brightness.Light),
+      ViewTarget(Views.Large.name, Brightness.Light),
+    )
+  override val primaryTargets: List<ViewTarget> =
+    listOf(
+      ViewTarget(Views.Compact.name, Brightness.Light),
+      ViewTarget(Views.Large.name, Brightness.Light),
+    )
 }
 
 object WearSurface : SurfaceSpec {
@@ -207,10 +269,22 @@ object WearSurface : SurfaceSpec {
       WearComponent.AlertDialog.wire,
       WearComponent.ConfirmationDialog.wire,
     )
+  override val defaultBrightness: Brightness = Brightness.Dark
+  override val allowedBrightnesses: Set<Brightness> = setOf(Brightness.Dark)
+  override val defaultTargets: List<ViewTarget> =
+    listOf(
+      ViewTarget(Views.Watch.name, Brightness.Dark),
+      ViewTarget(Views.WatchLarge.name, Brightness.Dark),
+    )
+  override val primaryTargets: List<ViewTarget> = defaultTargets
 }
 
 object SurfaceSpecs {
   val all: List<SurfaceSpec> = listOf(PhoneSurface, WearSurface)
+
+  fun forSurface(surface: BoardSurface): SurfaceSpec = surface.spec
+
+  fun forKey(key: String): SurfaceSpec = if (key == WearSurface.key) WearSurface else PhoneSurface
 
   fun forDevice(device: Device): SurfaceSpec =
     if (device == Device.Watch) WearSurface else PhoneSurface

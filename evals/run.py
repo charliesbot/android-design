@@ -363,12 +363,16 @@ def evaluate_case(case, out, judge_backend=None, judge_model=None, judge_runs=1,
     metrics_path = directory / 'generator-metrics.json'
     metrics = json.loads(metrics_path.read_text()) if metrics_path.is_file() else generator_metrics_from(agent)
     eval_minutes = round((time.time() - started) / 60, 1)
-    return {'name': case['name'], 'surface': case['surface'],
-            'minutes': eval_minutes, 'eval_minutes': eval_minutes,
-            'generator_seconds': metrics.get('wall_seconds'), 'generator_metrics': metrics,
-            'agent': agent, 'judge_backend': judge_backend, 'judge_model': judge_model,
-            'checks': checks, 'judge': verdict, 'renders': renders,
-            'status': overall_status(checks, verdict), 'request_id': request['request_id']}
+    result = {'name': case['name'], 'surface': case['surface'],
+              'minutes': eval_minutes, 'eval_minutes': eval_minutes,
+              'generator_seconds': metrics.get('wall_seconds'), 'generator_metrics': metrics,
+              'agent': agent, 'judge_backend': judge_backend, 'judge_model': judge_model,
+              'checks': checks, 'judge': verdict, 'renders': renders,
+              'status': overall_status(checks, verdict), 'request_id': request['request_id']}
+    primary_target = (read_report(directory) or {}).get('primaryTarget')
+    if isinstance(primary_target, dict) and primary_target.get('view'):
+        result['primaryTarget'] = primary_target
+    return result
 
 
 def exit_code(results):

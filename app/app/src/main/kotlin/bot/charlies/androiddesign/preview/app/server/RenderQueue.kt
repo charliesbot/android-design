@@ -7,6 +7,7 @@ import bot.charlies.androiddesign.preview.model.BoardMeta
 import bot.charlies.androiddesign.preview.model.BoardSurface
 import bot.charlies.androiddesign.preview.model.Brightness
 import bot.charlies.androiddesign.preview.model.LayoutTree
+import bot.charlies.androiddesign.preview.model.TargetAddress
 import bot.charlies.androiddesign.preview.model.ThemeOverride
 import bot.charlies.androiddesign.preview.model.ViewSpec
 import java.nio.file.Path
@@ -28,29 +29,37 @@ enum class QueuePriority(val rank: Int) {
 
 /** Unique key for one rendered view + brightness inside a specific content hash. */
 data class RenderKey(
-  val direction: String,
-  val screen: String,
-  val overlay: String?,
-  val view: String,
+  val address: TargetAddress,
   val densityScale: Int,
-  val brightness: Brightness = Brightness.Light,
 ) {
-  fun scopeLabel(): String = buildString {
-    append(direction)
-    append('/')
-    append(screen)
-    if (overlay != null) {
-      append('+')
-      append(overlay)
-    }
-    append('/')
-    append(view)
-    append('/')
-    append(brightness.wire)
-    append('@')
-    append(densityScale)
-    append('x')
-  }
+  constructor(
+    direction: String,
+    screen: String,
+    overlay: String?,
+    view: String,
+    densityScale: Int,
+    brightness: Brightness = Brightness.Light,
+  ) : this(
+    address = TargetAddress(direction, screen, overlay, view, brightness),
+    densityScale = densityScale,
+  )
+
+  val direction: String
+    get() = address.direction
+
+  val screen: String
+    get() = address.screen
+
+  val overlay: String?
+    get() = address.overlay
+
+  val view: String
+    get() = address.view
+
+  val brightness: Brightness
+    get() = address.brightness
+
+  fun scopeLabel(): String = "${address.label()}@${densityScale}x"
 }
 
 /** One compiled board cached for a `(repoRoot, sourcePath, contentHash)`. */
@@ -421,15 +430,7 @@ class RenderQueue(
       val current = cachesByFile[key]
       if (current != null && current.contentHash == entry.contentHash) {
         val cached = targets.mapNotNull { t ->
-          current.rendered[
-              RenderKey(
-                t.direction,
-                t.screenId,
-                t.overlayId,
-                t.view.name,
-                batchDensity,
-                t.brightness,
-              )]
+          current.rendered[RenderKey(t.address, batchDensity)]
         }
         if (
           cached.size == targets.size &&
@@ -513,19 +514,9 @@ class RenderQueue(
       val current = cachesByFile[key]
       if (current != null && current.contentHash == entry.contentHash) {
         val cached = targets.mapNotNull { t ->
-          current.rendered[
-              RenderKey(
-                t.direction,
-                t.screenId,
-                t.overlayId,
-                t.view.name,
-                CheckExecutor.CHECK_DENSITY_SCALE,
-                t.brightness,
-              ),
-            ]
-            ?.takeIf { art ->
-              art.tree != null && art.pngBytes != null && art.pngBytes.isNotEmpty()
-            }
+          current.rendered[RenderKey(t.address, CheckExecutor.CHECK_DENSITY_SCALE)]?.takeIf { art ->
+            art.tree != null && art.pngBytes != null && art.pngBytes.isNotEmpty()
+          }
         }
         if (cached.size == targets.size) {
           return CompletableFuture.completedFuture(cached)
@@ -849,6 +840,7 @@ class RenderQueue(
             scope,
             isCold = !executor.isEngineWarm,
             repoRoot = entry.repoRoot,
+            filter = CheckScope.fromAddress(renderKey.address),
           ) {
             executor.renderSingle(
               entry = entry,
@@ -907,12 +899,13 @@ class RenderQueue(
     isCold: Boolean,
     repoRoot: Path,
     minBudgetMs: Long? = null,
+    filter: CheckScope? = null,
     block: () -> T,
   ): T {
     // Warm a fresh worker first, outside the budget, so a cold start is not charged to this job.
     executor.prepare()
     val w = watchdog ?: return block()
-    return w.guard(contentHash, scope, isCold, repoRoot.toString(), minBudgetMs, block)
+    return w.guard(contentHash, scope, isCold, repoRoot.toString(), minBudgetMs, filter, block)
   }
 
   private fun cacheKey(repoRoot: Path, sourcePath: Path): FileCacheKey =
