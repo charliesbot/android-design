@@ -17,7 +17,7 @@ PAGES = ROOT / "sources/m3.material.io/pages/components"
 INVENTORY = ROOT / "scripts/material3-inventory.txt"
 CALL_MAPPER = (
     ROOT
-    / "app/host/src/main/kotlin/bot/charlies/androiddesign/preview/feature/preview/sandbox/CallNameMapper.kt"
+    / "app/render/src/main/kotlin/bot/charlies/androiddesign/preview/render/CallNameMapper.kt"
 )
 
 # Component pages that choose between components instead of describing one.

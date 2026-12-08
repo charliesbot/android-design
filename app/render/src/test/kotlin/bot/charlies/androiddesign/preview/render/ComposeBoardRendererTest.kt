@@ -1,8 +1,7 @@
-package bot.charlies.androiddesign.preview.feature.preview.sandbox
+package bot.charlies.androiddesign.preview.render
 
 import android.content.res.Configuration
 import androidx.compose.material3.Text
-import bot.charlies.androiddesign.preview.host.SandboxExcludingRobolectricTestRunner
 import bot.charlies.androiddesign.preview.kit.designBoard
 import bot.charlies.androiddesign.preview.kit.wearBoard
 import bot.charlies.androiddesign.preview.model.DirectionMeta
@@ -10,22 +9,18 @@ import bot.charlies.androiddesign.preview.model.OverlayMeta
 import bot.charlies.androiddesign.preview.model.PhoneSurface
 import bot.charlies.androiddesign.preview.model.Views
 import bot.charlies.androiddesign.preview.model.WearSurface
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RuntimeEnvironment
-import org.robolectric.annotation.Config
-import org.robolectric.annotation.GraphicsMode
+import com.android.resources.ScreenRound
+import com.android.resources.UiMode
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
-@RunWith(SandboxExcludingRobolectricTestRunner::class)
-@GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35])
 class ComposeBoardRendererTest {
-
   @Test
-  fun preparedRenderTargetScalesDimensionsPinsFontScaleAndScopesDarkOverrideToPhone() {
+  fun `preparedRenderTarget scales dimensions pins fontScale and scopes darkOverride by surface`() {
+    val sdk = TestLayoutlibSdk.sdk
     val phoneBoard =
       designBoard("PhoneTest") {
         direction("Editorial") { screen("home") { Text("Hi") } }
@@ -49,7 +44,7 @@ class ComposeBoardRendererTest {
     assertEquals(320, phonePrepared.dpi)
     assertEquals(2, phonePrepared.perimeterPx)
 
-    val (_, phoneCfg) = phonePrepared.createOverrideContext(RuntimeEnvironment.getApplication())
+    val (_, phoneCfg) = phonePrepared.createOverrideContext(sdk.context)
     assertEquals(Views.Compact.width, phoneCfg.screenWidthDp)
     assertEquals(Views.Compact.height, phoneCfg.screenHeightDp)
     assertEquals(1f, phoneCfg.fontScale, 0.001f)
@@ -61,6 +56,9 @@ class ComposeBoardRendererTest {
       Configuration.SCREENLAYOUT_ROUND_NO,
       phoneCfg.screenLayout and Configuration.SCREENLAYOUT_ROUND_MASK,
     )
+    val phoneDeviceConfig = ComposeBoardRenderer.deviceConfigFor(phonePrepared)
+    assertEquals(UiMode.NORMAL, phoneDeviceConfig.uiMode)
+    assertNull(phoneDeviceConfig.screenRound)
 
     val wearBoard =
       wearBoard("WearTest") {
@@ -79,14 +77,14 @@ class ComposeBoardRendererTest {
           darkOverride = false,
         ),
       )
-    assertTrue("Wear view must ignore light darkOverride", wearPrepared.effectiveView.dark)
+    assertTrue(wearPrepared.effectiveView.dark, "Wear view must ignore light darkOverride")
     assertFalse(phonePrepared.effectiveView.round)
     assertTrue(wearPrepared.effectiveView.round)
     assertEquals((Views.Watch.width * 1.5f).toInt(), wearPrepared.widthPx)
     assertEquals((Views.Watch.width * 1.5f * 0.6f), wearPrepared.minScrollerWidthPx, 0.01f)
     assertEquals(Views.Watch.height * 1.5f / 2f, wearPrepared.scrollStepPx, 0.01f)
 
-    val (_, wearCfg) = wearPrepared.createOverrideContext(RuntimeEnvironment.getApplication())
+    val (_, wearCfg) = wearPrepared.createOverrideContext(sdk.context)
     assertEquals(
       Configuration.UI_MODE_NIGHT_YES,
       wearCfg.uiMode and Configuration.UI_MODE_NIGHT_MASK,
@@ -95,10 +93,13 @@ class ComposeBoardRendererTest {
       Configuration.SCREENLAYOUT_ROUND_YES,
       wearCfg.screenLayout and Configuration.SCREENLAYOUT_ROUND_MASK,
     )
+    val wearDeviceConfig = ComposeBoardRenderer.deviceConfigFor(wearPrepared)
+    assertEquals(UiMode.WATCH, wearDeviceConfig.uiMode)
+    assertEquals(ScreenRound.ROUND, wearDeviceConfig.screenRound)
   }
 
   @Test
-  fun buildBoardMetaMapsDirectionsScreensOverlaysAndViews() {
+  fun `buildBoardMeta maps directions screens overlays and views`() {
     val board =
       designBoard("Plates") {
         direction("Main") {

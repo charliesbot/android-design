@@ -86,29 +86,9 @@ composeCompiler { includeSourceInformation = true }
 kotlin { jvmToolchain(17) }
 
 dependencies {
-  implementation(project(":core:model"))
-  implementation(project(":core:domain"))
-  implementation(platform(libs.androidx.compose.bom))
-  implementation(libs.androidx.compose.ui)
-  implementation(libs.androidx.compose.ui.tooling.data)
-  implementation(libs.androidx.compose.foundation)
-  implementation(libs.androidx.compose.material3)
-  implementation(libs.androidx.compose.material3.navigation.suite)
-  implementation(libs.androidx.compose.material.icons.core)
+  implementation(project(":kit"))
   implementation(libs.androidx.activity.compose)
-  implementation(libs.androidx.navigationevent)
-  implementation(libs.androidx.navigationevent.compose)
-  implementation(libs.androidx.navigation3.runtime)
-  implementation(libs.androidx.navigation3.ui)
-  implementation(libs.androidx.adaptive)
-  implementation(libs.androidx.adaptive.layout)
-  implementation(libs.androidx.adaptive.navigation3)
-  implementation(libs.androidx.wear.compose.foundation)
-  implementation(libs.androidx.wear.compose.material3)
-  implementation(libs.androidx.wear.compose.navigation3)
-  implementation(libs.material.kolor)
-  implementation(libs.kotlinx.coroutines.android)
-  implementation(libs.kotlinx.serialization.json)
+  implementation(libs.androidx.compose.ui.tooling.data)
 
   composeCompilerPlugin(libs.kotlin.compose.compiler.embeddable)
   layoutlibRuntimeArchive(libs.layoutlib.runtime) { artifact { type = "jar" } }
@@ -125,14 +105,12 @@ val exportCompileBundle =
     group = "bootstrap"
     description =
       "Exports uncompressed androidx-compile-bundle.jar, host-preview.apk, and SDK metadata."
-    val compileKotlin = tasks.named("compilePreviewReleaseKotlin")
     val assembleApk = tasks.named("assemblePreviewRelease")
-    dependsOn(compileKotlin, assembleApk)
+    dependsOn(assembleApk)
 
     val compileClasspath = configurations.getByName("previewReleaseCompileClasspath")
     val outDir = layout.buildDirectory.dir("bootstrap")
     val builtApk = layout.buildDirectory.file("outputs/apk/previewRelease/host-previewRelease.apk")
-    val compileTaskOutputs = compileKotlin.map { it.outputs.files }
     val compileArtifactView =
       compileClasspath.incoming
         .artifactView {
@@ -145,10 +123,6 @@ val exportCompileBundle =
     val outHostApk = layout.buildDirectory.file("bootstrap/host-preview.apk")
 
     inputs.file(builtApk).withPropertyName("builtPreviewReleaseApk")
-    inputs
-      .files(compileTaskOutputs)
-      .withPropertyName("compilePreviewReleaseOutputs")
-      .withNormalizer(ClasspathNormalizer::class.java)
     inputs
       .files(compileArtifactView)
       .withPropertyName("previewReleaseCompileJars")
@@ -226,30 +200,6 @@ val exportCompileBundle =
             }
           }
         }
-
-        for (root in compileTaskOutputs.get().files) {
-          if (!root.exists()) continue
-          if (root.isDirectory) {
-            root
-              .walkTopDown()
-              .filter { it.isFile }
-              .forEach { child ->
-                val rel = child.relativeTo(root).invariantSeparatorsPath
-                if (rel != "META-INF/MANIFEST.MF") {
-                  writeStoredEntry(zos, rel, child.readBytes())
-                }
-              }
-          } else if (root.extension == "jar") {
-            ZipFile(root).use { zip ->
-              val entries = zip.entries()
-              while (entries.hasMoreElements()) {
-                val e = entries.nextElement()
-                if (e.isDirectory || e.name == "META-INF/MANIFEST.MF") continue
-                writeStoredEntry(zos, e.name, zip.getInputStream(e).use { it.readBytes() })
-              }
-            }
-          }
-        }
       }
 
       logger.lifecycle(
@@ -277,10 +227,9 @@ val unpackLayoutlibResources =
 val exportWorkerHostArtifacts =
   tasks.register("exportWorkerHostArtifacts") {
     group = "bootstrap"
-    description = "Exports :host runtime classes, merged R.jar, and AAR resource directories."
-    val compileKotlin = tasks.named("compilePreviewReleaseKotlin")
+    description = "Exports merged R.jar and AAR resource directories for the layoutlib worker."
     val processResources = tasks.named("processPreviewReleaseResources")
-    dependsOn(compileKotlin, processResources)
+    dependsOn(processResources)
 
     val runtimeClasspath = configurations.getByName("previewReleaseRuntimeClasspath")
     val runtimeResView =
@@ -292,23 +241,16 @@ val exportWorkerHostArtifacts =
           lenient(true)
         }
         .files
-    val compileTaskOutputs = compileKotlin.map { it.outputs.files }
     val mergedRJarDir =
       layout.buildDirectory.dir(
         "intermediates/compile_and_runtime_r_class_jar/previewRelease/processPreviewReleaseResources",
       )
-    val outHostClassesJar = layout.buildDirectory.file("bootstrap/worker-host-classes.jar")
     val outWorkerRJar = layout.buildDirectory.file("bootstrap/worker-r.jar")
     val outWorkerResDirs = layout.buildDirectory.file("bootstrap/worker-res-dirs.txt")
 
-    inputs
-      .files(compileTaskOutputs)
-      .withPropertyName("workerHostCompileOutputs")
-      .withNormalizer(ClasspathNormalizer::class.java)
     inputs.files(processResources.map { it.outputs.files }).withPropertyName("workerProcessRes")
     inputs.files(runtimeResView).withPropertyName("workerRuntimeResDirs")
 
-    outputs.file(outHostClassesJar)
     outputs.file(outWorkerRJar)
     outputs.file(outWorkerResDirs)
 
@@ -327,52 +269,6 @@ val exportWorkerHostArtifacts =
         .get()
         .asFile
         .writeText(resDirs.joinToString("\n") + if (resDirs.isEmpty()) "" else "\n")
-
-      val seen = HashSet<String>()
-      fun writeStored(zos: ZipOutputStream, name: String, bytes: ByteArray) {
-        if (!seen.add(name)) return
-        val entry =
-          ZipEntry(name).apply {
-            method = ZipEntry.STORED
-            size = bytes.size.toLong()
-            compressedSize = bytes.size.toLong()
-            val crcCalc = CRC32()
-            crcCalc.update(bytes)
-            crc = crcCalc.value
-          }
-        zos.putNextEntry(entry)
-        zos.write(bytes)
-        zos.closeEntry()
-      }
-
-      ZipOutputStream(
-          FileOutputStream(outHostClassesJar.get().asFile).buffered(1024 * 1024),
-        )
-        .use { zos ->
-          for (root in compileTaskOutputs.get().files) {
-            if (!root.exists()) continue
-            if (root.isDirectory) {
-              root
-                .walkTopDown()
-                .filter { it.isFile }
-                .forEach { child ->
-                  val rel = child.relativeTo(root).invariantSeparatorsPath
-                  if (rel != "META-INF/MANIFEST.MF") {
-                    writeStored(zos, rel, child.readBytes())
-                  }
-                }
-            } else if (root.extension == "jar") {
-              ZipFile(root).use { zip ->
-                val entries = zip.entries()
-                while (entries.hasMoreElements()) {
-                  val e = entries.nextElement()
-                  if (e.isDirectory || e.name == "META-INF/MANIFEST.MF") continue
-                  writeStored(zos, e.name, zip.getInputStream(e).use { it.readBytes() })
-                }
-              }
-            }
-          }
-        }
     }
   }
 
@@ -423,12 +319,11 @@ val exportBootstrap =
 
     val bundleFile = layout.buildDirectory.file("bootstrap/androidx-compile-bundle.jar")
     val copiedApk = layout.buildDirectory.file("bootstrap/host-preview.apk")
-    val workerHostClassesJar = layout.buildDirectory.file("bootstrap/worker-host-classes.jar")
     val workerRJar = layout.buildDirectory.file("bootstrap/worker-r.jar")
     val workerResDirs = layout.buildDirectory.file("bootstrap/worker-res-dirs.txt")
     val layoutlibRuntimeDir = layout.buildDirectory.dir("bootstrap/layoutlib/runtime")
     val layoutlibResourcesDir = layout.buildDirectory.dir("bootstrap/layoutlib/resources")
-    val workerAssetsDir = projectDir.resolve("src/main/assets")
+    val workerAssetsDir = project(":kit").projectDir.resolve("src/main/assets")
 
     val outServerCp = layout.buildDirectory.file("bootstrap/server.cp")
     val outClientCp = layout.buildDirectory.file("bootstrap/client.cp")
@@ -476,7 +371,6 @@ val exportBootstrap =
     inputs.property("sdkDirectoryPath", sdkComponents.sdkDirectory.map { it.asFile.absolutePath })
     inputs.file(bundleFile).withPropertyName("exportedCompileBundle")
     inputs.file(copiedApk).withPropertyName("exportedApk")
-    inputs.file(workerHostClassesJar).withPropertyName("workerHostClassesJar")
     inputs.file(workerRJar).withPropertyName("workerRJar")
     inputs.file(workerResDirs).withPropertyName("workerResDirs")
     inputs.dir(layoutlibRuntimeDir).withPropertyName("layoutlibRuntimeDir")
@@ -558,7 +452,6 @@ val exportBootstrap =
         addWorkerEntry(f)
       }
       addWorkerEntry(workerRJar.get().asFile)
-      addWorkerEntry(workerHostClassesJar.get().asFile)
       for (f in hostRuntimeJars.files) {
         addWorkerEntry(f)
       }

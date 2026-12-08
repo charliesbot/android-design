@@ -1,6 +1,6 @@
 # Bundled fonts
 
-The Android host APK (`:host`) draws every text and icon with these variable fonts from `assets/fonts/`, so a render never fetches a font over the network. The license of each font is in `licenses/`.
+The design kit library (`:kit`), bundled into `:host` and `:render`, draws every text and icon with these variable fonts from `assets/fonts/`, so a render never fetches a font over the network. The license of each font is in `licenses/`.
 
 | File | Family | Source |
 | --- | --- | --- |

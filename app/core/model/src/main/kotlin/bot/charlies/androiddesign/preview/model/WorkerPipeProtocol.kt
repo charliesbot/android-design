@@ -5,7 +5,6 @@ import kotlinx.serialization.Serializable
 /** Opcodes for the persistent stdio pipe between the host server and the layoutlib JVM worker. */
 object WorkerPipeOp {
   const val PING = 1
-  const val PRELOAD_CLASSES = 2
   const val RENDER_BATCH = 3
   const val COMPILE_AND_PRELOAD = 4
 }
@@ -38,6 +37,7 @@ data class WorkerRenderTarget(
   val variantOverride: String? = null,
   val includeFrame: Boolean = true,
   val includeEndFrame: Boolean = false,
+  val includeFrameOnFailure: Boolean = false,
 )
 
 @Serializable
@@ -50,15 +50,6 @@ data class WorkerBatchRequest(
   val targets: List<WorkerRenderTarget>,
   val timeoutMs: Long = 60_000L,
   val explorationDir: String? = null,
-)
-
-@Serializable
-data class WorkerPreloadResponse(
-  val ok: Boolean,
-  val classHash: String = "",
-  val error: String? = null,
-  val boardMeta: BoardMeta? = null,
-  val boardTheme: ThemeOverride? = null,
 )
 
 @Serializable
@@ -145,7 +136,7 @@ data class WorkerCompileWireResult(
   }
 }
 
-/** Raw RGBA frame produced by the layoutlib worker for a rendered target. */
+/** PNG-encoded frame produced by the layoutlib worker for a rendered target. */
 data class WorkerWireFrame(
   val direction: String,
   val screen: String,
@@ -194,28 +185,6 @@ data class WorkerWireFrame(
     )
 
   fun frameKey(): FrameKey = FrameKey(address(), isEndFrame)
-}
-
-/** Decoded `PRELOAD_CLASSES` request received by the layoutlib worker. */
-data class WorkerPreloadWireRequest(
-  val classHash: String,
-  val entryClass: String,
-  val classBundle: ByteArray,
-) {
-  override fun equals(other: Any?): Boolean {
-    if (this === other) return true
-    if (other !is WorkerPreloadWireRequest) return false
-    return classHash == other.classHash &&
-      entryClass == other.entryClass &&
-      classBundle.contentEquals(other.classBundle)
-  }
-
-  override fun hashCode(): Int {
-    var result = classHash.hashCode()
-    result = 31 * result + entryClass.hashCode()
-    result = 31 * result + classBundle.contentHashCode()
-    return result
-  }
 }
 
 /** Decoded `RENDER_BATCH` request with optional inline class bundle bytes. */

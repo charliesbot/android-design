@@ -7,12 +7,13 @@ import androidx.compose.material3.Text
 import app.cash.paparazzi.DeviceConfig
 import app.cash.paparazzi.PaparazziSdk
 import bot.charlies.androiddesign.preview.compiler.ExplorationKotlinCompiler
+import bot.charlies.androiddesign.preview.domain.ViewCheck
 import bot.charlies.androiddesign.preview.domain.bootstrap.BootstrapMeta
+import bot.charlies.androiddesign.preview.domain.image.FastPngEncoder
 import bot.charlies.androiddesign.preview.domain.sandbox.SandboxClassLoader
-import bot.charlies.androiddesign.preview.feature.preview.sandbox.ComposeBoardRenderer
-import bot.charlies.androiddesign.preview.feature.preview.sandbox.RenderTargetRequest
 import bot.charlies.androiddesign.preview.kit.ExplorationBoard
 import bot.charlies.androiddesign.preview.model.ClassBundleCodec
+import bot.charlies.androiddesign.preview.model.TargetAddress
 import bot.charlies.androiddesign.preview.model.Views
 import bot.charlies.androiddesign.preview.model.WorkerAckResponse
 import bot.charlies.androiddesign.preview.model.WorkerBatchRequest
@@ -23,7 +24,6 @@ import bot.charlies.androiddesign.preview.model.WorkerMemoryStats
 import bot.charlies.androiddesign.preview.model.WorkerPingResponse
 import bot.charlies.androiddesign.preview.model.WorkerPipeCodec
 import bot.charlies.androiddesign.preview.model.WorkerPipeOp
-import bot.charlies.androiddesign.preview.model.WorkerPreloadResponse
 import bot.charlies.androiddesign.preview.model.WorkerRenderTarget
 import bot.charlies.androiddesign.preview.model.WorkerTargetResult
 import bot.charlies.androiddesign.preview.model.WorkerWireFrame
@@ -140,7 +140,7 @@ internal class LayoutlibWorkerSession(
   private val sdk: PaparazziSdk,
   private val meta: BootstrapMeta,
 ) {
-  private val boardRenderer = ComposeBoardRenderer(LayoutlibBoardRenderHost(sdk))
+  private val boardRenderer = ComposeBoardRenderer(sdk)
 
   private data class LoadedBoard(val loader: SandboxClassLoader, val board: ExplorationBoard)
 
@@ -167,11 +167,6 @@ internal class LayoutlibWorkerSession(
               memory = collectMemoryStats(),
             )
           WorkerPipeCodec.writePingResponse(out, resp)
-        }
-        WorkerPipeOp.PRELOAD_CLASSES -> {
-          val req = WorkerPipeCodec.readPreloadClassesRequest(inp)
-          val resp = executePreload(req.classHash, req.entryClass, req.classBundle)
-          WorkerPipeCodec.writePreloadClassesResponse(out, resp)
         }
         WorkerPipeOp.RENDER_BATCH -> {
           val wireReq = WorkerPipeCodec.readRenderBatchRequest(inp)
@@ -244,28 +239,6 @@ internal class LayoutlibWorkerSession(
     }
   }
 
-  private fun executePreload(
-    classHash: String,
-    entryClass: String,
-    bundleBytes: ByteArray,
-  ): WorkerPreloadResponse {
-    return try {
-      val board =
-        synchronized(boardCache) {
-          boardCache[classHash]?.board ?: loadBoard(classHash, entryClass, bundleBytes).board
-        }
-      WorkerPreloadResponse(
-        ok = true,
-        classHash = classHash,
-        boardMeta = ComposeBoardRenderer.buildBoardMeta(board),
-        boardTheme = ComposeBoardRenderer.boardThemeOverride(board),
-      )
-    } catch (t: Throwable) {
-      t.printStackTrace(System.err)
-      WorkerPreloadResponse(ok = false, error = "${t::class.java.name}: ${t.message}")
-    }
-  }
-
   private fun executeBatch(
     bundleBytes: ByteArray?,
     entryClass: String,
@@ -277,11 +250,22 @@ internal class LayoutlibWorkerSession(
       val board = loaded.board
       val explorationDir = request.explorationDir?.takeIf { it.isNotBlank() }?.let(Path::of)
 
+      val needsBaseCheckForOverlays =
+        request.targets.any { it.overlayId != null && it.includeFrameOnFailure }
+      val baseChecks = HashMap<TargetAddress, ViewCheck>()
       val results = mutableListOf<WorkerTargetResult>()
       val frames = mutableListOf<WorkerWireFrame>()
       runBlocking {
         for (target in request.targets) {
-          val (res, wireFrames) = renderSingleTarget(board, request, target, explorationDir)
+          val (res, wireFrames) =
+            renderSingleTarget(
+              board = board,
+              request = request,
+              target = target,
+              explorationDir = explorationDir,
+              needsBaseCheckForOverlays = needsBaseCheckForOverlays,
+              baseChecks = baseChecks,
+            )
           results += res
           frames += wireFrames
         }
@@ -312,6 +296,8 @@ internal class LayoutlibWorkerSession(
     request: WorkerBatchRequest,
     target: WorkerRenderTarget,
     explorationDir: Path?,
+    needsBaseCheckForOverlays: Boolean,
+    baseChecks: MutableMap<TargetAddress, ViewCheck>,
   ): Pair<WorkerTargetResult, List<WorkerWireFrame>> {
     val direction =
       board.directions.firstOrNull { it.name == target.direction }
@@ -339,9 +325,28 @@ internal class LayoutlibWorkerSession(
 
     val viewName = rendered.target.effectiveView.name
     val brightness = rendered.target.effectiveView.brightness
-    val payloads = mutableListOf<WorkerWireFrame>()
+    val addr =
+      TargetAddress(target.direction, target.screen, target.overlayId, viewName, brightness)
+    val effectiveCheck =
+      when {
+        target.overlayId == null && (target.includeFrameOnFailure || needsBaseCheckForOverlays) -> {
+          ViewCheck.of(rendered.tree, board.surfaceSpec).also { baseChecks[addr] = it }
+        }
+        target.overlayId != null && target.includeFrameOnFailure -> {
+          val full = ViewCheck.of(rendered.tree, board.surfaceSpec)
+          val base = baseChecks[addr.base()]
+          if (base == null) full else full.overlaying(base)
+        }
+        else -> null
+      }
+    val emitFailureFrame =
+      target.includeFrameOnFailure && effectiveCheck != null && !effectiveCheck.pass
+    val emitMain = target.includeFrame || emitFailureFrame
     val endFrame = rendered.endFrame
-    if (target.includeFrame) {
+    val emitEnd = endFrame != null && (target.includeEndFrame || emitFailureFrame)
+
+    val payloads = mutableListOf<WorkerWireFrame>()
+    if (emitMain) {
       payloads +=
         WorkerWireFrame(
           direction = target.direction,
@@ -352,22 +357,27 @@ internal class LayoutlibWorkerSession(
           isEndFrame = false,
           widthPx = rendered.frame.width,
           heightPx = rendered.frame.height,
-          payload = rendered.frame.bytes,
+          payload =
+            FastPngEncoder.encodeFast(
+              rendered.frame.width,
+              rendered.frame.height,
+              rendered.frame.bytes,
+            ),
         )
-      if (target.includeEndFrame && endFrame != null) {
-        payloads +=
-          WorkerWireFrame(
-            direction = target.direction,
-            screen = target.screen,
-            viewName = viewName,
-            overlayId = target.overlayId,
-            brightness = brightness,
-            isEndFrame = true,
-            widthPx = endFrame.width,
-            heightPx = endFrame.height,
-            payload = endFrame.bytes,
-          )
-      }
+    }
+    if (emitEnd && endFrame != null) {
+      payloads +=
+        WorkerWireFrame(
+          direction = target.direction,
+          screen = target.screen,
+          viewName = viewName,
+          overlayId = target.overlayId,
+          brightness = brightness,
+          isEndFrame = true,
+          widthPx = endFrame.width,
+          heightPx = endFrame.height,
+          payload = FastPngEncoder.encodeFast(endFrame.width, endFrame.height, endFrame.bytes),
+        )
     }
 
     return WorkerTargetResult(

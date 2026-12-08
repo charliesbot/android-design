@@ -59,10 +59,10 @@ import java.nio.file.Path
 import java.util.Locale
 import kotlin.math.roundToInt
 
-internal val ExplorePaneKey = SemanticsPropertyKey<String>("ExplorePane")
+val ExplorePaneKey = SemanticsPropertyKey<String>("ExplorePane")
 
 /** Marks where a direction's [DirectionScope.shell] draws its screens, for the slot tree. */
-internal val ExploreShellKey = SemanticsPropertyKey<Unit>("ExploreShell")
+val ExploreShellKey = SemanticsPropertyKey<Unit>("ExploreShell")
 
 /** A direction's app shell: draws chrome around `content`, the screens on show at `screenId`. */
 internal typealias BoardShell =
@@ -110,7 +110,7 @@ class DirectionSpec
 internal constructor(
   val name: String,
   val surface: BoardSurface,
-  internal val screens: Map<String, ExplorationScreen>,
+  val screens: Map<String, ExplorationScreen>,
   val startScreen: String,
   val overlays: List<ExplorationOverlay>,
   internal val paneStrategy: PaneStrategy,
@@ -148,7 +148,7 @@ internal constructor(
       surfaceSpec,
     )
 
-  internal fun toThemeOverride(
+  fun toThemeOverride(
     seedOverride: String? = null,
     variantOverride: PaletteVariant? = null,
   ): ThemeOverride? {
@@ -444,7 +444,7 @@ fun wearBoard(
 
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
-internal fun ExploreBoardFrame(
+fun ExploreBoardFrame(
   board: ExplorationBoard,
   direction: DirectionSpec,
   screenId: String,
@@ -475,7 +475,7 @@ internal fun ExploreBoardFrame(
 
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
-internal fun BoardContent(
+fun BoardContent(
   board: ExplorationBoard,
   direction: DirectionSpec,
   screenId: String,

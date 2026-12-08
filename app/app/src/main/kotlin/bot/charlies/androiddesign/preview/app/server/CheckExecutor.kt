@@ -105,6 +105,7 @@ class CheckExecutor(val worker: RenderWorker) : AutoCloseable {
           darkOverride = if (entry.surface == BoardSurface.Phone) t.brightness.isDark else null,
           includeFrame = wantFrame,
           includeEndFrame = wantFrame,
+          includeFrameOnFailure = !scoped && !wantFrame,
         )
       }
 

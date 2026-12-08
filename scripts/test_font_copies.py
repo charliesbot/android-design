@@ -1,9 +1,9 @@
-"""Checks that :host bundles the full set of required fonts and licenses. Run: python3 -m unittest discover scripts"""
+"""Checks that :kit bundles the full set of required fonts and licenses. Run: python3 -m unittest discover scripts"""
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-APP_FONTS = ROOT / "app/host/src/main/assets/fonts"
+APP_FONTS = ROOT / "app/kit/src/main/assets/fonts"
 
 EXPECTED_FONTS = {
     "big_shoulders_display.ttf",

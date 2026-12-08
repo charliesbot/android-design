@@ -24,7 +24,7 @@ internal val LocalExplorationDir = staticCompositionLocalOf<Path?> { null }
 /** Content-addressed asset resolver injected by `:sandbox` or host renderers. */
 internal val LocalAssetResolver = staticCompositionLocalOf<((String) -> ImageBitmap?)?> { null }
 
-internal object DesignAssetStore {
+object DesignAssetStore {
   private data class Stamp(val modified: FileTime, val size: Long)
 
   private data class Entry(val stamp: Stamp, val bitmap: ImageBitmap)
@@ -38,7 +38,7 @@ internal object DesignAssetStore {
       null
     }
 
-  fun loadBitmap(path: Path): ImageBitmap? {
+  internal fun loadBitmap(path: Path): ImageBitmap? {
     val normalized = path.toAbsolutePath().normalize()
     val stamp =
       try {
@@ -62,7 +62,7 @@ internal object DesignAssetStore {
 }
 
 /** Validates [relativePath] as a safe exploration-relative asset path without `..` segments. */
-internal fun normalizeRelativeAssetPath(relativePath: String): String {
+fun normalizeRelativeAssetPath(relativePath: String): String {
   val trimmed = relativePath.trim()
   require(trimmed.isNotEmpty()) { "Asset path cannot be blank" }
   require(!trimmed.startsWith("/") && !trimmed.contains('\\') && !trimmed.contains(':')) {
