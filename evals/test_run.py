@@ -146,16 +146,19 @@ class PrepareTest(unittest.TestCase):
             self.assertNotIn('{{', text)
             if case['surface'] == 'wear':
                 self.assertIn('design/proposal-wear.explore.kt', text)
+                self.assertIn('compose-signatures-wear.md', text)
                 self.assertIn('204x204', text)
                 self.assertIn('227x227', text)
                 self.assertIn('both watch views', text)
-                for phone in ('411x923', '1280x800', 'medium', 'five targets'):
+                for phone in ('411x923', '1280x800', 'medium', 'five targets', 'compose-signatures.md'):
                     self.assertNotIn(phone, text)
             else:
                 self.assertIn('design/proposal.explore.kt', text)
+                self.assertIn('compose-signatures.md', text)
                 self.assertIn('411x923', text)
                 self.assertIn('all five targets', text)
                 self.assertNotIn('227x227', text)
+                self.assertNotIn('compose-signatures-wear.md', text)
 
     def test_a_wear_case_is_checked_without_the_palette_check_and_judged_with_its_own_items(self):
         case = next(iter(run.select_cases('workout')))

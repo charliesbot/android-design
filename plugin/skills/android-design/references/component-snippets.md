@@ -1,6 +1,6 @@
 # Component Snippets
 
-Read when implementing production Jetpack Compose; explorations use `compose-signatures.md` in `android-design-explore`. Snippets use `Icons.Rounded.*` as shorthand; production apps load Material Symbols drawables ([components.md, Icons](components.md#icons)).
+Read when implementing production Jetpack Compose; explorations use `compose-signatures.md` in `android-design-explore`. Snippets use `Icons.Rounded.*` as shorthand; production apps load Material Symbols drawables ([production-setup.md, Icons](production-setup.md#icons)).
 
 ## Flexible app bar
 

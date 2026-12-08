@@ -105,6 +105,61 @@ class PluginManifestsTest(unittest.TestCase):
                     f"em-dash found in {path.relative_to(ROOT)}",
                 )
 
+    def test_finding_rule_references_resolve_to_real_skill_headings(self):
+        layout_tree = (
+            ROOT
+            / "app/core/model/src/main/kotlin/bot/charlies/androiddesign/preview/model/LayoutTree.kt"
+        ).read_text(encoding="utf-8")
+        refs = re.findall(r'reference\s*=\s*"([^"]+)"', layout_tree)
+        self.assertGreaterEqual(len(refs), 19)
+        refs_dir = PLUGIN_DIR / "skills/android-design/references"
+
+        def slugify(heading: str) -> str:
+            text = heading.strip().lower()
+            text = re.sub(r"[^a-z0-9 _-]", "", text)
+            return text.replace(" ", "-")
+
+        for ref in refs:
+            file_name, anchor = ref.split("#", 1)
+            target = refs_dir / file_name
+            self.assertTrue(target.is_file(), f"Missing finding reference file: {target}")
+            headings = {
+                slugify(m.group(1))
+                for m in re.finditer(r"^#{1,6}\s+(.+)$", target.read_text(encoding="utf-8"), re.M)
+            }
+            self.assertIn(anchor, headings, f"Missing anchor #{anchor} in {file_name} (have {sorted(headings)})")
+
+    def test_internal_markdown_links_in_skills_resolve(self):
+        skills_dir = PLUGIN_DIR / "skills"
+
+        def slugify(heading: str) -> str:
+            text = heading.strip().lower()
+            text = re.sub(r"[^a-z0-9 _-]", "", text)
+            return text.replace(" ", "-")
+
+        for md in sorted(skills_dir.rglob("*.md")):
+            text = md.read_text(encoding="utf-8")
+            for m in re.finditer(r"\[[^\]]+\]\(([^)]+)\)", text):
+                href = m.group(1)
+                if href.startswith("http"):
+                    continue
+                if "#" in href:
+                    path_part, anchor = href.split("#", 1)
+                else:
+                    path_part, anchor = href, None
+                target = md if not path_part else (md.parent / path_part).resolve()
+                self.assertTrue(target.is_file(), f"Broken link {href} in {md.relative_to(ROOT)}")
+                if anchor:
+                    headings = {
+                        slugify(h.group(1))
+                        for h in re.finditer(r"^#{1,6}\s+(.+)$", target.read_text(encoding="utf-8"), re.M)
+                    }
+                    self.assertIn(
+                        anchor,
+                        headings,
+                        f"Missing anchor #{anchor} for link {href} in {md.relative_to(ROOT)}",
+                    )
+
 
 if __name__ == "__main__":
     unittest.main()

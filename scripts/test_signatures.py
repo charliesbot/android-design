@@ -18,8 +18,19 @@ class ComposeSignaturesTest(unittest.TestCase):
         self.assertTrue(gen.OUT_PATH.is_file(), f"Missing {gen.OUT_PATH}")
         actual = gen.OUT_PATH.read_text(encoding="utf-8")
         self.assertEqual(actual, expected)
-        self.assertLessEqual(len(actual.splitlines()), 220)
+        self.assertLessEqual(len(actual.splitlines()), 150)
         self.assertNotIn("\u2014", actual)
+        self.assertNotIn("Wear OS Material 3", actual)
+        self.assertNotIn("First-Pass Check Rules", actual)
+
+        expected_wear = gen.render_wear_markdown()
+        self.assertTrue(gen.WEAR_OUT_PATH.is_file(), f"Missing {gen.WEAR_OUT_PATH}")
+        actual_wear = gen.WEAR_OUT_PATH.read_text(encoding="utf-8")
+        self.assertEqual(actual_wear, expected_wear)
+        self.assertLessEqual(len(actual_wear.splitlines()), 80)
+        self.assertNotIn("\u2014", actual_wear)
+        self.assertNotIn("MaterialShapes", actual_wear)
+        self.assertNotIn("First-Pass Check Rules", actual_wear)
 
     def test_kit_enums_list_only_enum_entries_not_their_arguments(self):
         _, fonts = gen.extract_kit_enums()

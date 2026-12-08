@@ -26,8 +26,8 @@ fun WearAppTheme(content: @Composable () -> Unit) {
 (`androidx.wear.compose.material3.MaterialTheme`, `MotionScheme`, and `dynamicColorScheme`.)
 
 - `dynamicColorScheme(context)` returns null when the watch face provides no theme; always fall back.
-- Wear springs (damping / stiffness): expressive spatial fast 0.7 / 800, default 0.75 / 350, slow 0.8 / 200; standard spatial 1.0 with 1400 / 500 / 260; effects never bounce.
-- Wear corner scale: 4, 8, 18, 26, 36dp. There is no `MaterialShapes` on Wear.
+- Use `MotionScheme.expressive()` on `MaterialTheme` (Wear defaults to `MotionScheme.standard()`, with critically damped effects).
+- Wear corner scale: 4, 8, 18, 26, 36dp. Use standard rounded corners on Wear (`MaterialShapes` is phone/tablet only).
 
 ## Color
 
@@ -76,7 +76,7 @@ Reserve custom `TransformationSpec` edge effects (rotating or morphing items) fo
 
 ## Media and ongoing activities
 
-- **Media:** five-button controls with play/pause at 64dp (80dp past 225dp) inside a progress ring; volume via the rotating side button; prioritize downloaded media.
+- **Media:** center play/pause (64dp; 80dp past 225dp) inside a progress ring flanked by skip controls, with at most 1 to 2 compact bottom buttons (such as a single volume or queue button; rotary side button adjusts volume directly) so controls stay circular and uncramped; prioritize downloaded media.
 - **Always-on:** few lit pixels; drop frequently updating progress.
 - **Haptics:** strong for key moments (payment confirmed), subtle for precision (scrolling), synced with motion.
 - **Gestures (Wear OS 7):** double pinch triggers the screen's one primary action; wrist turn dismisses. Every gesture action also needs a visible button.

@@ -328,7 +328,7 @@ class BackendTests(unittest.TestCase):
             'android-design-preview check design/proposal.explore.kt --direction "Editorial split" --view compact',
             '/bin/zsh -lc "cat skills/android-design/SKILL.md"',
             "/bin/zsh -lc \"sed -n '1,80p' skills/android-design/SKILL.md\"",
-            'rg -n "TopAppBar|NavigationRail" skills/android-design/references/components.md',
+            'rg -n "TopAppBar|NavigationRail" skills/android-design/references/components-navigation.md',
             '/bin/bash -lc "cat skills/android-design/SKILL.md | nl -ba | head -n 40"',
             'ls -la design/assets',
             'wc -l design/proposal.explore.kt',

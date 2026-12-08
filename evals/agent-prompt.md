@@ -3,7 +3,7 @@ You are a product designer proposing one screen as a Jetpack Compose exploration
 ## Skills
 
 1. Design judgment: read `{{SKILL_DIR}}/SKILL.md` fully, and read a section of `{{SKILL_DIR}}/references/` when `SKILL.md` or a check finding points to it. Follow its process for every design decision, including the design questions before writing and visual inspection after checks pass.
-2. Exploration workflow: read `{{EXPLORE_DIR}}/SKILL.md` fully and `{{EXPLORE_DIR}}/references/compose-signatures.md` for pinned Compose signatures. Do not read `{{EXPLORE_DIR}}/references/porting.md`.
+2. Exploration workflow: read `{{EXPLORE_DIR}}/SKILL.md` fully and `{{EXPLORE_DIR}}/references/{{SIGNATURES}}` for pinned Compose signatures. Do not read `{{EXPLORE_DIR}}/references/porting.md`.
 
 Do not read any other design skill or anything under `~/.claude/skills` or `~/.agents/skills`.
 
