@@ -30,7 +30,7 @@ Settled choices; do not flag them in reviews unless the reasoning no longer hold
 | `evals/` | `python3 -m unittest discover evals` |
 | `scripts/`, bootstrap, `plugin/bin/`, manifests | `python3 -m unittest discover scripts` (also run `cd app && ./gradlew :host:exportBootstrap build spotlessCheck` for bootstrap, `plugin/bin/`, or manifests) |
 | Previewer (`app/`) | `cd app && ./gradlew :host:exportBootstrap build spotlessCheck` |
-| Pinned `material3` version (`app/gradle/libs.versions.toml`) | `python3 scripts/material3_inventory.py`, `python3 scripts/generate_signatures.py`, update `scripts/test_m3_page_coverage.py` and `CallNameMapper.kt` for new components, then `python3 -m unittest discover scripts` |
+| Pinned `material3` version (`app/gradle/libs.versions.toml`) | `python3 scripts/material3_inventory.py`, `python3 scripts/generate_signatures.py`, update `app/core/model/src/main/resources/component-catalog.json` for new components, then `python3 -m unittest discover scripts` |
 | `compose-signatures.md` or kit DSL | `python3 scripts/generate_signatures.py` and `python3 -m unittest discover scripts` |
 
 ## Prose

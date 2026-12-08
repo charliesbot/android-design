@@ -1,0 +1,1507 @@
+{
+  "phone": {
+    "components": [
+      {
+        "wire": "NavigationBar",
+        "traits": [
+          "navigation",
+          "chrome"
+        ],
+        "calls": [
+          {
+            "name": "ShortNavigationBar",
+            "m3Page": "navigation-bar"
+          },
+          {
+            "name": "NavigationBar",
+            "m3Page": "navigation-bar"
+          }
+        ]
+      },
+      {
+        "wire": "NavigationRail",
+        "traits": [
+          "navigation",
+          "chrome"
+        ],
+        "calls": [
+          {
+            "name": "WideNavigationRail",
+            "m3Page": "navigation-rail"
+          },
+          {
+            "name": "ModalWideNavigationRail",
+            "m3Page": "navigation-rail"
+          },
+          {
+            "name": "NavigationRail",
+            "m3Page": "navigation-rail"
+          }
+        ]
+      },
+      {
+        "wire": "FloatingToolbar",
+        "traits": [
+          "navigation"
+        ],
+        "calls": [
+          {
+            "name": "HorizontalFloatingToolbar",
+            "m3Page": "toolbars"
+          },
+          {
+            "name": "VerticalFloatingToolbar",
+            "m3Page": "toolbars"
+          }
+        ]
+      },
+      {
+        "wire": "DockedToolbar",
+        "traits": [
+          "navigation"
+        ],
+        "calls": [
+          {
+            "name": "BottomAppBar",
+            "surfaceWrapper": true
+          },
+          {
+            "name": "FlexibleBottomAppBar",
+            "m3Page": "toolbars",
+            "surfaceWrapper": true
+          }
+        ]
+      },
+      {
+        "wire": "NavigationBarItem",
+        "traits": [
+          "navigationItem",
+          "chrome"
+        ],
+        "calls": [
+          {
+            "name": "ShortNavigationBarItem",
+            "m3Page": "navigation-bar"
+          },
+          {
+            "name": "NavigationBarItem",
+            "m3Page": "navigation-bar"
+          },
+          {
+            "name": "AnimatedNavigationItem"
+          }
+        ]
+      },
+      {
+        "wire": "NavigationRailItem",
+        "traits": [
+          "navigationItem",
+          "chrome"
+        ],
+        "calls": [
+          {
+            "name": "WideNavigationRailItem",
+            "m3Page": "navigation-rail"
+          },
+          {
+            "name": "NavigationRailItem",
+            "m3Page": "navigation-rail"
+          },
+          {
+            "name": "NavigationDrawerItem"
+          }
+        ]
+      },
+      {
+        "wire": "Column",
+        "traits": [
+          "containerClip"
+        ],
+        "calls": [
+          {
+            "name": "Column"
+          },
+          {
+            "name": "LazyColumn"
+          },
+          {
+            "name": "BottomSheet",
+            "m3Page": "bottom-sheets"
+          },
+          {
+            "name": "TimePicker",
+            "m3Page": "time-pickers"
+          },
+          {
+            "name": "VerticalTimePicker"
+          },
+          {
+            "name": "ScrollField",
+            "m3Page": "scroll-fields"
+          },
+          {
+            "name": "ModalDrawerSheet"
+          },
+          {
+            "name": "DismissibleDrawerSheet"
+          },
+          {
+            "name": "PermanentDrawerSheet"
+          }
+        ]
+      },
+      {
+        "wire": "Row",
+        "traits": [
+          "containerClip"
+        ],
+        "calls": [
+          {
+            "name": "Row"
+          },
+          {
+            "name": "LazyRow"
+          },
+          {
+            "name": "HorizontalTimePicker"
+          },
+          {
+            "name": "TimeInput",
+            "m3Page": "time-pickers"
+          },
+          {
+            "name": "TimeScroll",
+            "m3Page": "time-pickers"
+          }
+        ]
+      },
+      {
+        "wire": "Box",
+        "traits": [
+          "containerClip"
+        ],
+        "calls": [
+          {
+            "name": "Box"
+          },
+          {
+            "name": "Canvas"
+          },
+          {
+            "name": "Surface",
+            "m3Page": "side-sheets"
+          },
+          {
+            "name": "Badge",
+            "m3Page": "badges"
+          },
+          {
+            "name": "BadgedBox",
+            "m3Page": "badges"
+          },
+          {
+            "name": "ModalNavigationDrawer"
+          },
+          {
+            "name": "TooltipBox",
+            "m3Page": "tooltips"
+          }
+        ]
+      },
+      {
+        "wire": "Grid"
+      },
+      {
+        "wire": "FlexBox"
+      },
+      {
+        "wire": "Spacer",
+        "calls": [
+          {
+            "name": "Spacer"
+          }
+        ]
+      },
+      {
+        "wire": "Divider",
+        "calls": [
+          {
+            "name": "HorizontalDivider",
+            "m3Page": "divider"
+          },
+          {
+            "name": "VerticalDivider",
+            "m3Page": "divider"
+          },
+          {
+            "name": "Divider"
+          }
+        ]
+      },
+      {
+        "wire": "Shape"
+      },
+      {
+        "wire": "Text",
+        "traits": [
+          "containerClip"
+        ],
+        "calls": [
+          {
+            "name": "Text"
+          },
+          {
+            "name": "BasicText"
+          }
+        ]
+      },
+      {
+        "wire": "Icon",
+        "calls": [
+          {
+            "name": "SymbolIcon"
+          },
+          {
+            "name": "Icon"
+          }
+        ]
+      },
+      {
+        "wire": "Image",
+        "calls": [
+          {
+            "name": "Image"
+          }
+        ]
+      },
+      {
+        "wire": "Carousel",
+        "traits": [
+          "horizontalScroller"
+        ],
+        "calls": [
+          {
+            "name": "HorizontalMultiBrowseCarousel",
+            "m3Page": "carousel"
+          },
+          {
+            "name": "HorizontalCenteredHeroCarousel",
+            "m3Page": "carousel"
+          },
+          {
+            "name": "HorizontalUncontainedCarousel",
+            "m3Page": "carousel"
+          }
+        ]
+      },
+      {
+        "wire": "Scaffold",
+        "calls": [
+          {
+            "name": "Scaffold"
+          },
+          {
+            "name": "BottomSheetScaffold"
+          }
+        ]
+      },
+      {
+        "wire": "TopAppBar",
+        "calls": [
+          {
+            "name": "TopAppBar",
+            "m3Page": "app-bars"
+          },
+          {
+            "name": "CenterAlignedTopAppBar",
+            "m3Page": "app-bars"
+          },
+          {
+            "name": "MediumTopAppBar"
+          },
+          {
+            "name": "LargeTopAppBar"
+          },
+          {
+            "name": "TwoRowsTopAppBar"
+          },
+          {
+            "name": "MediumFlexibleTopAppBar",
+            "m3Page": "app-bars"
+          },
+          {
+            "name": "LargeFlexibleTopAppBar",
+            "m3Page": "app-bars"
+          }
+        ]
+      },
+      {
+        "wire": "Tabs",
+        "traits": [
+          "horizontalScroller"
+        ],
+        "calls": [
+          {
+            "name": "PrimaryTabRow",
+            "m3Page": "tabs"
+          },
+          {
+            "name": "SecondaryTabRow",
+            "m3Page": "tabs"
+          },
+          {
+            "name": "PrimaryScrollableTabRow",
+            "m3Page": "tabs"
+          },
+          {
+            "name": "SecondaryScrollableTabRow",
+            "m3Page": "tabs"
+          },
+          {
+            "name": "TabRow"
+          },
+          {
+            "name": "ScrollableTabRow"
+          }
+        ]
+      },
+      {
+        "wire": "Tab",
+        "traits": [
+          "interactive",
+          "label"
+        ],
+        "calls": [
+          {
+            "name": "Tab",
+            "m3Page": "tabs"
+          },
+          {
+            "name": "LeadingIconTab",
+            "m3Page": "tabs"
+          }
+        ]
+      },
+      {
+        "wire": "Card",
+        "traits": [
+          "containerClip"
+        ],
+        "calls": [
+          {
+            "name": "Card",
+            "m3Page": "cards",
+            "surfaceWrapper": true
+          },
+          {
+            "name": "ElevatedCard",
+            "m3Page": "cards",
+            "surfaceWrapper": true
+          },
+          {
+            "name": "OutlinedCard",
+            "m3Page": "cards",
+            "surfaceWrapper": true
+          }
+        ]
+      },
+      {
+        "wire": "List"
+      },
+      {
+        "wire": "ListItem",
+        "calls": [
+          {
+            "name": "ListItem",
+            "m3Page": "lists",
+            "surfaceWrapper": true
+          },
+          {
+            "name": "SegmentedListItem",
+            "m3Page": "lists"
+          }
+        ]
+      },
+      {
+        "wire": "Button",
+        "traits": [
+          "action",
+          "label"
+        ],
+        "calls": [
+          {
+            "name": "Button",
+            "m3Page": "buttons",
+            "surfaceWrapper": true
+          },
+          {
+            "name": "ElevatedButton",
+            "m3Page": "buttons",
+            "surfaceWrapper": true
+          },
+          {
+            "name": "FilledTonalButton",
+            "m3Page": "buttons",
+            "surfaceWrapper": true
+          },
+          {
+            "name": "OutlinedButton",
+            "m3Page": "buttons",
+            "surfaceWrapper": true
+          },
+          {
+            "name": "TextButton",
+            "m3Page": "buttons",
+            "surfaceWrapper": true
+          },
+          {
+            "name": "SegmentedButton"
+          }
+        ]
+      },
+      {
+        "wire": "ToggleButton",
+        "traits": [
+          "action",
+          "label"
+        ],
+        "calls": [
+          {
+            "name": "ToggleButton",
+            "m3Page": "buttons"
+          },
+          {
+            "name": "ElevatedToggleButton",
+            "m3Page": "buttons"
+          },
+          {
+            "name": "FilledTonalToggleButton",
+            "m3Page": "buttons"
+          },
+          {
+            "name": "OutlinedToggleButton",
+            "m3Page": "buttons"
+          }
+        ]
+      },
+      {
+        "wire": "ButtonGroup",
+        "calls": [
+          {
+            "name": "ButtonGroup",
+            "m3Page": "button-groups"
+          },
+          {
+            "name": "SingleChoiceSegmentedButtonRow"
+          },
+          {
+            "name": "MultiChoiceSegmentedButtonRow"
+          }
+        ]
+      },
+      {
+        "wire": "IconButton",
+        "traits": [
+          "action"
+        ],
+        "calls": [
+          {
+            "name": "IconButton",
+            "m3Page": "icon-buttons"
+          },
+          {
+            "name": "FilledIconButton",
+            "m3Page": "icon-buttons"
+          },
+          {
+            "name": "FilledTonalIconButton",
+            "m3Page": "icon-buttons"
+          },
+          {
+            "name": "OutlinedIconButton",
+            "m3Page": "icon-buttons"
+          },
+          {
+            "name": "IconToggleButton",
+            "m3Page": "icon-buttons"
+          },
+          {
+            "name": "FilledIconToggleButton",
+            "m3Page": "icon-buttons"
+          },
+          {
+            "name": "FilledTonalIconToggleButton",
+            "m3Page": "icon-buttons"
+          },
+          {
+            "name": "OutlinedIconToggleButton",
+            "m3Page": "icon-buttons"
+          }
+        ]
+      },
+      {
+        "wire": "SplitButton",
+        "traits": [
+          "action",
+          "label"
+        ],
+        "calls": [
+          {
+            "name": "SplitButtonLayout",
+            "m3Page": "split-button"
+          },
+          {
+            "name": "SplitButton"
+          }
+        ]
+      },
+      {
+        "wire": "FloatingActionButton",
+        "traits": [
+          "action",
+          "label",
+          "fab"
+        ],
+        "calls": [
+          {
+            "name": "FloatingActionButton",
+            "m3Page": "floating-action-button",
+            "surfaceWrapper": true
+          },
+          {
+            "name": "SmallFloatingActionButton",
+            "m3Page": "floating-action-button",
+            "surfaceWrapper": true
+          },
+          {
+            "name": "MediumFloatingActionButton",
+            "m3Page": "floating-action-button",
+            "surfaceWrapper": true
+          },
+          {
+            "name": "LargeFloatingActionButton",
+            "m3Page": "floating-action-button",
+            "surfaceWrapper": true
+          },
+          {
+            "name": "ExtendedFloatingActionButton",
+            "m3Page": "extended-fab",
+            "surfaceWrapper": true
+          },
+          {
+            "name": "SmallExtendedFloatingActionButton",
+            "m3Page": "extended-fab"
+          },
+          {
+            "name": "MediumExtendedFloatingActionButton",
+            "m3Page": "extended-fab"
+          },
+          {
+            "name": "LargeExtendedFloatingActionButton",
+            "m3Page": "extended-fab"
+          },
+          {
+            "name": "ToggleFloatingActionButton",
+            "m3Page": "fab-menu",
+            "surfaceWrapper": true
+          }
+        ]
+      },
+      {
+        "wire": "FabMenu",
+        "traits": [
+          "action",
+          "fab"
+        ],
+        "calls": [
+          {
+            "name": "FloatingActionButtonMenu",
+            "m3Page": "fab-menu"
+          }
+        ]
+      },
+      {
+        "wire": "FabMenuItem",
+        "traits": [
+          "interactive",
+          "label"
+        ],
+        "calls": [
+          {
+            "name": "FloatingActionButtonMenuItem",
+            "m3Page": "fab-menu"
+          }
+        ]
+      },
+      {
+        "wire": "AssistChip",
+        "traits": [
+          "action",
+          "label"
+        ],
+        "calls": [
+          {
+            "name": "AssistChip",
+            "m3Page": "chips"
+          },
+          {
+            "name": "ElevatedAssistChip",
+            "m3Page": "chips"
+          }
+        ]
+      },
+      {
+        "wire": "FilterChip",
+        "traits": [
+          "action",
+          "label"
+        ],
+        "calls": [
+          {
+            "name": "FilterChip",
+            "m3Page": "chips"
+          },
+          {
+            "name": "ElevatedFilterChip",
+            "m3Page": "chips"
+          }
+        ]
+      },
+      {
+        "wire": "InputChip",
+        "traits": [
+          "action",
+          "label"
+        ],
+        "calls": [
+          {
+            "name": "InputChip",
+            "m3Page": "chips"
+          }
+        ]
+      },
+      {
+        "wire": "SuggestionChip",
+        "traits": [
+          "action",
+          "label"
+        ],
+        "calls": [
+          {
+            "name": "SuggestionChip",
+            "m3Page": "chips"
+          },
+          {
+            "name": "ElevatedSuggestionChip",
+            "m3Page": "chips"
+          }
+        ]
+      },
+      {
+        "wire": "ChipGroup"
+      },
+      {
+        "wire": "Switch",
+        "traits": [
+          "interactive"
+        ],
+        "calls": [
+          {
+            "name": "Switch",
+            "m3Page": "switch"
+          }
+        ]
+      },
+      {
+        "wire": "Checkbox",
+        "traits": [
+          "interactive"
+        ],
+        "calls": [
+          {
+            "name": "Checkbox",
+            "m3Page": "checkbox"
+          },
+          {
+            "name": "TriStateCheckbox",
+            "m3Page": "checkbox"
+          }
+        ]
+      },
+      {
+        "wire": "Slider",
+        "traits": [
+          "interactive"
+        ],
+        "calls": [
+          {
+            "name": "Slider",
+            "m3Page": "sliders"
+          },
+          {
+            "name": "VerticalSlider",
+            "m3Page": "sliders"
+          }
+        ]
+      },
+      {
+        "wire": "RangeSlider",
+        "traits": [
+          "interactive"
+        ],
+        "calls": [
+          {
+            "name": "RangeSlider",
+            "m3Page": "sliders"
+          }
+        ]
+      },
+      {
+        "wire": "RadioGroup"
+      },
+      {
+        "wire": "RadioButton",
+        "traits": [
+          "interactive"
+        ],
+        "calls": [
+          {
+            "name": "RadioButton",
+            "m3Page": "radio-button"
+          }
+        ]
+      },
+      {
+        "wire": "TextField",
+        "traits": [
+          "interactive"
+        ],
+        "calls": [
+          {
+            "name": "TextField",
+            "m3Page": "text-fields"
+          },
+          {
+            "name": "OutlinedTextField",
+            "m3Page": "text-fields"
+          },
+          {
+            "name": "SecureTextField",
+            "m3Page": "text-fields"
+          },
+          {
+            "name": "OutlinedSecureTextField",
+            "m3Page": "text-fields"
+          }
+        ]
+      },
+      {
+        "wire": "SearchBar",
+        "traits": [
+          "interactive"
+        ],
+        "calls": [
+          {
+            "name": "SearchBar",
+            "m3Page": "search"
+          },
+          {
+            "name": "AppBarWithSearch"
+          },
+          {
+            "name": "TopSearchBar"
+          },
+          {
+            "name": "DockedSearchBar",
+            "m3Page": "search"
+          }
+        ]
+      },
+      {
+        "wire": "LoadingIndicator",
+        "calls": [
+          {
+            "name": "LoadingIndicator",
+            "m3Page": "loading-indicator"
+          },
+          {
+            "name": "ContainedLoadingIndicator",
+            "m3Page": "loading-indicator"
+          }
+        ]
+      },
+      {
+        "wire": "ProgressIndicator",
+        "calls": [
+          {
+            "name": "LinearProgressIndicator",
+            "m3Page": "progress-indicators"
+          },
+          {
+            "name": "LinearWavyProgressIndicator",
+            "m3Page": "progress-indicators"
+          },
+          {
+            "name": "CircularProgressIndicator",
+            "m3Page": "progress-indicators"
+          },
+          {
+            "name": "CircularWavyProgressIndicator",
+            "m3Page": "progress-indicators"
+          }
+        ]
+      },
+      {
+        "wire": "BottomSheet",
+        "traits": [
+          "modal"
+        ],
+        "calls": [
+          {
+            "name": "ModalBottomSheet",
+            "m3Page": "bottom-sheets",
+            "crossLayer": true,
+            "surfaceWrapper": true
+          }
+        ]
+      },
+      {
+        "wire": "Scrim",
+        "calls": [
+          {
+            "name": "Scrim"
+          }
+        ]
+      },
+      {
+        "wire": "Dialog",
+        "traits": [
+          "modal"
+        ],
+        "calls": [
+          {
+            "name": "Dialog",
+            "crossLayer": true
+          },
+          {
+            "name": "AlertDialog",
+            "m3Page": "dialogs",
+            "crossLayer": true,
+            "surfaceWrapper": true
+          },
+          {
+            "name": "BasicAlertDialog",
+            "m3Page": "dialogs",
+            "crossLayer": true,
+            "surfaceWrapper": true
+          }
+        ]
+      },
+      {
+        "wire": "DatePicker",
+        "traits": [
+          "modal"
+        ],
+        "calls": [
+          {
+            "name": "DatePicker",
+            "m3Page": "date-pickers"
+          },
+          {
+            "name": "DatePickerDialog",
+            "m3Page": "date-pickers",
+            "crossLayer": true
+          },
+          {
+            "name": "DateRangePicker",
+            "m3Page": "date-pickers"
+          }
+        ]
+      },
+      {
+        "wire": "TimePicker",
+        "traits": [
+          "modal"
+        ],
+        "calls": [
+          {
+            "name": "TimePickerDialog",
+            "m3Page": "time-pickers",
+            "crossLayer": true
+          },
+          {
+            "name": "VibrantTimePickerDialog",
+            "m3Page": "time-pickers",
+            "crossLayer": true
+          }
+        ]
+      },
+      {
+        "wire": "Menu",
+        "traits": [
+          "overlay"
+        ],
+        "calls": [
+          {
+            "name": "DropdownMenu",
+            "m3Page": "menus",
+            "crossLayer": true
+          },
+          {
+            "name": "DropdownMenuPopup",
+            "m3Page": "menus",
+            "crossLayer": true,
+            "surfaceWrapper": true
+          },
+          {
+            "name": "ExposedDropdownMenu",
+            "m3Page": "menus",
+            "crossLayer": true
+          }
+        ]
+      },
+      {
+        "wire": "MenuGroup",
+        "calls": [
+          {
+            "name": "DropdownMenuGroup",
+            "m3Page": "menus"
+          }
+        ]
+      },
+      {
+        "wire": "MenuItem",
+        "traits": [
+          "interactive",
+          "label"
+        ],
+        "calls": [
+          {
+            "name": "DropdownMenuItem",
+            "m3Page": "menus"
+          },
+          {
+            "name": "SelectableDropdownMenuItem",
+            "m3Page": "menus"
+          },
+          {
+            "name": "CheckableDropdownMenuItem",
+            "m3Page": "menus"
+          }
+        ]
+      },
+      {
+        "wire": "SideSheet",
+        "traits": [
+          "modal"
+        ]
+      },
+      {
+        "wire": "SearchView",
+        "traits": [
+          "modal"
+        ],
+        "calls": [
+          {
+            "name": "ExpandedFullScreenSearchBar",
+            "crossLayer": true
+          },
+          {
+            "name": "ExpandedFullScreenContainedSearchBar",
+            "m3Page": "search",
+            "crossLayer": true
+          },
+          {
+            "name": "ExpandedDockedSearchBar",
+            "crossLayer": true
+          },
+          {
+            "name": "ExpandedDockedSearchBarWithGap",
+            "m3Page": "search",
+            "crossLayer": true
+          }
+        ]
+      },
+      {
+        "wire": "Tooltip",
+        "traits": [
+          "overlay",
+          "chrome"
+        ],
+        "calls": [
+          {
+            "name": "PlainTooltip",
+            "m3Page": "tooltips"
+          },
+          {
+            "name": "RichTooltip",
+            "m3Page": "tooltips"
+          }
+        ]
+      },
+      {
+        "wire": "Snackbar",
+        "traits": [
+          "overlay"
+        ],
+        "calls": [
+          {
+            "name": "Snackbar",
+            "m3Page": "snackbar"
+          },
+          {
+            "name": "SnackbarHost",
+            "m3Page": "snackbar"
+          }
+        ]
+      }
+    ],
+    "m3Choosers": {
+      "all-buttons": "Lists the ten button types and when to pick each; every type has its own page."
+    },
+    "m3Omissions": {
+      "navigation-drawer": {
+        "reason": "retired",
+        "why": "Material 3 Expressive no longer recommends it; use an expanded navigation rail."
+      },
+      "segmented-buttons": {
+        "reason": "retired",
+        "why": "Material 3 Expressive no longer recommends it; use a connected button group."
+      }
+    }
+  },
+  "wear": {
+    "components": [
+      {
+        "wire": "Column",
+        "traits": [
+          "containerClip"
+        ],
+        "calls": [
+          {
+            "name": "TransformingLazyColumn"
+          },
+          {
+            "name": "ScalingLazyColumn"
+          },
+          {
+            "name": "Column"
+          }
+        ]
+      },
+      {
+        "wire": "Row",
+        "traits": [
+          "containerClip"
+        ],
+        "calls": [
+          {
+            "name": "Row"
+          }
+        ]
+      },
+      {
+        "wire": "Box",
+        "traits": [
+          "containerClip"
+        ],
+        "calls": [
+          {
+            "name": "Box"
+          },
+          {
+            "name": "Canvas"
+          }
+        ]
+      },
+      {
+        "wire": "Spacer",
+        "calls": [
+          {
+            "name": "Spacer"
+          }
+        ]
+      },
+      {
+        "wire": "Screen",
+        "calls": [
+          {
+            "name": "ScreenScaffold"
+          },
+          {
+            "name": "AppScaffold"
+          }
+        ]
+      },
+      {
+        "wire": "ListHeader",
+        "calls": [
+          {
+            "name": "ListHeader"
+          }
+        ]
+      },
+      {
+        "wire": "ListSubHeader",
+        "calls": [
+          {
+            "name": "ListSubHeader"
+          }
+        ]
+      },
+      {
+        "wire": "Button",
+        "traits": [
+          "action",
+          "label"
+        ],
+        "calls": [
+          {
+            "name": "Button"
+          },
+          {
+            "name": "FilledTonalButton"
+          },
+          {
+            "name": "OutlinedButton"
+          },
+          {
+            "name": "ChildButton"
+          }
+        ]
+      },
+      {
+        "wire": "CompactButton",
+        "traits": [
+          "action",
+          "label"
+        ],
+        "calls": [
+          {
+            "name": "CompactButton"
+          }
+        ]
+      },
+      {
+        "wire": "IconButton",
+        "traits": [
+          "action"
+        ],
+        "calls": [
+          {
+            "name": "IconButton"
+          },
+          {
+            "name": "FilledIconButton"
+          },
+          {
+            "name": "FilledTonalIconButton"
+          },
+          {
+            "name": "OutlinedIconButton"
+          }
+        ]
+      },
+      {
+        "wire": "TextButton",
+        "traits": [
+          "action",
+          "label"
+        ],
+        "calls": [
+          {
+            "name": "TextButton"
+          },
+          {
+            "name": "FilledTextButton"
+          },
+          {
+            "name": "FilledTonalTextButton"
+          },
+          {
+            "name": "OutlinedTextButton"
+          }
+        ]
+      },
+      {
+        "wire": "EdgeButton",
+        "traits": [
+          "action",
+          "label",
+          "roundEdge"
+        ],
+        "calls": [
+          {
+            "name": "EdgeButton"
+          }
+        ]
+      },
+      {
+        "wire": "ButtonGroup",
+        "calls": [
+          {
+            "name": "ButtonGroup"
+          }
+        ]
+      },
+      {
+        "wire": "IconToggleButton",
+        "traits": [
+          "action"
+        ],
+        "calls": [
+          {
+            "name": "IconToggleButton"
+          }
+        ]
+      },
+      {
+        "wire": "TextToggleButton",
+        "traits": [
+          "action",
+          "label"
+        ],
+        "calls": [
+          {
+            "name": "TextToggleButton"
+          }
+        ]
+      },
+      {
+        "wire": "SwitchButton",
+        "traits": [
+          "action",
+          "label"
+        ],
+        "calls": [
+          {
+            "name": "SwitchButton"
+          },
+          {
+            "name": "SplitSwitchButton"
+          }
+        ]
+      },
+      {
+        "wire": "CheckboxButton",
+        "traits": [
+          "action",
+          "label"
+        ],
+        "calls": [
+          {
+            "name": "CheckboxButton"
+          },
+          {
+            "name": "SplitCheckboxButton"
+          }
+        ]
+      },
+      {
+        "wire": "RadioButton",
+        "traits": [
+          "action",
+          "label"
+        ],
+        "calls": [
+          {
+            "name": "RadioButton"
+          },
+          {
+            "name": "SplitRadioButton"
+          }
+        ]
+      },
+      {
+        "wire": "Text",
+        "traits": [
+          "containerClip"
+        ],
+        "calls": [
+          {
+            "name": "Text"
+          }
+        ]
+      },
+      {
+        "wire": "Icon",
+        "calls": [
+          {
+            "name": "SymbolIcon"
+          },
+          {
+            "name": "Icon"
+          }
+        ]
+      },
+      {
+        "wire": "Image",
+        "calls": [
+          {
+            "name": "Image"
+          }
+        ]
+      },
+      {
+        "wire": "Card",
+        "traits": [
+          "interactive",
+          "containerClip"
+        ],
+        "calls": [
+          {
+            "name": "Card"
+          },
+          {
+            "name": "OutlinedCard"
+          }
+        ]
+      },
+      {
+        "wire": "TitleCard",
+        "traits": [
+          "interactive",
+          "containerClip"
+        ],
+        "calls": [
+          {
+            "name": "TitleCard"
+          }
+        ]
+      },
+      {
+        "wire": "AppCard",
+        "traits": [
+          "interactive",
+          "containerClip"
+        ],
+        "calls": [
+          {
+            "name": "AppCard"
+          }
+        ]
+      },
+      {
+        "wire": "Slider",
+        "traits": [
+          "interactive"
+        ],
+        "calls": [
+          {
+            "name": "Slider"
+          },
+          {
+            "name": "InlineSlider"
+          }
+        ]
+      },
+      {
+        "wire": "Stepper",
+        "traits": [
+          "interactive"
+        ],
+        "calls": [
+          {
+            "name": "Stepper"
+          }
+        ]
+      },
+      {
+        "wire": "CircularProgressIndicator",
+        "traits": [
+          "roundEdge",
+          "wearRing"
+        ],
+        "calls": [
+          {
+            "name": "CircularProgressIndicator"
+          }
+        ]
+      },
+      {
+        "wire": "LinearProgressIndicator",
+        "calls": [
+          {
+            "name": "LinearProgressIndicator"
+          }
+        ]
+      },
+      {
+        "wire": "SegmentedCircularProgressIndicator",
+        "traits": [
+          "roundEdge",
+          "wearRing"
+        ],
+        "calls": [
+          {
+            "name": "SegmentedCircularProgressIndicator"
+          }
+        ]
+      },
+      {
+        "wire": "AlertDialog",
+        "traits": [
+          "modal",
+          "roundEdge"
+        ],
+        "calls": [
+          {
+            "name": "Dialog",
+            "crossLayer": true
+          },
+          {
+            "name": "AlertDialog",
+            "crossLayer": true
+          },
+          {
+            "name": "AlertDialogContent"
+          }
+        ]
+      },
+      {
+        "wire": "ConfirmationDialog",
+        "traits": [
+          "modal",
+          "roundEdge"
+        ],
+        "calls": [
+          {
+            "name": "ConfirmationDialog",
+            "crossLayer": true
+          },
+          {
+            "name": "ConfirmationDialogContent"
+          }
+        ]
+      },
+      {
+        "wire": "TimeText",
+        "traits": [
+          "roundEdge",
+          "chrome"
+        ],
+        "calls": [
+          {
+            "name": "TimeText"
+          }
+        ]
+      },
+      {
+        "wire": "DatePicker",
+        "calls": [
+          {
+            "name": "DatePicker"
+          }
+        ]
+      },
+      {
+        "wire": "TimePicker",
+        "calls": [
+          {
+            "name": "TimePicker"
+          }
+        ]
+      }
+    ]
+  }
+}

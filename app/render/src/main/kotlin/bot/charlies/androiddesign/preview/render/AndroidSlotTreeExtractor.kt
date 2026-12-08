@@ -41,6 +41,7 @@ import bot.charlies.androiddesign.preview.model.NodeColors
 import bot.charlies.androiddesign.preview.model.NodeRoles
 import bot.charlies.androiddesign.preview.model.NodeWeight
 import bot.charlies.androiddesign.preview.model.RingInset
+import bot.charlies.androiddesign.preview.model.SurfaceCatalog
 import bot.charlies.androiddesign.preview.model.SurfaceSpec
 import bot.charlies.androiddesign.preview.model.SurfaceSpecs
 import bot.charlies.androiddesign.preview.model.TextInfo
@@ -106,6 +107,8 @@ internal object AndroidSlotTreeExtractor {
     emptyDetailLists: List<String> = emptyList(),
     layoutWindowOffsets: Map<LayoutInfo, Offset> = emptyMap(),
   ): ExtractionOutput {
+    val surfaceSpec = SurfaceSpecs.forView(view)
+    val catalog = surfaceSpec.catalog
     val lineOffsets = computeLineStarts(sourceText)
     val claimed = IdentityHashMap<LayoutInfo, CallSite>()
     val pendingByKind =
@@ -166,9 +169,9 @@ internal object AndroidSlotTreeExtractor {
       val isKnownComponent = CallNameMapper.isKnown(fnName, surface)
       val isDirectLayout = group.node is LayoutInfo
       val isTargetCall =
-        ((resolvedFile == explorationFile && isEmitWorthyCall(fnName, caller?.rawName)) ||
-          isAlwaysTrackedChrome(fnName)) && (isKnownComponent || isDirectLayout)
-      val isCrossLayer = fnName in CROSS_LAYER_CALL_NAMES
+        ((resolvedFile == explorationFile && isEmitWorthyCall(fnName, caller?.rawName, catalog)) ||
+          fnName in catalog.chromeCallNames) && (isKnownComponent || isDirectLayout)
+      val isCrossLayer = fnName in catalog.crossLayerCallNames
 
       if (isTargetCall && fnName != null) {
         if (isCrossLayer) {
@@ -361,7 +364,6 @@ internal object AndroidSlotTreeExtractor {
       idByLayout[layout] = unique
     }
 
-    val surfaceSpec = SurfaceSpecs.forView(view)
     val rootWindowPos =
       rootCoordinates?.takeIf { it.isAttached }?.localToWindow(Offset.Zero) ?: Offset.Zero
     val layoutNodes = orderedLayouts.mapNotNull { layout ->
@@ -396,15 +398,17 @@ internal object AndroidSlotTreeExtractor {
     return ExtractionOutput(rawTree.copy(findings = findings), diagnostics.toList())
   }
 
-  private fun isEmitWorthyCall(fnName: String?, callerName: String?): Boolean {
+  private fun isEmitWorthyCall(
+    fnName: String?,
+    callerName: String?,
+    catalog: SurfaceCatalog,
+  ): Boolean {
     if (fnName.isNullOrBlank()) return false
     if (fnName in SKIPPED_FRAMEWORK_NAMES) return false
     if (fnName.startsWith("remember") || fnName.startsWith("Provide")) return false
-    if (fnName == "Surface" && callerName in MATERIAL_SURFACE_WRAPPERS) return false
+    if (fnName == "Surface" && callerName in catalog.surfaceWrapperCallNames) return false
     return true
   }
-
-  private fun isAlwaysTrackedChrome(fnName: String?): Boolean = fnName in CHROME_CALL_NAMES
 
   private fun findPrimaryLayoutInfo(group: CompositionGroup): LayoutInfo? {
     (group.node as? LayoutInfo)?.let {
@@ -632,7 +636,7 @@ internal object AndroidSlotTreeExtractor {
       visibleBoundsPx.width >= layout.width - SIZE_TOLERANCE_PX &&
         visibleBoundsPx.height >= layout.height - SIZE_TOLERANCE_PX
     val cornerClip =
-      if (!isWholeBox || site.mappedType !in CONTAINER_CLIP_TYPES) null
+      if (!isWholeBox || site.mappedType !in surfaceSpec.catalog.containerClipTypes) null
       else
         extractCornerClip(
           layout,
@@ -644,7 +648,7 @@ internal object AndroidSlotTreeExtractor {
     val ringInset =
       if (
         surface == BoardSurface.Wear &&
-          site.mappedType in WEAR_RING_TYPES &&
+          site.mappedType in surfaceSpec.catalog.wearRingTypes &&
           minOf(boundsDp.width, boundsDp.height) >= view.width * WEAR_RING_COVERAGE
       ) {
         RingInset(WEAR_RING_PADDING_DP, WEAR_RING_STROKE_DP)
@@ -1171,49 +1175,6 @@ internal object AndroidSlotTreeExtractor {
   private val POPUP_SOURCE_FILES =
     setOf("Popup.skiko.kt", "AndroidPopup.android.kt", "Popup.android.kt")
 
-  private val CONTAINER_CLIP_TYPES =
-    setOf(
-      M3Component.Card.wire,
-      M3Component.Box.wire,
-      M3Component.Column.wire,
-      M3Component.Row.wire,
-      M3Component.Text.wire,
-      WearComponent.Card.wire,
-      WearComponent.TitleCard.wire,
-      WearComponent.AppCard.wire,
-    )
-
-  private val WEAR_RING_TYPES =
-    setOf(
-      WearComponent.CircularProgressIndicator.wire,
-      WearComponent.SegmentedCircularProgressIndicator.wire,
-    )
-
-  private val MATERIAL_SURFACE_WRAPPERS =
-    setOf(
-      "Card",
-      "ElevatedCard",
-      "OutlinedCard",
-      "Button",
-      "ElevatedButton",
-      "FilledTonalButton",
-      "OutlinedButton",
-      "TextButton",
-      "FloatingActionButton",
-      "ExtendedFloatingActionButton",
-      "MediumFloatingActionButton",
-      "LargeFloatingActionButton",
-      "SmallFloatingActionButton",
-      "ToggleFloatingActionButton",
-      "ListItem",
-      "BottomAppBar",
-      "FlexibleBottomAppBar",
-      "ModalBottomSheet",
-      "AlertDialog",
-      "BasicAlertDialog",
-      "DropdownMenuPopup",
-    )
-
   private val SKIPPED_FRAMEWORK_NAMES =
     setOf(
       "InspectedSubcomposition",
@@ -1231,25 +1192,6 @@ internal object AndroidSlotTreeExtractor {
       "SubcomposeLayout",
     )
 
-  private val CROSS_LAYER_CALL_NAMES =
-    setOf(
-      "Dialog",
-      "AlertDialog",
-      "BasicAlertDialog",
-      "ConfirmationDialog",
-      "ModalBottomSheet",
-      "DatePickerDialog",
-      "TimePickerDialog",
-      "VibrantTimePickerDialog",
-      "DropdownMenu",
-      "DropdownMenuPopup",
-      "ExposedDropdownMenu",
-      "ExpandedFullScreenSearchBar",
-      "ExpandedFullScreenContainedSearchBar",
-      "ExpandedDockedSearchBar",
-      "ExpandedDockedSearchBarWithGap",
-    )
-
   private val LAYER_CONTAINER_FUNCTIONS =
     setOf(
       "Surface",
@@ -1258,38 +1200,5 @@ internal object AndroidSlotTreeExtractor {
       "DropdownMenuPopupContent",
       "DropdownMenuContent",
       "ModalBottomSheetContent",
-    )
-
-  private val CHROME_CALL_NAMES =
-    setOf(
-      "ShortNavigationBar",
-      "NavigationBar",
-      "ShortNavigationBarItem",
-      "NavigationBarItem",
-      "AnimatedNavigationItem",
-      "WideNavigationRail",
-      "ModalWideNavigationRail",
-      "NavigationRail",
-      "WideNavigationRailItem",
-      "NavigationRailItem",
-      "NavigationDrawerItem",
-      "TimeText",
-      "Dialog",
-      "ModalBottomSheet",
-      "AlertDialog",
-      "BasicAlertDialog",
-      "ConfirmationDialog",
-      "DatePickerDialog",
-      "TimePickerDialog",
-      "VibrantTimePickerDialog",
-      "DropdownMenu",
-      "DropdownMenuPopup",
-      "ExposedDropdownMenu",
-      "ExpandedFullScreenSearchBar",
-      "ExpandedFullScreenContainedSearchBar",
-      "ExpandedDockedSearchBar",
-      "ExpandedDockedSearchBarWithGap",
-      "PlainTooltip",
-      "RichTooltip",
     )
 }
