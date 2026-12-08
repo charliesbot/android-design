@@ -1,6 +1,7 @@
 """Checks that compose-signatures.md stays in sync with generate_signatures.py and pinned artifacts."""
 
 import io
+import json
 import re
 import tempfile
 import unittest
@@ -10,6 +11,7 @@ from pathlib import Path
 import generate_signatures as gen
 
 ROOT = Path(__file__).resolve().parent.parent
+CATALOG_PATH = ROOT / "app/core/model/src/main/resources/component-catalog.json"
 
 
 class ComposeSignaturesTest(unittest.TestCase):
@@ -60,7 +62,7 @@ class ComposeSignaturesTest(unittest.TestCase):
                 continue
             self.assertIn(f"MaterialShapes.{shape}", inventory)
 
-    def test_verify_wear_aars_validates_required_classes_and_symbols(self):
+    def test_verify_aar_specs_validates_wear_classes_and_symbols(self):
         with tempfile.TemporaryDirectory() as td:
             gradle_files = Path(td)
             m3_dir = gradle_files / "androidx.wear.compose/compose-material3/1.8.0-alpha03/abc"
@@ -96,13 +98,30 @@ class ComposeSignaturesTest(unittest.TestCase):
                 {"androidx/wear/compose/foundation/lazy/TransformingLazyColumnKt.class": b"TransformingLazyColumn"},
             )
 
-            gen.verify_wear_aars("1.8.0-alpha03", gradle_files=gradle_files, require_cache=True)
+            gen.verify_aar_specs(
+                gen.WEAR_AAR_SPECS,
+                {"androidxWearCompose": "1.8.0-alpha03"},
+                gradle_files=gradle_files,
+                require_cache=True,
+            )
             m3_entries["androidx/wear/compose/material3/EdgeButtonKt.class"] = b"OtherSymbol"
             write_aar(m3_dir / "compose-material3-1.8.0-alpha03.aar", m3_entries)
             with self.assertRaisesRegex(RuntimeError, "Missing symbol EdgeButton"):
-                gen.verify_wear_aars("1.8.0-alpha03", gradle_files=gradle_files, require_cache=True)
+                gen.verify_aar_specs(
+                    gen.WEAR_AAR_SPECS,
+                    {"androidxWearCompose": "1.8.0-alpha03"},
+                    gradle_files=gradle_files,
+                    require_cache=True,
+                )
 
-    def test_verify_navigation_suite_aar_checks_scaffold_and_item(self):
+            gen.verify_aar_specs(
+                gen.WEAR_AAR_SPECS,
+                {"androidxWearCompose": "0.0.0-missing"},
+                gradle_files=gradle_files,
+                require_cache=False,
+            )
+
+    def test_verify_aar_specs_checks_navigation_suite_aar(self):
         with tempfile.TemporaryDirectory() as td:
             gradle_files = Path(td)
             aar_dir = (
@@ -120,12 +139,37 @@ class ComposeSignaturesTest(unittest.TestCase):
                     aar.writestr("classes.jar", jar_buf.getvalue())
 
             write_aar(b"NavigationSuiteScaffold NavigationSuiteItem")
-            gen.verify_navigation_suite_aar("1.5.0", gradle_files=gradle_files, require_cache=True)
+            gen.verify_aar_specs(
+                gen.PHONE_AAR_SPECS,
+                {"androidxMaterial3": "1.5.0"},
+                gradle_files=gradle_files,
+                require_cache=True,
+            )
             write_aar(b"NavigationSuiteScaffold")
             with self.assertRaisesRegex(RuntimeError, "Missing symbol NavigationSuiteItem"):
-                gen.verify_navigation_suite_aar("1.5.0", gradle_files=gradle_files, require_cache=True)
-            with self.assertRaisesRegex(RuntimeError, "Missing material3-adaptive-navigation-suite"):
-                gen.verify_navigation_suite_aar("1.4.0", gradle_files=gradle_files, require_cache=True)
+                gen.verify_aar_specs(
+                    gen.PHONE_AAR_SPECS,
+                    {"androidxMaterial3": "1.5.0"},
+                    gradle_files=gradle_files,
+                    require_cache=True,
+                )
+            with self.assertRaisesRegex(RuntimeError, "Missing androidx.compose.material3:material3-adaptive-navigation-suite-android 1.4.0"):
+                gen.verify_aar_specs(
+                    gen.PHONE_AAR_SPECS,
+                    {"androidxMaterial3": "1.4.0"},
+                    gradle_files=gradle_files,
+                    require_cache=True,
+                )
+
+    def test_wear_aar_symbols_are_registered_in_component_catalog(self):
+        catalog = json.loads(CATALOG_PATH.read_text(encoding="utf-8"))
+        wear_calls = {
+            call["name"]
+            for comp in catalog["wear"]["components"]
+            for call in comp.get("calls", [])
+        }
+        checked = {sym.decode("utf-8") for spec in gen.WEAR_AAR_SPECS for _, sym in spec.checks}
+        self.assertEqual(checked - wear_calls, set())
 
 
 if __name__ == "__main__":

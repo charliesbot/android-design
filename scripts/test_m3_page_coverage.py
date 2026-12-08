@@ -1,151 +1,36 @@
 """Checks that every Material 3 component page in sources/ is covered or deliberately omitted.
 
 Every non-chooser component page in sources/m3.material.io/pages/components/ must either map to real
-Material 3 Compose APIs supported by the v4 Kotlin sandbox (M3_PAGE_CLAIMS, verified against both
-scripts/material3-inventory.txt and CallNameMapper.kt's PHONE_MAP) or record a deliberate omission
-in M3_OMISSIONS.
+Material 3 Compose APIs registered in component-catalog.json (verified against
+scripts/material3-inventory.txt) or record a deliberate omission under phone.m3Omissions.
 
-Needs no JDK: reads committed sources, scripts/material3-inventory.txt, and CallNameMapper.kt.
+Needs no JDK: reads committed sources, scripts/material3-inventory.txt, and component-catalog.json.
 Run: python3 -m unittest discover scripts
 """
-import re
+import json
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 PAGES = ROOT / "sources/m3.material.io/pages/components"
 INVENTORY = ROOT / "scripts/material3-inventory.txt"
-CALL_MAPPER = (
-    ROOT
-    / "app/render/src/main/kotlin/bot/charlies/androiddesign/preview/render/CallNameMapper.kt"
-)
+CATALOG_PATH = ROOT / "app/core/model/src/main/resources/component-catalog.json"
 
-# Component pages that choose between components instead of describing one.
-CHOOSERS = {
-    "all-buttons": "Lists the ten button types and when to pick each; every type has its own page.",
-}
 REASONS = {"retired", "no-compose-api"}
-
-# M3 component pages implemented directly in the Compose sandbox -> Material 3 composable names.
-M3_PAGE_CLAIMS = {
-    "app-bars": ["TopAppBar", "CenterAlignedTopAppBar", "MediumFlexibleTopAppBar", "LargeFlexibleTopAppBar"],
-    "badges": ["Badge", "BadgedBox"],
-    "bottom-sheets": ["ModalBottomSheet", "BottomSheet"],
-    "button-groups": ["ButtonGroup"],
-    "buttons": [
-        "Button",
-        "FilledTonalButton",
-        "ElevatedButton",
-        "OutlinedButton",
-        "TextButton",
-        "ToggleButton",
-        "FilledTonalToggleButton",
-        "ElevatedToggleButton",
-        "OutlinedToggleButton",
-    ],
-    "cards": ["Card", "ElevatedCard", "OutlinedCard"],
-    "carousel": [
-        "HorizontalMultiBrowseCarousel",
-        "HorizontalCenteredHeroCarousel",
-        "HorizontalUncontainedCarousel",
-    ],
-    "checkbox": ["Checkbox", "TriStateCheckbox"],
-    "chips": [
-        "AssistChip",
-        "ElevatedAssistChip",
-        "FilterChip",
-        "ElevatedFilterChip",
-        "InputChip",
-        "SuggestionChip",
-        "ElevatedSuggestionChip",
-    ],
-    "date-pickers": ["DatePicker", "DatePickerDialog", "DateRangePicker"],
-    "dialogs": ["AlertDialog", "BasicAlertDialog"],
-    "divider": ["HorizontalDivider", "VerticalDivider"],
-    "extended-fab": [
-        "ExtendedFloatingActionButton",
-        "SmallExtendedFloatingActionButton",
-        "MediumExtendedFloatingActionButton",
-        "LargeExtendedFloatingActionButton",
-    ],
-    "fab-menu": ["FloatingActionButtonMenu", "FloatingActionButtonMenuItem", "ToggleFloatingActionButton"],
-    "floating-action-button": [
-        "FloatingActionButton",
-        "SmallFloatingActionButton",
-        "MediumFloatingActionButton",
-        "LargeFloatingActionButton",
-    ],
-    "icon-buttons": [
-        "IconButton",
-        "FilledIconButton",
-        "FilledTonalIconButton",
-        "OutlinedIconButton",
-        "IconToggleButton",
-        "FilledIconToggleButton",
-        "FilledTonalIconToggleButton",
-        "OutlinedIconToggleButton",
-    ],
-    "lists": ["ListItem", "SegmentedListItem"],
-    "loading-indicator": ["LoadingIndicator", "ContainedLoadingIndicator"],
-    "menus": [
-        "DropdownMenu",
-        "DropdownMenuPopup",
-        "DropdownMenuGroup",
-        "DropdownMenuItem",
-        "SelectableDropdownMenuItem",
-        "CheckableDropdownMenuItem",
-        "ExposedDropdownMenu",
-    ],
-    "navigation-bar": ["ShortNavigationBar", "ShortNavigationBarItem", "NavigationBar", "NavigationBarItem"],
-    "navigation-rail": [
-        "WideNavigationRail",
-        "WideNavigationRailItem",
-        "ModalWideNavigationRail",
-        "NavigationRail",
-        "NavigationRailItem",
-    ],
-    "progress-indicators": [
-        "LinearProgressIndicator",
-        "LinearWavyProgressIndicator",
-        "CircularProgressIndicator",
-        "CircularWavyProgressIndicator",
-    ],
-    "radio-button": ["RadioButton"],
-    "scroll-fields": ["ScrollField"],
-    "search": [
-        "SearchBar",
-        "DockedSearchBar",
-        "ExpandedFullScreenContainedSearchBar",
-        "ExpandedDockedSearchBarWithGap",
-    ],
-    "side-sheets": ["Surface"],
-    "sliders": ["Slider", "VerticalSlider", "RangeSlider"],
-    "snackbar": ["SnackbarHost", "Snackbar"],
-    "split-button": ["SplitButtonLayout"],
-    "switch": ["Switch"],
-    "tabs": [
-        "PrimaryTabRow",
-        "SecondaryTabRow",
-        "PrimaryScrollableTabRow",
-        "SecondaryScrollableTabRow",
-        "Tab",
-        "LeadingIconTab",
-    ],
-    "text-fields": ["TextField", "OutlinedTextField", "SecureTextField", "OutlinedSecureTextField"],
-    "time-pickers": ["TimePicker", "TimePickerDialog", "VibrantTimePickerDialog", "TimeInput", "TimeScroll"],
-    "toolbars": ["HorizontalFloatingToolbar", "VerticalFloatingToolbar", "FlexibleBottomAppBar"],
-    "tooltips": ["TooltipBox", "PlainTooltip", "RichTooltip"],
-}
-
-M3_OMISSIONS = {
-    "navigation-drawer": {
-        "reason": "retired",
-        "why": "Material 3 Expressive no longer recommends it; use an expanded navigation rail.",
-    },
-    "segmented-buttons": {
-        "reason": "retired",
-        "why": "Material 3 Expressive no longer recommends it; use a connected button group.",
-    },
+VALID_TRAITS = {
+    "navigation",
+    "navigationItem",
+    "action",
+    "interactive",
+    "label",
+    "horizontalScroller",
+    "modal",
+    "overlay",
+    "fab",
+    "roundEdge",
+    "chrome",
+    "containerClip",
+    "wearRing",
 }
 
 
@@ -161,23 +46,40 @@ def load_inventory():
     }
 
 
-def load_phone_mapper_calls():
-    text = CALL_MAPPER.read_text(encoding="utf-8")
-    phone_block = text.split("private val PHONE_MAP")[1].split("private val WEAR_MAP")[0]
-    return set(re.findall(r'"(\w+)"\s*to\s*', phone_block))
+def load_catalog():
+    return json.loads(CATALOG_PATH.read_text(encoding="utf-8"))
 
 
-def problems(claims, omissions, pages):
+def phone_m3_claims(catalog):
+    claims = {}
+    for component in catalog["phone"]["components"]:
+        for call in component.get("calls", []):
+            page = call.get("m3Page")
+            if page:
+                claims.setdefault(page, []).append(call["name"])
+    return claims
+
+
+def phone_m3_omissions(catalog):
+    return catalog["phone"].get("m3Omissions", {})
+
+
+def phone_m3_choosers(catalog):
+    return catalog["phone"].get("m3Choosers", {})
+
+
+def problems(claims, omissions, pages, choosers=()):
     """Returns what is wrong with page coverage claims and omissions against source [pages]."""
     claimed = set(claims)
     omitted = set(omissions)
+    chooser_set = set(choosers)
     found = []
-    for page in sorted(pages - set(CHOOSERS) - claimed - omitted):
-        found.append(f"page '{page}' is neither claimed in M3_PAGE_CLAIMS nor omitted in M3_OMISSIONS")
+    for page in sorted(pages - chooser_set - claimed - omitted):
+        found.append(f"page '{page}' is neither claimed nor omitted in component-catalog.json")
     for page in sorted(claimed - pages):
-        found.append(f"M3_PAGE_CLAIMS names '{page}', which is not a page in sources/")
+        found.append(f"catalog claims '{page}', which is not a page in sources/")
     for page in sorted(omitted - pages):
-        found.append(f"M3_OMISSIONS names '{page}', which is not a page in sources/")
+        found.append(f"catalog omits '{page}', which is not a page in sources/")
     for page in sorted(claimed & omitted):
         found.append(f"page '{page}' is both claimed and omitted")
     for page, composables in sorted(claims.items()):
@@ -188,45 +90,84 @@ def problems(claims, omissions, pages):
             found.append(f"omission '{page}' has reason '{item['reason']}', expected one of {sorted(REASONS)}")
         if not item.get("why", "").strip():
             found.append(f"omission '{page}' has no why")
-    for page in sorted(set(CHOOSERS) - pages):
+    for page in sorted(chooser_set - pages):
         found.append(f"chooser '{page}' is not a page in sources/")
     return found
 
 
+def catalog_integrity_problems(catalog):
+    """Checks structural invariants across phone and wear entries in component-catalog.json."""
+    found = []
+    for surface in ("phone", "wear"):
+        seen_wires = set()
+        seen_calls = set()
+        for component in catalog[surface]["components"]:
+            wire = component.get("wire", "")
+            if not wire.strip():
+                found.append(f"{surface}: blank wire name")
+            elif wire in seen_wires:
+                found.append(f"{surface}: duplicate wire name '{wire}'")
+            seen_wires.add(wire)
+            for trait in component.get("traits", []):
+                if trait not in VALID_TRAITS:
+                    found.append(f"{surface}.{wire}: unknown trait '{trait}'")
+            for call in component.get("calls", []):
+                name = call.get("name", "")
+                if not name.strip():
+                    found.append(f"{surface}.{wire}: blank call name")
+                elif name in seen_calls:
+                    found.append(f"{surface}: duplicate call name '{name}'")
+                seen_calls.add(name)
+    return found
+
+
 class M3PageCoverageTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.catalog = load_catalog()
+        cls.claims = phone_m3_claims(cls.catalog)
+        cls.omissions = phone_m3_omissions(cls.catalog)
+        cls.choosers = phone_m3_choosers(cls.catalog)
+
+    def test_catalog_structural_invariants_hold(self):
+        self.assertEqual(catalog_integrity_problems(self.catalog), [])
+
     def test_every_page_is_claimed_or_omitted(self):
-        self.assertEqual(problems(M3_PAGE_CLAIMS, M3_OMISSIONS, source_pages()), [])
+        self.assertEqual(
+            problems(self.claims, self.omissions, source_pages(), self.choosers),
+            [],
+        )
 
     def test_a_new_page_fails(self):
-        found = problems(M3_PAGE_CLAIMS, M3_OMISSIONS, source_pages() | {"stepper"})
+        found = problems(self.claims, self.omissions, source_pages() | {"stepper"}, self.choosers)
         self.assertEqual(
             found,
-            ["page 'stepper' is neither claimed in M3_PAGE_CLAIMS nor omitted in M3_OMISSIONS"],
+            ["page 'stepper' is neither claimed nor omitted in component-catalog.json"],
         )
 
     def test_a_page_that_no_longer_exists_fails(self):
-        found = problems(M3_PAGE_CLAIMS, M3_OMISSIONS, source_pages() - {"carousel", "navigation-drawer"})
-        self.assertIn("M3_PAGE_CLAIMS names 'carousel', which is not a page in sources/", found)
-        self.assertIn("M3_OMISSIONS names 'navigation-drawer', which is not a page in sources/", found)
+        found = problems(
+            self.claims,
+            self.omissions,
+            source_pages() - {"carousel", "navigation-drawer"},
+            self.choosers,
+        )
+        self.assertIn("catalog claims 'carousel', which is not a page in sources/", found)
+        self.assertIn("catalog omits 'navigation-drawer', which is not a page in sources/", found)
 
     def test_an_omission_needs_a_known_reason_and_a_why(self):
         omissions = {"x": {"reason": "boring", "why": " "}}
-        found = problems({}, omissions, {"x", *CHOOSERS})
+        found = problems({}, omissions, {"x", *self.choosers}, self.choosers)
         self.assertEqual(len(found), 2)
 
-    def test_claimed_composables_exist_in_inventory_and_call_name_mapper(self):
+    def test_claimed_composables_exist_in_inventory(self):
         inventory = load_inventory()
-        mapped = load_phone_mapper_calls()
         missing_inv = []
-        missing_mapper = []
-        for page, composables in sorted(M3_PAGE_CLAIMS.items()):
+        for page, composables in sorted(self.claims.items()):
             for sym in composables:
                 if sym not in inventory:
                     missing_inv.append(f"{page}: {sym}")
-                if sym not in mapped:
-                    missing_mapper.append(f"{page}: {sym}")
         self.assertEqual(missing_inv, [])
-        self.assertEqual(missing_mapper, [])
 
 
 if __name__ == "__main__":

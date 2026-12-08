@@ -24,16 +24,37 @@ interface SurfaceSpec {
   val typeRoles: Map<String, TypeGroup>
   val minTouchTargetDp: Float
   val platformFontFamilies: Set<String>
+  val catalog: SurfaceCatalog
   val navigationNames: List<String>
+    get() = catalog.navigationNames
+
   val navigationItemNames: Set<String>
+    get() = catalog.navigationItemNames
+
   val interactiveTypes: Set<String>
+    get() = catalog.interactiveTypes
+
   val actionTypes: Set<String>
+    get() = catalog.actionTypes
+
   val labelTypes: Set<String>
+    get() = catalog.labelTypes
+
   val horizontalScrollers: Set<String>
+    get() = catalog.horizontalScrollers
+
   val overlayNames: Set<String>
+    get() = catalog.overlayNames
+
   val modalNames: Set<String>
+    get() = catalog.modalNames
+
   val fabNames: Set<String>
+    get() = catalog.fabNames
+
   val roundEdgeNames: Set<String>
+    get() = catalog.roundEdgeNames
+
   val defaultBrightness: Brightness
   val allowedBrightnesses: Set<Brightness>
   val defaultTargets: List<ViewTarget>
@@ -86,72 +107,7 @@ object PhoneSurface : SurfaceSpec {
     TypeRole.entries.associate { it.wire to it.group }
   override val minTouchTargetDp = 48f
   override val platformFontFamilies: Set<String> = emptySet()
-  override val navigationNames: List<String> =
-    listOf(
-      NavigationNodes.BAR,
-      NavigationNodes.RAIL,
-      M3Component.FloatingToolbar.wire,
-      M3Component.DockedToolbar.wire,
-    )
-  override val navigationItemNames: Set<String> = NavigationNodes.itemTypes
-  override val actionTypes: Set<String> =
-    setOf(
-      M3Component.Button.wire,
-      M3Component.ToggleButton.wire,
-      M3Component.IconButton.wire,
-      M3Component.SplitButton.wire,
-      M3Component.FloatingActionButton.wire,
-      M3Component.FabMenu.wire,
-      M3Component.AssistChip.wire,
-      M3Component.FilterChip.wire,
-      M3Component.InputChip.wire,
-      M3Component.SuggestionChip.wire,
-    )
-  override val interactiveTypes: Set<String> =
-    actionTypes +
-      setOf(
-        M3Component.Tab.wire,
-        M3Component.FabMenuItem.wire,
-        M3Component.Switch.wire,
-        M3Component.Checkbox.wire,
-        M3Component.Slider.wire,
-        M3Component.RangeSlider.wire,
-        M3Component.RadioButton.wire,
-        M3Component.TextField.wire,
-        M3Component.SearchBar.wire,
-        M3Component.MenuItem.wire,
-      ) +
-      NavigationNodes.itemTypes
-  override val labelTypes: Set<String> =
-    setOf(
-      M3Component.Tab.wire,
-      M3Component.Button.wire,
-      M3Component.ToggleButton.wire,
-      M3Component.SplitButton.wire,
-      M3Component.FloatingActionButton.wire,
-      M3Component.FabMenuItem.wire,
-      M3Component.AssistChip.wire,
-      M3Component.FilterChip.wire,
-      M3Component.InputChip.wire,
-      M3Component.SuggestionChip.wire,
-      M3Component.MenuItem.wire,
-    ) + NavigationNodes.itemTypes
-  override val horizontalScrollers: Set<String> =
-    setOf(M3Component.Carousel.wire, M3Component.Tabs.wire)
-  override val modalNames: Set<String> =
-    setOf(
-      M3Component.BottomSheet.wire,
-      M3Component.Dialog.wire,
-      M3Component.SideSheet.wire,
-      M3Component.SearchView.wire,
-      M3Component.DatePicker.wire,
-      M3Component.TimePicker.wire,
-    )
-  override val overlayNames: Set<String> =
-    modalNames + setOf(M3Component.Menu.wire, M3Component.Tooltip.wire, M3Component.Snackbar.wire)
-  override val fabNames: Set<String> =
-    setOf(M3Component.FloatingActionButton.wire, M3Component.FabMenu.wire)
-  override val roundEdgeNames: Set<String> = emptySet()
+  override val catalog: SurfaceCatalog = ComponentCatalog.phone
   override val defaultBrightness: Brightness = Brightness.Light
   override val allowedBrightnesses: Set<Brightness> = setOf(Brightness.Light, Brightness.Dark)
   override val defaultTargets: List<ViewTarget> =
@@ -220,55 +176,7 @@ object WearSurface : SurfaceSpec {
     }
   override val minTouchTargetDp = 48f
   override val platformFontFamilies: Set<String> = setOf("Roboto Flex")
-  override val navigationNames: List<String> = emptyList()
-  override val navigationItemNames: Set<String> = emptySet()
-  override val actionTypes: Set<String> =
-    setOf(
-      WearComponent.Button.wire,
-      WearComponent.CompactButton.wire,
-      WearComponent.IconButton.wire,
-      WearComponent.TextButton.wire,
-      WearComponent.EdgeButton.wire,
-      WearComponent.IconToggleButton.wire,
-      WearComponent.TextToggleButton.wire,
-      WearComponent.SwitchButton.wire,
-      WearComponent.CheckboxButton.wire,
-      WearComponent.RadioButton.wire,
-    )
-  override val interactiveTypes: Set<String> =
-    actionTypes +
-      setOf(
-        WearComponent.Card.wire,
-        WearComponent.TitleCard.wire,
-        WearComponent.AppCard.wire,
-        WearComponent.Slider.wire,
-        WearComponent.Stepper.wire,
-      )
-  override val labelTypes: Set<String> =
-    setOf(
-      WearComponent.Button.wire,
-      WearComponent.CompactButton.wire,
-      WearComponent.TextButton.wire,
-      WearComponent.EdgeButton.wire,
-      WearComponent.TextToggleButton.wire,
-      WearComponent.SwitchButton.wire,
-      WearComponent.CheckboxButton.wire,
-      WearComponent.RadioButton.wire,
-    )
-  override val horizontalScrollers: Set<String> = emptySet()
-  override val modalNames: Set<String> =
-    setOf(WearComponent.AlertDialog.wire, WearComponent.ConfirmationDialog.wire)
-  override val overlayNames: Set<String> = modalNames
-  override val fabNames: Set<String> = emptySet()
-  override val roundEdgeNames: Set<String> =
-    setOf(
-      WearComponent.EdgeButton.wire,
-      "TimeText",
-      WearComponent.CircularProgressIndicator.wire,
-      WearComponent.SegmentedCircularProgressIndicator.wire,
-      WearComponent.AlertDialog.wire,
-      WearComponent.ConfirmationDialog.wire,
-    )
+  override val catalog: SurfaceCatalog = ComponentCatalog.wear
   override val defaultBrightness: Brightness = Brightness.Dark
   override val allowedBrightnesses: Set<Brightness> = setOf(Brightness.Dark)
   override val defaultTargets: List<ViewTarget> =

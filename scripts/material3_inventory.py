@@ -32,11 +32,15 @@ class MissingArtifact(Exception):
     pass
 
 
-def material3_version(toml_text):
-    match = re.search(r'^androidxMaterial3\s*=\s*"([^"]+)"', toml_text, re.M)
+def read_toml_version(toml_text, key):
+    match = re.search(rf'^{re.escape(key)}\s*=\s*"([^"]+)"', toml_text, re.M)
     if not match:
-        raise MissingArtifact(f"No androidxMaterial3 version in {LIBS_TOML}")
+        raise MissingArtifact(f"No {key} version in {LIBS_TOML}")
     return match.group(1)
+
+
+def material3_version(toml_text):
+    return read_toml_version(toml_text, "androidxMaterial3")
 
 
 def version_key(version):

@@ -66,4 +66,50 @@ class ComponentIdsTest {
     assertNull(M3Component.fromWire("TabRow"))
     assertFailsWith<IllegalStateException> { WearComponent.of("Carousel") }
   }
+
+  @Test
+  fun `component catalog matches phone and wear enums and enforces validation`() {
+    assertEquals(
+      M3Component.entries.map { it.wire }.toSet() +
+        setOf(
+          NavigationNodes.BAR,
+          NavigationNodes.BAR_ITEM,
+          NavigationNodes.RAIL,
+          NavigationNodes.RAIL_ITEM,
+        ),
+      ComponentCatalog.phone.wireNames,
+    )
+    assertEquals(
+      WearComponent.entries.map { it.wire }.toSet() + setOf("TimeText", "DatePicker", "TimePicker"),
+      ComponentCatalog.wear.wireNames,
+    )
+    assertEquals(
+      listOf(
+        NavigationNodes.BAR,
+        NavigationNodes.RAIL,
+        M3Component.FloatingToolbar.wire,
+        M3Component.DockedToolbar.wire,
+      ),
+      PhoneSurface.navigationNames,
+    )
+    assertTrue(
+      ComponentCatalog.phone.chromeCallNames.containsAll(
+        ComponentCatalog.phone.crossLayerCallNames,
+      ),
+    )
+    assertTrue(
+      ComponentCatalog.wear.chromeCallNames.containsAll(ComponentCatalog.wear.crossLayerCallNames),
+    )
+
+    assertFailsWith<IllegalArgumentException> {
+      ComponentCatalog.parse(
+        """{"phone":{"components":[{"wire":"Card"},{"wire":"Card"}]},"wear":{"components":[]}}""",
+      )
+    }
+    assertFailsWith<IllegalArgumentException> {
+      ComponentCatalog.parse(
+        """{"phone":{"components":[{"wire":"Card","calls":[{"name":"Card"}]},{"wire":"Button","calls":[{"name":"Card"}]}]},"wear":{"components":[]}}""",
+      )
+    }
+  }
 }

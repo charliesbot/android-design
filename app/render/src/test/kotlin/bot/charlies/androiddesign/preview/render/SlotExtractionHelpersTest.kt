@@ -8,7 +8,9 @@ import bot.charlies.androiddesign.preview.model.M3Component
 import bot.charlies.androiddesign.preview.model.WearComponent
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
 
 class SlotExtractionHelpersTest {
   @Test
@@ -55,5 +57,10 @@ class SlotExtractionHelpersTest {
     assertEquals(WearComponent.Screen.wire, CallNameMapper.map("ScreenScaffold", BoardSurface.Wear))
     assertEquals(WearComponent.EdgeButton.wire, CallNameMapper.map("EdgeButton", BoardSurface.Wear))
     assertEquals("DatePicker", CallNameMapper.map("DatePicker", BoardSurface.Wear))
+    assertTrue(CallNameMapper.isKnown("FilledTonalButton", BoardSurface.Phone))
+    assertTrue(CallNameMapper.isKnown("ScreenScaffold", BoardSurface.Wear))
+    assertFalse(CallNameMapper.isKnown("UnknownWidget", BoardSurface.Phone))
+    assertFalse(CallNameMapper.isKnown(null, BoardSurface.Wear))
+    assertFalse(CallNameMapper.isKnown("  ", BoardSurface.Phone))
   }
 }

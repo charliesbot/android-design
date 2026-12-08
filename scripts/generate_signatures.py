@@ -10,9 +10,10 @@ import argparse
 import io
 import re
 import zipfile
+from dataclasses import dataclass
 from pathlib import Path
 
-from material3_inventory import find_aar
+from material3_inventory import find_aar, read_toml_version as _read_inventory_toml_version
 
 ROOT = Path(__file__).resolve().parent.parent
 APP_TOML = ROOT / "app/gradle/libs.versions.toml"
@@ -144,12 +145,75 @@ REQUIRED_M3_INVENTORY_SYMBOLS = (
 )
 
 
+@dataclass(frozen=True)
+class AarCheckSpec:
+    group: str
+    artifact: str
+    version_key: str
+    checks: tuple[tuple[str, bytes], ...]
+
+
+PHONE_AAR_SPECS: tuple[AarCheckSpec, ...] = (
+    AarCheckSpec(
+        group="androidx.compose.material3",
+        artifact="material3-adaptive-navigation-suite-android",
+        version_key="androidxMaterial3",
+        checks=(
+            (
+                "androidx/compose/material3/adaptive/navigationsuite/NavigationSuiteScaffoldKt.class",
+                b"NavigationSuiteScaffold",
+            ),
+            (
+                "androidx/compose/material3/adaptive/navigationsuite/NavigationSuiteScaffoldKt.class",
+                b"NavigationSuiteItem",
+            ),
+        ),
+    ),
+)
+
+WEAR_AAR_SPECS: tuple[AarCheckSpec, ...] = (
+    AarCheckSpec(
+        group="androidx.wear.compose",
+        artifact="compose-material3",
+        version_key="androidxWearCompose",
+        checks=(
+            ("androidx/wear/compose/material3/AppScaffoldKt.class", b"AppScaffold"),
+            ("androidx/wear/compose/material3/ScreenScaffoldKt.class", b"ScreenScaffold"),
+            ("androidx/wear/compose/material3/EdgeButtonKt.class", b"EdgeButton"),
+            ("androidx/wear/compose/material3/ButtonKt.class", b"FilledTonalButton"),
+            ("androidx/wear/compose/material3/CardKt.class", b"TitleCard"),
+            ("androidx/wear/compose/material3/SwitchButtonKt.class", b"SwitchButton"),
+            ("androidx/wear/compose/material3/AlertDialogKt.class", b"AlertDialog"),
+            ("androidx/wear/compose/material3/ConfirmationDialogKt.class", b"ConfirmationDialog"),
+            ("androidx/wear/compose/material3/TimeTextKt.class", b"TimeText"),
+            ("androidx/wear/compose/material3/ListHeaderKt.class", b"ListHeader"),
+            (
+                "androidx/wear/compose/material3/CircularProgressIndicatorKt.class",
+                b"CircularProgressIndicator",
+            ),
+            ("androidx/wear/compose/material3/CheckboxButtonKt.class", b"CheckboxButton"),
+        ),
+    ),
+    AarCheckSpec(
+        group="androidx.wear.compose",
+        artifact="compose-foundation",
+        version_key="androidxWearCompose",
+        checks=(
+            (
+                "androidx/wear/compose/foundation/lazy/TransformingLazyColumnKt.class",
+                b"TransformingLazyColumn",
+            ),
+        ),
+    ),
+)
+
+
 def read_toml_version(path: Path, key: str) -> str:
     text = path.read_text(encoding="utf-8")
-    match = re.search(rf'^{re.escape(key)}\s*=\s*"([^"]+)"', text, re.M)
-    if not match:
-        raise RuntimeError(f"Missing version key '{key}' in {path}")
-    return match.group(1)
+    try:
+        return _read_inventory_toml_version(text, key)
+    except Exception as exc:
+        raise RuntimeError(f"Missing version key '{key}' in {path}") from exc
 
 
 def load_inventory() -> set[str]:
@@ -199,67 +263,23 @@ def verify_kit_declarations() -> None:
         raise RuntimeError("Missing 'fun designPainter(' in DesignAssets.kt")
 
 
-def verify_wear_aars(
-    wear_version: str,
+def verify_aar_specs(
+    specs: tuple[AarCheckSpec, ...],
+    versions: dict[str, str],
     gradle_files: Path = GRADLE_FILES,
     require_cache: bool = True,
 ) -> None:
-    _, m3_aar = find_aar(
-        "androidx.wear.compose", "compose-material3", wear_version, gradle_files=gradle_files
-    )
-    _, fn_aar = find_aar(
-        "androidx.wear.compose", "compose-foundation", wear_version, gradle_files=gradle_files
-    )
-    if m3_aar is None or fn_aar is None:
-        if require_cache:
-            raise RuntimeError(
-                f"Missing androidx.wear.compose {wear_version} AARs in {gradle_files}; run `cd app && ./gradlew :host:exportBootstrap`"
-            )
-        return
-
-    m3_checks = (
-        ("androidx/wear/compose/material3/AppScaffoldKt.class", b"AppScaffold"),
-        ("androidx/wear/compose/material3/ScreenScaffoldKt.class", b"ScreenScaffold"),
-        ("androidx/wear/compose/material3/EdgeButtonKt.class", b"EdgeButton"),
-        ("androidx/wear/compose/material3/ButtonKt.class", b"FilledTonalButton"),
-        ("androidx/wear/compose/material3/CardKt.class", b"TitleCard"),
-        ("androidx/wear/compose/material3/SwitchButtonKt.class", b"SwitchButton"),
-        ("androidx/wear/compose/material3/AlertDialogKt.class", b"AlertDialog"),
-        ("androidx/wear/compose/material3/ConfirmationDialogKt.class", b"ConfirmationDialog"),
-        ("androidx/wear/compose/material3/TimeTextKt.class", b"TimeText"),
-        ("androidx/wear/compose/material3/ListHeaderKt.class", b"ListHeader"),
-        ("androidx/wear/compose/material3/CircularProgressIndicatorKt.class", b"CircularProgressIndicator"),
-        ("androidx/wear/compose/material3/CheckboxButtonKt.class", b"CheckboxButton"),
-    )
-    fn_checks = (
-        ("androidx/wear/compose/foundation/lazy/TransformingLazyColumnKt.class", b"TransformingLazyColumn"),
-    )
-    for aar_path, checks in ((m3_aar, m3_checks), (fn_aar, fn_checks)):
-        verify_aar_symbols(aar_path, checks)
-
-
-def verify_navigation_suite_aar(
-    m3_version: str,
-    gradle_files: Path = GRADLE_FILES,
-    require_cache: bool = True,
-) -> None:
-    """Checks the navigation suite artifact, versioned with Material 3, for the symbols the sheet names."""
-    _, aar_path = find_aar(
-        "androidx.compose.material3",
-        "material3-adaptive-navigation-suite-android",
-        m3_version,
-        gradle_files=gradle_files,
-    )
-    if aar_path is None:
-        if require_cache:
-            raise RuntimeError(
-                f"Missing material3-adaptive-navigation-suite {m3_version} AAR in {gradle_files}; run `cd app && ./gradlew :host:exportBootstrap`"
-            )
-        return
-    scaffold = "androidx/compose/material3/adaptive/navigationsuite/NavigationSuiteScaffoldKt.class"
-    verify_aar_symbols(
-        aar_path, ((scaffold, b"NavigationSuiteScaffold"), (scaffold, b"NavigationSuiteItem"))
-    )
+    """Checks each declarative AAR spec against cached Gradle artifacts."""
+    for spec in specs:
+        version = versions[spec.version_key]
+        _, aar_path = find_aar(spec.group, spec.artifact, version, gradle_files=gradle_files)
+        if aar_path is None:
+            if require_cache:
+                raise RuntimeError(
+                    f"Missing {spec.group}:{spec.artifact} {version} AAR in {gradle_files}; run `cd app && ./gradlew :host:exportBootstrap`"
+                )
+            continue
+        verify_aar_symbols(aar_path, spec.checks)
 
 
 def verify_aar_symbols(aar_path: Path, checks) -> None:
@@ -291,7 +311,11 @@ def render_markdown(require_aar_cache: bool = False) -> str:
     variants, fonts = extract_kit_enums()
 
     androidx_m3 = read_toml_version(APP_TOML, "androidxMaterial3")
-    verify_navigation_suite_aar(androidx_m3, require_cache=require_aar_cache)
+    verify_aar_specs(
+        PHONE_AAR_SPECS,
+        {"androidxMaterial3": androidx_m3},
+        require_cache=require_aar_cache,
+    )
 
     shape_samples = ", ".join(
         name.removeprefix("MaterialShapes.")
@@ -417,7 +441,11 @@ def render_markdown(require_aar_cache: bool = False) -> str:
 def render_wear_markdown(require_aar_cache: bool = False) -> str:
     verify_kit_declarations()
     wear_m3 = read_toml_version(APP_TOML, "androidxWearCompose")
-    verify_wear_aars(wear_m3, require_cache=require_aar_cache)
+    verify_aar_specs(
+        WEAR_AAR_SPECS,
+        {"androidxWearCompose": wear_m3},
+        require_cache=require_aar_cache,
+    )
 
     lines = [
         "# Wear OS Compose Signature Reference",
