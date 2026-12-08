@@ -4,7 +4,6 @@ import bot.charlies.androiddesign.preview.app.AppInfo
 import bot.charlies.androiddesign.preview.model.PreviewJson
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
-import java.io.OutputStream
 import java.net.BindException
 import java.net.InetAddress
 import java.net.InetSocketAddress
@@ -13,7 +12,6 @@ import java.nio.file.Path
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.Base64
-import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.TimeUnit
@@ -42,20 +40,13 @@ class PreviewHttpServer(
   private val sseHeartbeatIntervalMs: Long = DEFAULT_SSE_HEARTBEAT_MS,
   watchdogRecoveryGraceMs: Long = Watchdog.DEFAULT_RECOVERY_GRACE_MS,
 ) {
-  private class SseClient(
-    val repoId: String?,
-    val exchange: HttpExchange,
-    val out: OutputStream,
-    val thread: Thread,
-  )
-
   private val clientSecret: String = existingClientSecret ?: ServerPaths.randomToken()
   private val viewToken: String = existingViewToken ?: ServerPaths.randomToken()
   private val startedAt: Long = System.currentTimeMillis()
   private val lastActivityNanos = AtomicLong(clockNanos())
   private val closed = AtomicBoolean(false)
 
-  private val sseClients = CopyOnWriteArrayList<SseClient>()
+  private val sseHub = SseHub(sseHeartbeatIntervalMs)
   private val nonceRng = SecureRandom()
 
   @Volatile private var httpServer: HttpServer? = null
@@ -81,10 +72,10 @@ class PreviewHttpServer(
       onWatchdogHalt = onWatchdogHalt,
       enableFileWatcher = enableFileWatcher,
       boardUrlForRepoId = ::boardUrlForRepoId,
-      broadcastSse = ::broadcastSse,
-      hasBoardListeners = { repoId ->
-        sseClients.any { it.repoId == null || it.repoId == repoId }
+      broadcastSse = { targetRepoId, event, dataJson ->
+        sseHub.broadcast(targetRepoId, event, dataJson) { markActivity() }
       },
+      hasBoardListeners = sseHub::hasListeners,
       onRecycleRequested = {
         housekeepExecutor.schedule({ stop(triggerExit = true) }, 50, TimeUnit.MILLISECONDS)
       },
@@ -174,10 +165,10 @@ class PreviewHttpServer(
           if (
             !closed.get() &&
               coordinator.activeInFlightChecks == 0 &&
-              sseClients.isEmpty() &&
+              sseHub.isEmpty() &&
               idleElapsedMs() >= idleTimeoutMs
           ) {
-            broadcastSse(null, "stopped", """{"reason":"idle_timeout"}""")
+            sseHub.broadcast(null, "stopped", """{"reason":"idle_timeout"}""")
             stop(triggerExit = true)
           }
         },
@@ -217,15 +208,7 @@ class PreviewHttpServer(
   fun stop(triggerExit: Boolean = false) {
     if (!closed.compareAndSet(false, true)) return
     coordinator.stop()
-    for (client in sseClients) {
-      try {
-        client.exchange.close()
-      } catch (_: Exception) {
-        // Ignore close errors.
-      }
-      client.thread.interrupt()
-    }
-    sseClients.clear()
+    sseHub.closeAll()
     try {
       httpServer?.stop(0)
     } catch (_: Exception) {
@@ -271,13 +254,7 @@ class PreviewHttpServer(
         if (!requireClientSecret(exchange)) return
         val req = readJsonBody(exchange, CheckRequest.serializer()) ?: return
         try {
-          when (val outcome = coordinator.check(req)) {
-            is CheckOutcome.Reply -> {
-              sendSerialized(exchange, outcome.status, CheckResponse.serializer(), outcome.response)
-              outcome.afterSend()
-            }
-            is CheckOutcome.HttpError -> sendJson(exchange, outcome.status, outcome.error)
-          }
+          sendOutcome(exchange, CheckResponse.serializer(), coordinator.check(req))
         } finally {
           markActivity()
         }
@@ -298,12 +275,11 @@ class PreviewHttpServer(
       }
       path == "/api/selection" && method == "GET" -> {
         if (!requireClientSecret(exchange)) return
-        when (val outcome = coordinator.getSelection(query["path"])) {
-          is SelectionOutcome.Missing ->
-            sendSerialized(exchange, 404, SelectionResponse.serializer(), outcome.response)
-          is SelectionOutcome.Found ->
-            sendSerialized(exchange, 200, SelectionResponse.serializer(), outcome.response)
-        }
+        sendOutcome(
+          exchange,
+          SelectionResponse.serializer(),
+          coordinator.getSelection(query["path"]),
+        )
       }
       path == "/api/live" && method == "POST" -> {
         if (!requireClientSecret(exchange)) return
@@ -420,69 +396,14 @@ class PreviewHttpServer(
 
   private fun handleSse(exchange: HttpExchange, query: Map<String, String>) {
     val requestedRepoId = query["repo"]?.takeIf { it.isNotBlank() }
-    exchange.responseHeaders.set("Content-Type", "text/event-stream; charset=utf-8")
-    exchange.responseHeaders.set("Cache-Control", "no-store")
-    exchange.responseHeaders.set("Connection", "keep-alive")
-    exchange.responseHeaders.set("X-Content-Type-Options", "nosniff")
-    exchange.sendResponseHeaders(200, 0L)
-    val out = exchange.responseBody
-    val client = SseClient(requestedRepoId, exchange, out, Thread.currentThread())
-    try {
-      out.write(": connected\n\n".toByteArray(Charsets.UTF_8))
-      coordinator.getBoardPayload(requestedRepoId)?.let { payload ->
-        val json = PreviewJson.compact.encodeToString(BoardPayload.serializer(), payload)
-        out.write("event: board\ndata: $json\n\n".toByteArray(Charsets.UTF_8))
-      }
-      out.flush()
-      sseClients.add(client)
-      markActivity()
-      coordinator.refreshOnSseSubscribe(requestedRepoId)
-      while (!closed.get() && client in sseClients) {
-        try {
-          Thread.sleep(sseHeartbeatIntervalMs)
-          synchronized(out) {
-            out.write(": heartbeat\n\n".toByteArray(Charsets.UTF_8))
-            out.flush()
-          }
-        } catch (_: InterruptedException) {
-          break
-        } catch (_: Exception) {
-          break
-        }
-      }
-    } finally {
-      sseClients.remove(client)
-      markActivity()
-      try {
-        exchange.close()
-      } catch (_: Exception) {
-        // Ignore.
-      }
-    }
-  }
-
-  private fun broadcastSse(targetRepoId: String?, event: String, dataJson: String) {
-    if (sseClients.isEmpty()) return
-    val frame = "event: $event\ndata: $dataJson\n\n".toByteArray(Charsets.UTF_8)
-    for (client in sseClients) {
-      if (targetRepoId != null && client.repoId != null && client.repoId != targetRepoId) {
-        continue
-      }
-      try {
-        synchronized(client.out) {
-          client.out.write(frame)
-          client.out.flush()
-        }
-      } catch (_: Exception) {
-        if (sseClients.remove(client)) {
-          runCatching { client.exchange.close() }
-          client.thread.interrupt()
-          if (sseClients.isEmpty()) {
-            markActivity()
-          }
-        }
-      }
-    }
+    sseHub.serve(
+      exchange = exchange,
+      repoId = requestedRepoId,
+      initialPayload = coordinator.getBoardPayload(requestedRepoId),
+      isClosed = closed::get,
+      onSubscribed = { coordinator.refreshOnSseSubscribe(requestedRepoId) },
+      onActivity = ::markActivity,
+    )
   }
 
   private fun requireClientSecret(exchange: HttpExchange): Boolean {
