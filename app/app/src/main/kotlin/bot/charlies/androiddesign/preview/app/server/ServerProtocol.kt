@@ -295,7 +295,9 @@ data class BoardRenderResponse(
   val endPngBase64: String? = null,
   val imageMime: String? = null,
   val failures: List<String> = emptyList(),
-)
+) {
+  fun address(): TargetAddress = TargetAddress(direction, screen, overlay, view, brightness)
+}
 
 typealias BoardViewRef = TargetAddress
 

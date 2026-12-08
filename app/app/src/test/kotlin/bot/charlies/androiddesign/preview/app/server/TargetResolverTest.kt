@@ -211,4 +211,35 @@ class TargetResolverTest {
       )
     assertEquals("invalid_brightness", wearSingleLight.code)
   }
+
+  @Test
+  fun `shared resolveMetaTargets and sanitizeSegment handle single, multi, and filtered targets`() {
+    val single =
+      listOf(DirectionMeta("Main Flow!", "phone", "home", listOf("home", "detail"), emptyList()))
+    assertEquals(
+      listOf("home", "detail"),
+      resolveMetaTargets(single, screenFilter = null).map { it.prefix },
+    )
+    val multi =
+      listOf(
+        DirectionMeta("Main Flow!", "phone", "home", listOf("home"), emptyList()),
+        DirectionMeta("   ", "phone", "home", listOf("home"), emptyList()),
+      )
+    assertEquals("Main_Flow_", sanitizeSegment("Main Flow!"))
+    assertEquals("direction", sanitizeSegment("   "))
+    assertEquals(
+      listOf("Main_Flow___home", "direction__home"),
+      resolveMetaTargets(multi, screenFilter = null).map { it.prefix },
+    )
+    assertEquals(
+      listOf("Main_Flow___home"),
+      resolveMetaTargets(multi, screenFilter = listOf("Main Flow!/home")).map { it.prefix },
+    )
+    assertEquals(
+      listOf("Main_Flow___home"),
+      resolveMetaTargets(multi, screenFilter = null, directionFilter = setOf("Main Flow!")).map {
+        it.prefix
+      },
+    )
+  }
 }

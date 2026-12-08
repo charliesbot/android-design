@@ -1,42 +1,20 @@
 package bot.charlies.androiddesign.preview.app.server
 
 import bot.charlies.androiddesign.preview.app.AppInfo
-import bot.charlies.androiddesign.preview.app.cli.ReportTheme
 import bot.charlies.androiddesign.preview.app.client.ClientExitCode
 import bot.charlies.androiddesign.preview.model.BoardSurface
 import bot.charlies.androiddesign.preview.model.Brightness
 import bot.charlies.androiddesign.preview.model.LayoutNode
 import bot.charlies.androiddesign.preview.model.LayoutTree
 import bot.charlies.androiddesign.preview.model.PaletteVariant
-import bot.charlies.androiddesign.preview.model.PreviewJson
 import bot.charlies.androiddesign.preview.model.TargetAddress
 import bot.charlies.androiddesign.preview.model.ValidationError
 import java.nio.file.Files
 import java.nio.file.Path
-import java.util.Base64
 import java.util.concurrent.CompletableFuture
-import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ExecutionException
-import java.util.concurrent.Executors
-import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
-import java.util.concurrent.atomic.AtomicReference
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-
-/** Per-repository session state tracked across check, board, selection, and file-watch events. */
-internal class RepoState(
-  val repoId: String,
-  val repoRoot: Path,
-) {
-  @Volatile var activeSourcePath: Path? = null
-  @Volatile var activeDesignPath: Path? = null
-  @Volatile var currentFocus: TargetAddress? = null
-  @Volatile var latestBoardPayload: BoardPayload? = null
-  val lastBoardQueuedHash = ConcurrentHashMap<String, String>()
-  val boardPayloadLock = Any()
-}
 
 /**
  * Typed outcomes returned by [PreviewSessionCoordinator] without coupling domain orchestration to
@@ -55,29 +33,10 @@ internal sealed interface CoordinatorOutcome<out T> {
   ) : CoordinatorOutcome<Nothing>
 }
 
-internal sealed interface CheckOutcome {
-  data class Reply(
-    val status: Int,
-    val response: CheckResponse,
-    val afterSend: () -> Unit = {},
-  ) : CheckOutcome
-
-  data class HttpError(
-    val status: Int,
-    val error: ErrorEnvelope,
-  ) : CheckOutcome
-}
-
-internal sealed interface SelectionOutcome {
-  data class Found(val response: SelectionResponse) : SelectionOutcome
-
-  data class Missing(val response: SelectionResponse) : SelectionOutcome
-}
-
 /**
- * Owns all preview session state and orchestration: multi-repo registry, check execution, report
- * rendering, tree inspection, interactive board rendering/focus/selection, file watching, live
- * device update coalescing, timeout recording, and recycle scheduling.
+ * Owns request orchestration across the priority render queue, watchdog, [BoardSessionStore],
+ * [LiveUpdateScheduler], and [TimeoutLedger]: `check`, `renderReport`, `tree`, interactive board
+ * focus/render/selection, file watching, and recycle scheduling.
  */
 internal class PreviewSessionCoordinator(
   repoRoot: Path,
@@ -87,20 +46,34 @@ internal class PreviewSessionCoordinator(
   coldBudgetMs: Long = Watchdog.COLD_BUDGET_MS,
   private val warmBudgetMs: Long = Watchdog.WARM_BUDGET_MS,
   worker: RenderWorker,
-  private val liveSessionHost: LiveSessionHost = NoOpLiveSessionHost,
+  liveSessionHost: LiveSessionHost = NoOpLiveSessionHost,
   private val onWatchdogHalt: () -> Unit = { Runtime.getRuntime().halt(1) },
   private val enableFileWatcher: Boolean = true,
-  private val boardUrlForRepoId: (String?) -> String = { "" },
-  private val broadcastSse: (targetRepoId: String?, event: String, dataJson: String) -> Unit =
-    { _, _, _ ->
-    },
-  private val hasBoardListeners: (repoId: String) -> Boolean = { false },
+  boardUrlForRepoId: (String?) -> String = { "" },
+  broadcastSse: (targetRepoId: String?, event: String, dataJson: String) -> Unit = { _, _, _ -> },
+  hasBoardListeners: (repoId: String) -> Boolean = { false },
   private val onRecycleRequested: () -> Unit = {},
   watchdogRecoveryGraceMs: Long = Watchdog.DEFAULT_RECOVERY_GRACE_MS,
   clockNanos: () -> Long = System::nanoTime,
 ) {
-  val defaultRepoRoot: Path = repoRoot.toAbsolutePath().normalize()
-  val defaultRepoId: String = ServerPaths.repoHash(defaultRepoRoot)
+  private val boardStore: BoardSessionStore =
+    BoardSessionStore(
+      repoRoot = repoRoot,
+      cacheRoot = cacheRoot,
+      boardUrlForRepoId = boardUrlForRepoId,
+      broadcastSse = broadcastSse,
+      hasBoardListeners = hasBoardListeners,
+      onRestoredSource = { rid, src, design ->
+        if (enableFileWatcher) fileWatcher.watchForRepo(rid, src, design)
+      },
+    )
+
+  val defaultRepoRoot: Path
+    get() = boardStore.defaultRepoRoot
+
+  val defaultRepoId: String
+    get() = boardStore.defaultRepoId
+
   val rendersRoot: Path = ServerPaths.rendersDir(defaultRepoRoot, cacheRoot)
   val selectionStore = SelectionStore()
 
@@ -108,9 +81,9 @@ internal class PreviewSessionCoordinator(
   private val recycleScheduled = AtomicBoolean(false)
   private val replacementSignal = CompletableFuture<String>()
   private val inFlightChecks = AtomicInteger(0)
-  private val repos = ConcurrentHashMap<String, RepoState>()
-  private val lastTimedOutJob = AtomicReference<Watchdog.ActiveJob?>(null)
-  @Volatile private var lastActiveRepoId: String = defaultRepoId
+  private val timeoutLedger = TimeoutLedger(recordPath, defaultRepoRoot)
+  private val liveUpdates =
+    LiveUpdateScheduler(liveSessionHost) { !closed.get() && !replacementSignal.isDone }
 
   val wasReplaced: Boolean
     get() = replacementSignal.isDone
@@ -128,7 +101,7 @@ internal class PreviewSessionCoordinator(
       clockNanos = clockNanos,
       onTimeout = { job -> handleWatchdogTimeout(job) },
       onHalt = {
-        lastTimedOutJob.get()?.let { handleWatchdogHalt(it) }
+        timeoutLedger.recordWatchdogHalt()?.let { handleWatchdogHalt(it) }
         runCatching { executor.close() }
         onWatchdogHalt()
       },
@@ -145,22 +118,13 @@ internal class PreviewSessionCoordinator(
       },
     )
 
-  private val fileWatcher = FileWatcher { src, design ->
-    val repoState = resolveRepoForSource(src)
-    if (hasBoardListeners(repoState.repoId)) {
+  private val fileWatcher: FileWatcher = FileWatcher { src, design ->
+    val repoState = boardStore.resolveRepoForSource(src)
+    if (boardStore.hasListeners(repoState.repoId)) {
       handleFileChanged(repoState, src, design)
     } else {
       handleSpeculativePrecompile(repoState, src, design)
     }
-  }
-
-  private val liveUpdateExecutor = Executors.newSingleThreadExecutor { r ->
-    Thread(r, "android-design-live-update").apply { isDaemon = true }
-  }
-  private val pendingLiveUpdate = AtomicReference<Pair<CompileEntry, LivePreviewUpdate>?>(null)
-
-  init {
-    repos[defaultRepoId] = RepoState(defaultRepoId, defaultRepoRoot)
   }
 
   fun start() {
@@ -174,9 +138,7 @@ internal class PreviewSessionCoordinator(
     watchdog.stop()
     renderQueue.stop()
     runCatching { executor.close() }
-    runCatching { liveSessionHost.close() }
-    pendingLiveUpdate.set(null)
-    liveUpdateExecutor.shutdownNow()
+    liveUpdates.close()
   }
 
   fun markReplaced(repVersion: String) {
@@ -195,10 +157,7 @@ internal class PreviewSessionCoordinator(
     }
   }
 
-  fun boardUrl(repoRootForUrl: Path? = null): String {
-    val rid = repoRootForUrl?.let { ServerPaths.repoHash(it.toAbsolutePath().normalize()) }
-    return boardUrlForRepoId(rid)
-  }
+  fun boardUrl(repoRootForUrl: Path? = null): String = boardStore.boardUrl(repoRootForUrl)
 
   fun status(
     requestedRepoId: String?,
@@ -206,44 +165,27 @@ internal class PreviewSessionCoordinator(
     startedAt: Long,
     runtimeIdentity: RuntimeIdentity?,
   ): StatusResponse {
-    val reqRepo =
-      if (requestedRepoId != null) {
-        repos[requestedRepoId]
-      } else {
-        repos[lastActiveRepoId] ?: repos[defaultRepoId]
-      }
-    val url =
-      when {
-        reqRepo != null -> boardUrlForRepoId(reqRepo.repoId)
-        requestedRepoId != null -> boardUrlForRepoId(requestedRepoId)
-        else -> boardUrlForRepoId(null)
-      }
-    val reportedRepoRoot =
-      when {
-        reqRepo != null -> reqRepo.repoRoot.toString()
-        requestedRepoId != null -> ""
-        else -> defaultRepoRoot.toString()
-      }
+    val info = boardStore.statusRepoInfo(requestedRepoId)
     return StatusResponse(
       pid = ProcessHandle.current().pid(),
       port = boundPort,
       jarVersion = AppInfo.VERSION,
       startedAt = startedAt,
       compileCount = renderQueue.compileCount,
-      repoRoot = reportedRepoRoot,
-      boardUrl = url,
-      activeFile = reqRepo?.activeSourcePath?.toString(),
+      repoRoot = info.reportedRepoRoot,
+      boardUrl = info.boardUrl,
+      activeFile = info.repo?.activeSourcePath?.toString(),
       backend = executor.name,
       runtimeHash = runtimeIdentity?.runtimeHash,
-      deviceSerial = liveSessionHost.deviceSerial,
-      adbForwardPort = liveSessionHost.adbForwardPort,
-      activeRepos = repos.values.map { it.repoRoot.toString() }.sorted(),
+      deviceSerial = liveUpdates.deviceSerial,
+      adbForwardPort = liveUpdates.adbForwardPort,
+      activeRepos = boardStore.activeRepoRoots(),
       engineWarm = executor.isEngineWarm,
       compileWarm = !executor.isCompileCold,
     )
   }
 
-  fun check(req: CheckRequest): CheckOutcome {
+  fun check(req: CheckRequest): CoordinatorOutcome<CheckResponse> {
     inFlightChecks.incrementAndGet()
     try {
       return runCheck(req)
@@ -252,17 +194,17 @@ internal class PreviewSessionCoordinator(
     }
   }
 
-  private fun runCheck(req: CheckRequest): CheckOutcome {
+  private fun runCheck(req: CheckRequest): CoordinatorOutcome<CheckResponse> {
     val sourcePath = Path.of(req.path).toAbsolutePath().normalize()
     val reqRepoRoot =
       req.repoRoot?.takeIf { it.isNotBlank() }?.let(Path::of)
         ?: ServerPaths.resolveRepoRoot(sourcePath)
-    val state = getOrCreateRepo(reqRepoRoot)
+    val state = boardStore.getOrCreateRepo(reqRepoRoot)
     val repoBoardUrl = boardUrl(state.repoRoot)
-    lastActiveRepoId = state.repoId
+    boardStore.markActive(state)
 
     if (!Files.isRegularFile(sourcePath)) {
-      return CheckOutcome.HttpError(
+      return CoordinatorOutcome.Failure(
         404,
         ErrorEnvelope(error = "no_such_file", message = "No such file: $sourcePath"),
       )
@@ -270,7 +212,7 @@ internal class PreviewSessionCoordinator(
     val scope = req.scope()
     val scoped = scope.isScoped
     if (!sourcePath.fileName.toString().endsWith(".explore.kt")) {
-      return CheckOutcome.Reply(
+      return CoordinatorOutcome.Success(
         200,
         CheckResponse(
           ok = false,
@@ -291,27 +233,19 @@ internal class PreviewSessionCoordinator(
     val snapshot = ContentHasher.snapshot(sourcePath, explicitDesign)
     val scopeKey = scope.key
 
-    val rec = ServerPaths.readRecord(recordPath)
-    if (rec != null && rec.hasTimeout(snapshot.contentHash, scope)) {
-      return CheckOutcome.Reply(
-        200,
-        CheckResponse(
-          ok = false,
-          valid = false,
-          pass = false,
-          scoped = scoped,
-          contentHash = snapshot.contentHash,
-          sourcePath = sourcePath.toString(),
-          designPath = snapshot.designPath?.toString(),
-          boardUrl = repoBoardUrl,
-          error = "timeout",
-          tell =
-            "Previous attempt for this exact file timed out ($scopeKey). Edit and save the file to clear the timeout.",
-        ),
+    if (timeoutLedger.hasTimeout(snapshot.contentHash, scope)) {
+      return timeoutCheckOutcome(
+        scoped = scoped,
+        contentHash = snapshot.contentHash,
+        sourcePath = sourcePath,
+        designPath = snapshot.designPath,
+        boardUrl = repoBoardUrl,
+        tell =
+          "Previous attempt for this exact file timed out ($scopeKey). Edit and save the file to clear the timeout.",
       )
     }
 
-    clearTimeoutsIfHashChanged(state.repoRoot, snapshot.contentHash)
+    timeoutLedger.clearIfHashChanged(state.repoRoot, snapshot.contentHash)
     val previousHash = renderQueue.latestCompiled(state.repoRoot, sourcePath)?.contentHash
     if (previousHash != null && previousHash != snapshot.contentHash) {
       renderQueue.cancelStaleJobs(state.repoRoot, sourcePath, snapshot.contentHash)
@@ -327,7 +261,7 @@ internal class PreviewSessionCoordinator(
       } catch (e: ServerReplacedException) {
         return replacedCheckOutcome(scoped, sourcePath, e.replacedByVersion)
       } catch (e: SandboxWatchdogException) {
-        recordTimeoutEntry(
+        timeoutLedger.record(
           contentHash = snapshot.contentHash,
           scope = "compile",
           budgetMs = warmBudgetMs,
@@ -343,7 +277,7 @@ internal class PreviewSessionCoordinator(
         )
       } catch (e: Exception) {
         val cause = e.cause ?: e
-        return CheckOutcome.HttpError(
+        return CoordinatorOutcome.Failure(
           500,
           ErrorEnvelope(error = "compile_error", message = cause.message ?: "Compilation failed"),
         )
@@ -353,16 +287,16 @@ internal class PreviewSessionCoordinator(
     val boardMeta = compileEntry.boardMeta
     if (boardMeta == null || loaded.errors.isNotEmpty()) {
       val pendingSel = selectionStore.consumePending(sourcePath)
-      val boardPayload = buildBoardPayload(state.repoId, compileEntry, emptyList(), emptyList())
-      synchronized(state.boardPayloadLock) { updateAndPersistBoardPayload(state, boardPayload) }
-      broadcastSse(
-        state.repoId,
-        "board",
-        PreviewJson.compact.encodeToString(BoardPayload.serializer(), boardPayload),
+      boardStore.publishBoard(
+        state = state,
+        entry = compileEntry,
+        artifacts = emptyList(),
+        staleViews = emptyList(),
+        compileCount = renderQueue.compileCount,
       )
-      return CheckOutcome.Reply(
+      return CoordinatorOutcome.Success(
         status = 200,
-        response =
+        payload =
           CheckResponse(
             ok = false,
             valid = false,
@@ -398,7 +332,7 @@ internal class PreviewSessionCoordinator(
       ) {
         is TargetResolution.Ok -> resolved.value
         is TargetResolution.Error ->
-          return CheckOutcome.HttpError(
+          return CoordinatorOutcome.Failure(
             400,
             ErrorEnvelope(error = resolved.code, message = resolved.message),
           )
@@ -431,7 +365,7 @@ internal class PreviewSessionCoordinator(
       } catch (e: ServerReplacedException) {
         return replacedCheckOutcome(scoped, sourcePath, e.replacedByVersion)
       } catch (e: SandboxWatchdogException) {
-        recordTimeoutEntry(
+        timeoutLedger.record(
           contentHash = snapshot.contentHash,
           scope = scopeKey,
           budgetMs = warmBudgetMs,
@@ -467,22 +401,21 @@ internal class PreviewSessionCoordinator(
     }
 
     val fileKey = sourcePath.toString()
-    val listenersPresent = hasBoardListeners(state.repoId)
+    val listenersPresent = boardStore.hasListeners(state.repoId)
     val needBackgroundBoard =
       scoped && listenersPresent && state.lastBoardQueuedHash[fileKey] != snapshot.contentHash
     if (!scoped) {
       state.lastBoardQueuedHash[fileKey] = snapshot.contentHash
     }
-    val boardPayload =
-      buildBoardPayload(state.repoId, compileEntry, artifacts, emptyList(), overallPass = allPass)
-    synchronized(state.boardPayloadLock) { updateAndPersistBoardPayload(state, boardPayload) }
-    if (!needBackgroundBoard && listenersPresent) {
-      broadcastSse(
-        state.repoId,
-        "board",
-        PreviewJson.compact.encodeToString(BoardPayload.serializer(), boardPayload),
-      )
-    }
+    boardStore.publishBoard(
+      state = state,
+      entry = compileEntry,
+      artifacts = artifacts,
+      staleViews = emptyList(),
+      compileCount = renderQueue.compileCount,
+      overallPass = allPass,
+      broadcast = !needBackgroundBoard && listenersPresent,
+    )
 
     val pendingSelection = selectionStore.consumePending(sourcePath)
     val response =
@@ -507,11 +440,11 @@ internal class PreviewSessionCoordinator(
         selection = pendingSelection,
       )
 
-    return CheckOutcome.Reply(
+    return CoordinatorOutcome.Success(
       status = 200,
-      response = response,
+      payload = response,
       afterSend = {
-        scheduleLiveUpdate(
+        liveUpdates.scheduleAsync(
           entry = compileEntry,
           update =
             LivePreviewUpdate(
@@ -521,18 +454,11 @@ internal class PreviewSessionCoordinator(
             ),
         )
         if (needBackgroundBoard) {
-          broadcastSse(
-            state.repoId,
-            "stale",
-            PreviewJson.compact.encodeToString(
-              StaleEventPayload.serializer(),
-              StaleEventPayload(
-                repoId = state.repoId,
-                contentHash = snapshot.contentHash,
-                sourcePath = fileKey,
-                views = buildStaleViewRefs(compileEntry),
-              ),
-            ),
+          boardStore.broadcastStale(
+            repoId = state.repoId,
+            contentHash = snapshot.contentHash,
+            sourcePath = fileKey,
+            views = boardStore.buildStaleViewRefs(compileEntry),
           )
           enqueueBoardRenders(state, compileEntry, overallPass = allPass)
         } else {
@@ -549,8 +475,8 @@ internal class PreviewSessionCoordinator(
     designPath: Path?,
     boardUrl: String,
     tell: String,
-  ): CheckOutcome.Reply =
-    CheckOutcome.Reply(
+  ): CoordinatorOutcome.Success<CheckResponse> =
+    CoordinatorOutcome.Success(
       200,
       CheckResponse(
         ok = false,
@@ -570,8 +496,8 @@ internal class PreviewSessionCoordinator(
     scoped: Boolean,
     sourcePath: Path,
     replacedByVersion: String,
-  ): CheckOutcome.Reply =
-    CheckOutcome.Reply(
+  ): CoordinatorOutcome.Success<CheckResponse> =
+    CoordinatorOutcome.Success(
       409,
       CheckResponse(
         ok = false,
@@ -593,8 +519,8 @@ internal class PreviewSessionCoordinator(
       val reqRepoRoot =
         req.repoRoot?.takeIf { it.isNotBlank() }?.let(Path::of)
           ?: ServerPaths.resolveRepoRoot(sourcePath)
-      val state = getOrCreateRepo(reqRepoRoot)
-      lastActiveRepoId = state.repoId
+      val state = boardStore.getOrCreateRepo(reqRepoRoot)
+      boardStore.markActive(state)
 
       if (!Files.isRegularFile(sourcePath)) {
         return CoordinatorOutcome.Failure(
@@ -667,7 +593,7 @@ internal class PreviewSessionCoordinator(
     val reqRepoRoot =
       req.repoRoot?.takeIf { it.isNotBlank() }?.let(Path::of)
         ?: ServerPaths.resolveRepoRoot(sourcePath)
-    val state = getOrCreateRepo(reqRepoRoot)
+    val state = boardStore.getOrCreateRepo(reqRepoRoot)
     if (!Files.isRegularFile(sourcePath)) {
       return CoordinatorOutcome.Failure(
         404,
@@ -757,11 +683,12 @@ internal class PreviewSessionCoordinator(
     )
   }
 
-  fun getSelection(requestedPath: String?): SelectionOutcome {
-    val activeRepo = repos[lastActiveRepoId] ?: repos[defaultRepoId]
+  fun getSelection(requestedPath: String?): CoordinatorOutcome<SelectionResponse> {
+    val activeRepo = boardStore.repoFor(null)
     val rawPath = requestedPath ?: activeRepo?.activeSourcePath?.toString()
     if (rawPath.isNullOrBlank()) {
-      return SelectionOutcome.Missing(
+      return CoordinatorOutcome.Success(
+        404,
         SelectionResponse(
           ok = false,
           error = "no_selection",
@@ -771,7 +698,8 @@ internal class PreviewSessionCoordinator(
     }
     val sel = selectionStore.current(Path.of(rawPath))
     if (sel == null) {
-      return SelectionOutcome.Missing(
+      return CoordinatorOutcome.Success(
+        404,
         SelectionResponse(
           ok = false,
           error = "no_selection",
@@ -779,7 +707,7 @@ internal class PreviewSessionCoordinator(
         ),
       )
     }
-    return SelectionOutcome.Found(SelectionResponse(ok = true, selection = sel))
+    return CoordinatorOutcome.Success(200, SelectionResponse(ok = true, selection = sel))
   }
 
   fun recordBoardSelection(
@@ -788,9 +716,7 @@ internal class PreviewSessionCoordinator(
   ): CoordinatorOutcome<SelectionResponse> {
     val requestedRepo =
       req.repo?.takeIf { it.isNotBlank() } ?: repoQuery?.takeIf { it.isNotBlank() }
-    val state =
-      if (requestedRepo != null) repos[requestedRepo]
-      else (repos[lastActiveRepoId] ?: repos[defaultRepoId])
+    val state = boardStore.repoFor(requestedRepo)
     val targetPath =
       req.path?.takeIf { it.isNotBlank() }?.let(Path::of)
         ?: state?.activeSourcePath
@@ -819,23 +745,11 @@ internal class PreviewSessionCoordinator(
     return CoordinatorOutcome.Success(200, SelectionResponse(ok = true, selection = saved))
   }
 
-  fun getBoardPayload(requestedRepoId: String?): BoardPayload? {
-    val repoId = requestedRepoId?.takeIf { it.isNotBlank() }
-    val state =
-      if (repoId != null) repos[repoId] else (repos[lastActiveRepoId] ?: repos[defaultRepoId])
-    state?.latestBoardPayload?.let {
-      return it
-    }
-    val targetRepoId = repoId ?: lastActiveRepoId
-    return restorePersistedBoard(targetRepoId)?.latestBoardPayload
-  }
+  fun getBoardPayload(requestedRepoId: String?): BoardPayload? =
+    boardStore.getBoardPayload(requestedRepoId)
 
   fun refreshOnSseSubscribe(requestedRepoId: String?) {
-    val repoId = requestedRepoId?.takeIf { it.isNotBlank() }
-    val state =
-      if (repoId != null) (repos[repoId] ?: restorePersistedBoard(repoId))
-      else
-        (repos[lastActiveRepoId] ?: repos[defaultRepoId] ?: restorePersistedBoard(lastActiveRepoId))
+    val state = boardStore.resolveOrRestoreRepo(requestedRepoId)
     val activeSrc = state?.activeSourcePath
     if (state != null && activeSrc != null) {
       handleFileChanged(state, activeSrc, state.activeDesignPath)
@@ -848,18 +762,14 @@ internal class PreviewSessionCoordinator(
   ): CoordinatorOutcome<BoardRenderResponse> {
     val requestedRepo =
       req.repo?.takeIf { it.isNotBlank() } ?: repoQuery?.takeIf { it.isNotBlank() }
-    val state =
-      if (requestedRepo != null) (repos[requestedRepo] ?: restorePersistedBoard(requestedRepo))
-      else
-        (repos[lastActiveRepoId] ?: repos[defaultRepoId] ?: restorePersistedBoard(lastActiveRepoId))
-    if (state != null && state.activeSourcePath == null) {
-      restorePersistedBoard(state.repoId)
-    }
+    val state = boardStore.resolveOrRestoreRepo(requestedRepo)
     val sourcePath = state?.activeSourcePath
     var entry =
-      if (state != null && sourcePath != null)
+      if (state != null && sourcePath != null) {
         renderQueue.latestCompiled(state.repoRoot, sourcePath)
-      else null
+      } else {
+        null
+      }
     if (state != null && sourcePath != null && entry == null && Files.isRegularFile(sourcePath)) {
       val snapshot = ContentHasher.snapshot(sourcePath, state.activeDesignPath)
       entry =
@@ -876,9 +786,7 @@ internal class PreviewSessionCoordinator(
         val errMsg =
           entry.loaded.errors
             .joinToString("; ") { it.message }
-            .ifBlank {
-              "Compilation failed for $sourcePath"
-            }
+            .ifBlank { "Compilation failed for $sourcePath" }
         return CoordinatorOutcome.Failure(
           409,
           ErrorEnvelope(error = "no_compiled_board", message = errMsg),
@@ -966,7 +874,7 @@ internal class PreviewSessionCoordinator(
         return timeoutOutcome(e.message ?: "Board render timed out")
       }
 
-    scheduleLiveUpdate(
+    liveUpdates.scheduleAsync(
       entry = entry,
       update =
         LivePreviewUpdate(
@@ -979,19 +887,14 @@ internal class PreviewSessionCoordinator(
         ),
     )
 
-    return CoordinatorOutcome.Success(200, toBoardRenderResponse(artifact, entry.contentHash))
+    return CoordinatorOutcome.Success(
+      200,
+      boardStore.toBoardRenderResponse(artifact, entry.contentHash, renderQueue.compileCount),
+    )
   }
 
   fun boardFocus(repoQuery: String?, req: BoardFocusRequest) {
-    val requestedRepo =
-      req.repo?.takeIf { it.isNotBlank() } ?: repoQuery?.takeIf { it.isNotBlank() }
-    val state =
-      when {
-        requestedRepo != null -> repos[requestedRepo]
-        !req.path.isNullOrBlank() -> resolveRepoForSource(Path.of(req.path))
-        else -> repos[lastActiveRepoId] ?: repos[defaultRepoId]
-      } ?: getOrCreateRepo(defaultRepoRoot)
-
+    val state = boardStore.repoForFocus(repoQuery, req)
     val latestEntry = state.activeSourcePath?.let { renderQueue.latestCompiled(state.repoRoot, it) }
     val resolvedBrightness =
       req.brightness ?: latestEntry?.surface?.spec?.defaultBrightness ?: Brightness.Light
@@ -1007,7 +910,7 @@ internal class PreviewSessionCoordinator(
         brightness = resolvedBrightness,
       )
     latestEntry?.let { entry ->
-      scheduleLiveUpdate(
+      liveUpdates.scheduleAsync(
         entry = entry,
         update =
           LivePreviewUpdate(
@@ -1030,11 +933,11 @@ internal class PreviewSessionCoordinator(
       req.path?.takeIf { it.isNotBlank() }?.let { Path.of(it).toAbsolutePath().normalize() }
     val state =
       when {
-        !req.repoRoot.isNullOrBlank() -> getOrCreateRepo(Path.of(req.repoRoot))
-        targetPath != null -> resolveRepoForSource(targetPath)
-        else -> repos[lastActiveRepoId] ?: getOrCreateRepo(defaultRepoRoot)
+        !req.repoRoot.isNullOrBlank() -> boardStore.getOrCreateRepo(Path.of(req.repoRoot))
+        targetPath != null -> boardStore.resolveRepoForSource(targetPath)
+        else -> boardStore.repoFor(null) ?: boardStore.getOrCreateRepo(defaultRepoRoot)
       }
-    lastActiveRepoId = state.repoId
+    boardStore.markActive(state)
 
     val src = targetPath ?: state.activeSourcePath
     val entry = src?.let { renderQueue.latestCompiled(state.repoRoot, it) }
@@ -1057,7 +960,7 @@ internal class PreviewSessionCoordinator(
     if (req.startLive) {
       return when (
         val started =
-          liveSessionHost.startSession(
+          liveUpdates.startSession(
             serial = req.serial,
             avd = req.avd,
             entry = entry,
@@ -1090,8 +993,8 @@ internal class PreviewSessionCoordinator(
       }
     }
 
-    if (liveSessionHost.isActive && entry != null && liveUpdate != null) {
-      runLiveUpdateSync(entry = entry, update = liveUpdate)
+    if (liveUpdates.isActive && entry != null && liveUpdate != null) {
+      liveUpdates.runSync(entry = entry, update = liveUpdate)
     }
     return CoordinatorOutcome.Success(
       200,
@@ -1099,15 +1002,15 @@ internal class PreviewSessionCoordinator(
         ok = true,
         repoId = state.repoId,
         boardUrl = boardUrl(state.repoRoot),
-        deviceSerial = liveSessionHost.deviceSerial,
-        adbForwardPort = liveSessionHost.adbForwardPort,
+        deviceSerial = liveUpdates.deviceSerial,
+        adbForwardPort = liveUpdates.adbForwardPort,
       ),
     )
   }
 
   /** Trigger a file-change cycle directly (used by [FileWatcher] and tests). */
   fun handleFileChanged(sourcePath: Path, designPath: Path?) {
-    handleFileChanged(resolveRepoForSource(sourcePath), sourcePath, designPath)
+    handleFileChanged(boardStore.resolveRepoForSource(sourcePath), sourcePath, designPath)
   }
 
   private fun handleSpeculativePrecompile(
@@ -1139,20 +1042,13 @@ internal class PreviewSessionCoordinator(
     if (state.lastBoardQueuedHash[fileKey] == snapshot.contentHash) return
 
     val latest = renderQueue.latestCompiled(state.repoRoot, normSource)
-    clearTimeoutsIfHashChanged(state.repoRoot, snapshot.contentHash)
+    timeoutLedger.clearIfHashChanged(state.repoRoot, snapshot.contentHash)
     renderQueue.cancelStaleJobs(state.repoRoot, normSource, snapshot.contentHash)
-    broadcastSse(
-      state.repoId,
-      "stale",
-      PreviewJson.compact.encodeToString(
-        StaleEventPayload.serializer(),
-        StaleEventPayload(
-          repoId = state.repoId,
-          contentHash = snapshot.contentHash,
-          sourcePath = fileKey,
-          views = buildStaleViewRefs(latest),
-        ),
-      ),
+    boardStore.broadcastStale(
+      repoId = state.repoId,
+      contentHash = snapshot.contentHash,
+      sourcePath = fileKey,
+      views = boardStore.buildStaleViewRefs(latest),
     )
 
     renderQueue.submitCompile(state.repoRoot, snapshot, QueuePriority.BOARD_FOCUS).whenComplete {
@@ -1162,16 +1058,7 @@ internal class PreviewSessionCoordinator(
         if (!renderQueue.isCurrentHash(state.repoRoot, normSource, snapshot.contentHash)) {
           return@whenComplete
         }
-        broadcastSse(
-          state.repoId,
-          "error_event",
-          PreviewJson.compact.encodeToString(
-            JsonObject.serializer(),
-            JsonObject(
-              mapOf("message" to JsonPrimitive(err?.message ?: "Recompile failed")),
-            ),
-          ),
-        )
+        boardStore.broadcastError(state.repoId, err?.message ?: "Recompile failed")
         return@whenComplete
       }
       if (!renderQueue.isCurrentHash(state.repoRoot, normSource, compiledEntry.contentHash)) {
@@ -1193,19 +1080,13 @@ internal class PreviewSessionCoordinator(
 
     val meta = compiledEntry.boardMeta
     if (meta == null || compiledEntry.loaded.errors.isNotEmpty()) {
-      val payload =
-        buildBoardPayload(
-          state.repoId,
-          compiledEntry,
-          emptyList(),
-          emptyList(),
-          overallPass = false,
-        )
-      synchronized(state.boardPayloadLock) { updateAndPersistBoardPayload(state, payload) }
-      broadcastSse(
-        state.repoId,
-        "board",
-        PreviewJson.compact.encodeToString(BoardPayload.serializer(), payload),
+      boardStore.publishBoard(
+        state = state,
+        entry = compiledEntry,
+        artifacts = emptyList(),
+        staleViews = emptyList(),
+        compileCount = renderQueue.compileCount,
+        overallPass = false,
       )
       maybeScheduleRecycle()
       return
@@ -1234,13 +1115,13 @@ internal class PreviewSessionCoordinator(
       }
     val staleRefs = ordered.map { (t, _) -> t.address }
     val existing2x = renderQueue.completedBoardArtifacts(state.repoRoot, normSource).values.toList()
-    val metaPayload =
-      buildBoardPayload(state.repoId, compiledEntry, existing2x, staleRefs, overallPass)
-    synchronized(state.boardPayloadLock) { updateAndPersistBoardPayload(state, metaPayload) }
-    broadcastSse(
-      state.repoId,
-      "board",
-      PreviewJson.compact.encodeToString(BoardPayload.serializer(), metaPayload),
+    boardStore.publishBoard(
+      state = state,
+      entry = compiledEntry,
+      artifacts = existing2x,
+      staleViews = staleRefs,
+      compileCount = renderQueue.compileCount,
+      overallPass = overallPass,
     )
 
     ordered.forEachIndexed { idx, (target, prio) ->
@@ -1271,7 +1152,6 @@ internal class PreviewSessionCoordinator(
     contentHash: String,
     artifact: RenderArtifact,
   ) {
-    val repoId = ServerPaths.repoHash(repoRoot.toAbsolutePath().normalize())
     val tree = artifact.tree
     if (tree != null && Files.isRegularFile(sourcePath)) {
       val lines =
@@ -1292,219 +1172,26 @@ internal class PreviewSessionCoordinator(
         sourceLines = lines,
       )
     }
-    if (
-      artifact.densityScale == CheckExecutor.CHECK_DENSITY_SCALE &&
-        artifact.pngBytes != null &&
-        artifact.pngBytes.isNotEmpty()
-    ) {
-      val resp = toBoardRenderResponse(artifact, contentHash)
-      repos[repoId]?.let { state ->
-        synchronized(state.boardPayloadLock) {
-          val current = state.latestBoardPayload
-          if (current != null && current.contentHash == contentHash) {
-            val mergedRenders =
-              current.renders.filterNot { existing ->
-                existing.direction == resp.direction &&
-                  existing.screen == resp.screen &&
-                  existing.overlay == resp.overlay &&
-                  existing.view == resp.view &&
-                  existing.brightness == resp.brightness
-              } + resp
-            val remainingStale =
-              current.staleViews.filterNot { ref ->
-                ref.direction == resp.direction &&
-                  ref.screen == resp.screen &&
-                  ref.overlay == resp.overlay &&
-                  ref.view == resp.view &&
-                  ref.brightness == resp.brightness
-              }
-            updateAndPersistBoardPayload(
-              state,
-              current.copy(
-                renders = mergedRenders,
-                staleViews = remainingStale,
-                updatedAt = System.currentTimeMillis(),
-              ),
-            )
-          }
-        }
-      }
-      if (hasBoardListeners(repoId)) {
-        broadcastSse(
-          repoId,
-          "view_updated",
-          PreviewJson.compact.encodeToString(BoardRenderResponse.serializer(), resp),
-        )
-      }
-    }
-  }
-
-  private fun updateAndPersistBoardPayload(state: RepoState, payload: BoardPayload) {
-    state.latestBoardPayload = payload
-    runCatching {
-      ServerPaths.writeBoardPayload(ServerPaths.boardPayloadPath(state.repoId, cacheRoot), payload)
-    }
-  }
-
-  private fun restorePersistedBoard(repoId: String): RepoState? {
-    if (repoId.isBlank()) return null
-    val payload =
-      ServerPaths.readBoardPayload(ServerPaths.boardPayloadPath(repoId, cacheRoot)) ?: return null
-    val sourcePath = runCatching {
-      Path.of(payload.sourcePath).toAbsolutePath().normalize()
-    }
-      .getOrNull()
-    val resolvedRepoRoot =
-      if (sourcePath != null && Files.exists(sourcePath)) {
-        ServerPaths.resolveRepoRoot(sourcePath)
-      } else {
-        defaultRepoRoot
-      }
-    val state = repos.computeIfAbsent(repoId) { RepoState(repoId, resolvedRepoRoot) }
-    synchronized(state.boardPayloadLock) {
-      if (state.latestBoardPayload == null) {
-        state.latestBoardPayload = payload
-      }
-      if (sourcePath != null && Files.isRegularFile(sourcePath)) {
-        if (state.activeSourcePath == null) {
-          state.activeSourcePath = sourcePath
-        }
-        if (state.activeDesignPath == null) {
-          state.activeDesignPath =
-            payload.designPath
-              ?.let { runCatching { Path.of(it) }.getOrNull() }
-              ?.takeIf {
-                Files.isRegularFile(it)
-              }
-        }
-        if (payload.renders.isNotEmpty()) {
-          state.lastBoardQueuedHash.putIfAbsent(sourcePath.toString(), payload.contentHash)
-        }
-        if (enableFileWatcher) {
-          fileWatcher.watchForRepo(state.repoId, sourcePath, state.activeDesignPath)
-        }
-      }
-    }
-    return state
-  }
-
-  private fun recordTimeoutEntry(
-    contentHash: String,
-    scope: String,
-    budgetMs: Long,
-    repoRoot: String?,
-    filter: CheckScope? = null,
-  ) {
-    val now = System.currentTimeMillis()
-    val jobRepoRoot = repoRoot ?: defaultRepoRoot.toString()
-    val entry =
-      TimeoutEntry(
-        contentHash = contentHash,
-        scope = scope,
-        recordedAt = now,
-        reason = "Exceeded $budgetMs ms budget",
-        repoRoot = jobRepoRoot,
-        filter = filter,
-      )
-    ServerPaths.updateRecord(recordPath) { rec ->
-      val updatedTimeouts =
-        if (rec.timeouts.any { it.contentHash == entry.contentHash && it.scope == entry.scope }) {
-          rec.timeouts
-        } else {
-          rec.timeouts + entry
-        }
-      rec.copy(timeouts = updatedTimeouts)
-    }
+    boardStore.mergeRenderedView(repoRoot, contentHash, artifact, renderQueue.compileCount)
   }
 
   private fun handleWatchdogTimeout(job: Watchdog.ActiveJob) {
-    lastTimedOutJob.set(job)
-    recordTimeoutEntry(job.contentHash, job.scope, job.budgetMs, job.repoRoot, job.filter)
+    timeoutLedger.recordWatchdogTimeout(job)
     runCatching { executor.abortActiveJob() }
     job.jobThread.interrupt()
-    val jobRepoRoot = job.repoRoot ?: defaultRepoRoot.toString()
-    val state = repos[ServerPaths.repoHash(Path.of(jobRepoRoot))] ?: repos[defaultRepoId]
-    broadcastSse(
+    val state = boardStore.repoForJob(job.repoRoot)
+    boardStore.broadcastError(
       state?.repoId,
-      "error_event",
-      PreviewJson.compact.encodeToString(
-        JsonObject.serializer(),
-        JsonObject(
-          mapOf(
-            "message" to
-              JsonPrimitive(
-                "Timed out after ${job.budgetMs} ms (${job.scope}). Worker restarted; edit and save to retry.",
-              ),
-          ),
-        ),
-      ),
+      "Timed out after ${job.budgetMs} ms (${job.scope}). Worker restarted; edit and save to retry.",
     )
   }
 
   private fun handleWatchdogHalt(job: Watchdog.ActiveJob) {
-    val now = System.currentTimeMillis()
-    val jobRepoRoot = job.repoRoot ?: defaultRepoRoot.toString()
-    ServerPaths.updateRecord(recordPath) { rec -> rec.copy(haltedAt = now) }
-    val state = repos[ServerPaths.repoHash(Path.of(jobRepoRoot))] ?: repos[defaultRepoId]
+    val state = boardStore.repoForJob(job.repoRoot)
     val restartCmd =
       state?.activeSourcePath?.let { "android-design-preview open $it" }
         ?: "android-design-preview open <file>"
-    broadcastSse(
-      null,
-      "halted",
-      PreviewJson.compact.encodeToString(
-        HaltedEventPayload.serializer(),
-        HaltedEventPayload(job.contentHash, job.scope, restartCmd),
-      ),
-    )
-  }
-
-  private fun clearTimeoutsIfHashChanged(repoRoot: Path, newHash: String) {
-    val repoStr = repoRoot.toAbsolutePath().normalize().toString()
-    ServerPaths.updateRecord(recordPath) { rec ->
-      if (rec.timeouts.isEmpty()) rec
-      else {
-        val kept =
-          rec.timeouts.filter {
-            (it.repoRoot != null && it.repoRoot != repoStr) || it.contentHash == newHash
-          }
-        if (kept.size == rec.timeouts.size) rec else rec.copy(timeouts = kept, haltedAt = null)
-      }
-    }
-  }
-
-  private fun runLiveUpdateSync(entry: CompileEntry, update: LivePreviewUpdate) {
-    if (closed.get() || replacementSignal.isDone || !liveSessionHost.isActive) return
-    pendingLiveUpdate.set(null)
-    val future =
-      try {
-        liveUpdateExecutor.submit {
-          if (closed.get() || replacementSignal.isDone || !liveSessionHost.isActive) return@submit
-          runCatching { liveSessionHost.updateIfActive(entry, update) }
-        }
-      } catch (_: RejectedExecutionException) {
-        return
-      }
-    try {
-      future.get()
-    } catch (e: ExecutionException) {
-      throw e.cause ?: e
-    } catch (e: InterruptedException) {
-      Thread.currentThread().interrupt()
-      throw e
-    }
-  }
-
-  private fun scheduleLiveUpdate(entry: CompileEntry, update: LivePreviewUpdate) {
-    if (closed.get() || replacementSignal.isDone || !liveSessionHost.isActive) return
-    pendingLiveUpdate.set(entry to update)
-    runCatching {
-      liveUpdateExecutor.execute {
-        if (closed.get() || replacementSignal.isDone || !liveSessionHost.isActive) return@execute
-        val next = pendingLiveUpdate.getAndSet(null) ?: return@execute
-        runCatching { liveSessionHost.updateIfActive(next.first, next.second) }
-      }
-    }
+    boardStore.broadcastHalted(job.contentHash, job.scope, restartCmd)
   }
 
   private fun maybeScheduleRecycle() {
@@ -1512,7 +1199,7 @@ internal class PreviewSessionCoordinator(
       renderQueue.compileCount >= maxCompilesBeforeRecycle &&
         recycleScheduled.compareAndSet(false, true)
     ) {
-      broadcastSse(null, "recycling", """{"reason":"compile_limit"}""")
+      boardStore.broadcastRecycling()
       onRecycleRequested()
     }
   }
@@ -1532,82 +1219,6 @@ internal class PreviewSessionCoordinator(
         else -> throw e
       }
     }
-
-  private fun getOrCreateRepo(repoRoot: Path): RepoState {
-    val norm = repoRoot.toAbsolutePath().normalize()
-    val rid = ServerPaths.repoHash(norm)
-    return repos.computeIfAbsent(rid) { RepoState(rid, norm) }
-  }
-
-  private fun resolveRepoForSource(sourcePath: Path): RepoState {
-    val norm = sourcePath.toAbsolutePath().normalize()
-    val matched = repos.values.firstOrNull { it.activeSourcePath == norm }
-    if (matched != null) return matched
-    return getOrCreateRepo(ServerPaths.resolveRepoRoot(norm))
-  }
-
-  private fun buildStaleViewRefs(entry: CompileEntry?): List<BoardViewRef> {
-    val meta = entry?.boardMeta ?: return emptyList()
-    return TargetResolver.enumerateBoardTargets(meta).map { it.address }
-  }
-
-  private fun buildBoardPayload(
-    repoId: String,
-    entry: CompileEntry,
-    artifacts: List<RenderArtifact>,
-    staleViews: List<BoardViewRef>,
-    overallPass: Boolean? = null,
-  ): BoardPayload {
-    val loaded = entry.loaded
-    val system = loaded.designSystem
-    val valid = entry.boardMeta != null && loaded.errors.isEmpty()
-    val pass = valid && (overallPass ?: (artifacts.isNotEmpty() && artifacts.all { it.pass }))
-    return BoardPayload(
-      repoId = repoId,
-      valid = valid,
-      pass = pass,
-      contentHash = entry.contentHash,
-      compileMs = loaded.compileMs,
-      renderMs = artifacts.sumOf { it.renderMs },
-      compileCount = renderQueue.compileCount,
-      surface = entry.surface.spec.key,
-      boardName = entry.boardName,
-      sourcePath = entry.sourcePath.toString(),
-      sourceFile = entry.sourcePath.fileName.toString(),
-      designPath = loaded.designPath?.toString(),
-      theme = ReportTheme(system.seed, system.variant.wire, system.contrast),
-      errors = loaded.errors,
-      boardMeta = entry.boardMeta,
-      renders = artifacts.map { toBoardRenderResponse(it, entry.contentHash) },
-      staleViews = staleViews,
-      updatedAt = System.currentTimeMillis(),
-    )
-  }
-
-  private fun toBoardRenderResponse(
-    artifact: RenderArtifact,
-    contentHash: String,
-  ): BoardRenderResponse {
-    val b64 = Base64.getEncoder()
-    return BoardRenderResponse(
-      direction = artifact.direction,
-      screen = artifact.screen,
-      overlay = artifact.overlay,
-      view = artifact.view.name,
-      brightness = artifact.view.brightness,
-      contentHash = contentHash,
-      pass = artifact.pass,
-      renderMs = artifact.renderMs,
-      compileCount = renderQueue.compileCount,
-      check = artifact.check,
-      layout = artifact.layout,
-      tree = artifact.tree,
-      pngBase64 = artifact.pngBytes?.takeIf { it.isNotEmpty() }?.let(b64::encodeToString),
-      endPngBase64 = artifact.endPngBytes?.takeIf { it.isNotEmpty() }?.let(b64::encodeToString),
-      imageMime = artifact.imageMime,
-      failures = artifact.entry.failures,
-    )
-  }
 
   private fun pruneDepth(tree: LayoutTree, maxDepth: Int): LayoutTree {
     if (maxDepth < 0) return tree.copy(nodes = emptyList())
