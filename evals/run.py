@@ -79,6 +79,7 @@ def prepare(case, case_dir):
 SURFACE_PROMPT = {
     'phone': {
         'TARGET': 'The screen must work and adapt across compact (411x923), medium (802x802), expanded (1024x768), and large (1280x800) windows, in light and dark, using `designBoard(...)` and `androidx.compose.material3.*`.',
+        'SIGNATURES': 'compose-signatures.md',
         'VIEWS': 'all five targets',
         'RENDER_VIEWS': '`compact` (light) and `large` (light)',
         'LAYOUT': "Read each view's `layout` summary in `android-design-preview check`. Confirm larger views reveal what your adaptation answer promised rather than rearranging compact content, verify `colors` has one strong fill, and open and inspect the returned `compact` and `large` PNG paths once checks pass.",
@@ -86,6 +87,7 @@ SURFACE_PROMPT = {
     },
     'wear': {
         'TARGET': 'This is a Wear OS exploration using `wearBoard(...)` and `androidx.wear.compose.material3.*`. The previewer draws it on two round, dark watches: small (204x204) and large (227x227). Design for the small one first; the large one may show more but never less.',
+        'SIGNATURES': 'compose-signatures-wear.md',
         'VIEWS': 'both watch views',
         'RENDER_VIEWS': '`watch` and `watch-large`',
         'LAYOUT': "Read each view's `layout` summary in `android-design-preview check`. Confirm nothing sits where the round edge cuts it, open and inspect the returned `watch` and `watch-large` PNG paths once checks pass, and verify the large watch shows at least what the small one does.",

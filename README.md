@@ -50,4 +50,4 @@ From a local clone, install and build everything for your local harnesses:
 ./scripts/install_local_plugin.sh
 ```
 
-Pass `--skip-build` to reuse the last build.
+Pass `--skip-build` to reuse the last build. To run against a local checkout without reinstalling, set `ANDROID_DESIGN_PREVIEW_SRC` to the repository root path (`<path-to-repo>`). In a Git checkout `android-design-preview` stamps the app sources each bootstrap was built from and automatically restarts the server and reruns `:host:exportBootstrap` incrementally when `app/` changes (`ANDROID_DESIGN_PREVIEW_BOOTSTRAP_DIR` overrides the bootstrap path).

@@ -16,18 +16,18 @@ Design for window size, not devices; orientation, folding, split screen, and fre
 | Large | 1200 to 1599dp | 2 recommended | Collapsed or expanded rail | 24dp, 24dp spacer |
 | Extra large | 1600dp+ | 2 (3 with a side sheet) | Expanded rail | 24dp, 24dp spacer |
 
-Moving up a breakpoint, ask five questions (reflowing controls and revealing content on control-based layouts like media players):
+Moving up a breakpoint, answer **Reveal, Divide, Resize, Reposition, Swap** (reflowing controls and revealing content on control-based layouts like media players):
 
 1. **Reveal:** what hidden UI can appear (expanded rail, second pane, more list detail)?
 2. **Divide:** one pane or two?
 3. **Resize:** cards, feeds, lists, keeping text at 40 to 60 characters per line.
-4. **Reposition:** move actions from the bottom to the leading edge, add negative space, and keep controls reachable (avoid the top 25% of a tablet held in landscape).
+4. **Reposition:** move actions from the bottom to the leading edge, add negative space, and keep controls reachable (below the top 25% of a landscape tablet).
 5. **Swap:** nav bar to rail, bottom sheet to menu or side sheet, full-screen dialog to basic dialog, FAB to extended FAB. Only swap functionally equivalent components.
 
 **Use the height of a tall window** (medium portrait, such as an open foldable or upright tablet):
 
 - Keep one pane by default (two only for low-density content) and grow the compact vertical order into the height: enlarge hero art or cards, show more list rows, and place supporting content (up next, details) below the primary content.
-- Keep the primary action visible with the strongest emphasis; scale imagery down rather than pushing the primary action off screen.
+- Keep the primary action visible with the strongest emphasis; scale imagery down so the primary action stays on screen.
 - Constrain aspect-ratio imagery and balance empty space evenly around it instead of leaving a single empty block below, and give every block a max width so nothing stretches wider or taller than its content needs.
 
 ## Scaffold
@@ -55,7 +55,7 @@ Moving up a breakpoint, ask five questions (reflowing controls and revealing con
 
 ## Density and text
 
-- Density is a user choice, never an automatic breakpoint change; keep menus, dialogs, and snackbars at standard density.
+- Density is a user choice, staying uniform across breakpoints; keep menus, dialogs, and snackbars at standard density.
 - Wrap text by default so glyphs never clip or collapse to zero width; give containers enough width or line budget, and ellipsize only when full text is reachable (tooltip, link, or expanded view).
 
 ## Grids and max widths
@@ -64,29 +64,6 @@ Moving up a breakpoint, ask five questions (reflowing controls and revealing con
 - **Compose 1.13 layout primitives:** use `Grid` for 2D structure (give lazy-list tracks `GridTrackSize.MinMax(0.dp, 1.fr)`), and `FlexBox(config = { wrap(FlexWrap.Wrap); gap(8.dp) })` for small wrapping sets of chips or badges (`FlexBox` defaults to `NoWrap`).
 - 8dp grid for layout and components; 4dp for icons, type, and small elements.
 - Image ratios: 16:9, 3:2, 4:3, 1:1, 3:4, 2:3; decide per breakpoint whether images keep ratio, switch ratio, or hold fixed height.
-- **Keep context and pinned controls:** small menus and edit modals stay compact rather than filling large windows, with context menus anchored near the selected item. Pin critical actions and inputs (FAB, message field) instead of letting them scroll away; non-scrolling portrait content stays non-scrolling in landscape.
+- **Keep context and pinned controls:** small menus and edit modals stay compact rather than filling large windows, with context menus anchored near the selected item. Pin critical actions and inputs (FAB, message field) so they stay visible on scroll; non-scrolling portrait content stays non-scrolling in landscape.
 
-## Postures and landscape
-
-- Landscape phones (medium width, compact height): one pane with a rail or horizontal navigation bar items.
-- Tabletop (half-folded): content on top half, large controls on bottom (video, calls). Keep text, controls, dialogs, and pop-up menus clear of the hinge and widen the hinge gutter.
-- Book posture (vertical fold): split reading content left and right.
-- Cover screens: hero art background, one big anchor control, optional rail.
-
-## Desktop windows and input
-
-"More screen, more done": denser, not bigger. Treat touch, mouse, and keyboard as equal inputs.
-
-- **Scale:** step type up one or two sizes for viewing distance; keep copy around 60 characters; reveal more with progressive disclosure. Use faster motion for small nearby changes and simpler/slower motion for large movements.
-- **Single pane and sheets:** cap and center single-pane desktop content width. Replace bottom sheets on desktop with right-click context menus, scrimless side sheets (tools/config), or dialogs (modal decisions); detach any remaining bottom sheet from the bottom edge.
-- **Pointer:** every primary journey works with left click alone; right-click opens context menus. Show hover state, tooltips, selection checkboxes, and carousel prev/next buttons (plus persistent "Show all") on hover without relying on hover alone. Show appropriate cursor icons (including prohibitive over invalid drop targets), translucent drag feedback, and a single-click upload alternative. Tighter secondary hover targets are acceptable for precise pointers.
-- **Keyboard:** Tab follows reading order, arrows move inside components, Escape closes temporary UI (clearing search, deselecting, or canceling edits), initial focus lands on the key element, and focus remains visible. Standard shortcuts: Enter sends, Space toggles media playback, Ctrl/Cmd + click, Shift + click, Ctrl/Cmd + A, Ctrl/Cmd + R (with a refresh button), Ctrl/Cmd + scroll (pan-first zoom; plain scroll on zoom-first maps) plus `+`/`-` buttons; list shortcuts in the Keyboard Shortcuts Helper.
-- **States and windows:** custom interactive elements need visible hover and focus states with accessible contrast; show scrollbars during mouse/trackpad scroll. Support multi-window instances, cross-app drag and drop, PiP for playback, and custom header-bar nav/search where helpful.
-
-| App type | Large-window pattern |
-| --- | --- |
-| Media | Details and related items beside the player; browse while playing; tabletop viewing; PiP |
-| Reading | Two-page spread on foldables; comfortable line length; collapsible notes pane |
-| Shopping | Filters in a supporting pane; product detail beside the list |
-| Social and chat | List-detail conversations; comments in a supporting pane; Enter sends |
-| Creative tools | Movable palettes; context menus; stylus hover, tilt, and pressure |
+For foldable postures, landscape phones, and desktop pointer/keyboard interaction, read [references/desktop-and-postures.md](desktop-and-postures.md).

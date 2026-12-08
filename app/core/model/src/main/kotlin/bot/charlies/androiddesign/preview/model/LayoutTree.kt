@@ -194,14 +194,14 @@ enum class FindingRule(val wire: String, val reference: String, val hint: String
   @SerialName("touch-target")
   TouchTarget(
     wire = "touch-target",
-    reference = "components.md#selection-guide",
+    reference = "components-actions.md#choosing-emphasis-across-buttons",
     hint =
       "Size interactive controls to at least 48x48 dp (standard M3 buttons/IconButton or sizeIn(minWidth = 48.dp, minHeight = 48.dp)).",
   ),
   @SerialName("font")
   Font(
     wire = "font",
-    reference = "theming.md#typography",
+    reference = "tokens.md#typography",
     hint =
       "Use bundled fonts only: Google Sans Flex for body/label/titleMedium/titleSmall, one brand face on Display/Headline/titleLarge (Doto Display only), and Google Sans Code for numerals.",
   ),
@@ -222,28 +222,28 @@ enum class FindingRule(val wire: String, val reference: String, val hint: String
   @SerialName("label-truncated")
   LabelTruncated(
     wire = "label-truncated",
-    reference = "components.md#component-details",
+    reference = "components-actions.md#choosing-emphasis-across-buttons",
     hint =
       "Shorten button, chip, tab, or navigation labels to 1 to 2 words so labels never truncate.",
   ),
   @SerialName("contrast")
   Contrast(
     wire = "contrast",
-    reference = "theming.md#color-schemes",
+    reference = "tokens.md#color-roles",
     hint =
       "Pair semantic onSurface/onSurfaceVariant or container tokens (never outline/outlineVariant for text) to meet WCAG contrast (>= 4.5:1 body, >= 3:1 large).",
   ),
   @SerialName("primary-largest")
   PrimaryLargest(
     wire = "primary-largest",
-    reference = "components.md#selection-guide",
+    reference = "components-actions.md#choosing-emphasis-across-buttons",
     hint =
       "Tag one primary CTA with Modifier.testTag(\"ad:primary\") and size its height >= every peer button or chip (56 dp M button on phone; Medium/Large EdgeButton on Wear).",
   ),
   @SerialName("one-fab")
   OneFab(
     wire = "one-fab",
-    reference = "components.md#component-details",
+    reference = "components-actions.md#fab-extended-fab-fab-menu",
     hint = "Keep at most one FloatingActionButton per pane.",
   ),
   @SerialName("offscreen")
@@ -269,13 +269,13 @@ enum class FindingRule(val wire: String, val reference: String, val hint: String
   @SerialName("corner-clipped")
   CornerClipped(
     wire = "corner-clipped",
-    reference = "theming.md#shapes",
+    reference = "tokens.md#shapes",
     hint = "Add inner padding so text and controls stay clear of rounded container corners.",
   ),
   @SerialName("carousel-items")
   CarouselItems(
     wire = "carousel-items",
-    reference = "components.md#component-details",
+    reference = "components-containers.md#cards-and-carousel",
     hint = "Keep compact carousels visual rather than crowded with text items.",
   ),
   @SerialName("docked-toolbar-nav-bar")
@@ -288,7 +288,7 @@ enum class FindingRule(val wire: String, val reference: String, val hint: String
   @SerialName("full-screen-date-picker")
   FullScreenDatePicker(
     wire = "full-screen-date-picker",
-    reference = "components.md#component-details",
+    reference = "components-containers.md#dialogs-and-sheets",
     hint =
       "Prefer modal or docked date pickers on larger windows instead of full-screen date pickers.",
   ),
