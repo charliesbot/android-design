@@ -1,3 +1,5 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
 plugins {
   alias(libs.plugins.android.library)
   alias(libs.plugins.kotlin.compose)
@@ -30,7 +32,7 @@ android {
 
 composeCompiler { includeSourceInformation = true }
 
-kotlin { jvmToolchain(17) }
+kotlin { compilerOptions { jvmTarget.set(JvmTarget.JVM_17) } }
 
 dependencies {
   api(project(":core:model"))

@@ -7,6 +7,7 @@ import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
 import org.gradle.api.attributes.Attribute
 import org.gradle.api.tasks.ClasspathNormalizer
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
   alias(libs.plugins.android.application)
@@ -83,7 +84,7 @@ androidComponents {
 
 composeCompiler { includeSourceInformation = true }
 
-kotlin { jvmToolchain(17) }
+kotlin { compilerOptions { jvmTarget.set(JvmTarget.JVM_17) } }
 
 dependencies {
   implementation(project(":kit"))

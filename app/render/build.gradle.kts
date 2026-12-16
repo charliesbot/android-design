@@ -7,8 +7,6 @@ plugins {
   alias(libs.plugins.kotlin.serialization)
 }
 
-kotlin { jvmToolchain(21) }
-
 composeCompiler { includeSourceInformation = true }
 
 fun resolveAndroidJar(): File {
