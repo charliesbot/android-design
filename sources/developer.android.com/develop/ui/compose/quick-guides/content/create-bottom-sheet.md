@@ -4,6 +4,7 @@ Source: https://developer.android.com/develop/ui/compose/quick-guides/content/cr
 A bottom sheet shows secondary content, anchored to the bottom of the screen.
 
 ## Results
+[IMAGE] Two bottom sheets with drag handles anchored to the bottom of a phone screen
 
 **Figure 1.** A standard bottom sheet (left) and a modal bottom sheet (right).
 
@@ -23,7 +24,7 @@ To expand and collapse the sheet, use `SheetState`:
 
 ### Key points
 - Use the `content` slot, which uses a `ColumnScope` to lay out sheet content composables in a column.
-- Use `rememberSheetState` to create an instance of `SheetState` that you pass to `ModalBottomSheet` with the `sheetState` parameter.
+- Use `rememberBottomSheetState` with `initialValue` set to `SheetValue.Hidden` to create an instance of `SheetState` that you pass to `ModalBottomSheet` with the `sheetState` parameter.
 - `SheetState` provides access to the `show` and `hide` functions and to properties related to the current sheet state. These functions require a `CoroutineScope` — for example, `rememberCoroutineScope` — and can be called in response to UI events.
 - Make sure to remove the `ModalBottomSheet` from composition when you hide the bottom sheet.
 

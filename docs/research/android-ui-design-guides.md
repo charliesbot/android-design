@@ -426,6 +426,7 @@ Secondary navigation (overflow, bottom of a drawer, settings). Standard labels
 - **Alerts:** "If you do alert, the UI should provide immediate visual evidence of why." Alert on driver arrived, not on an ETA shift.
 - **Progress:** discrete steps get labeled phases, and a bar's fill matches the remaining time or distance.
 - **Same-vertical templates:** for rideshare, delivery and maps, "apps within the same vertical should use similar fields for similar data points". The content title holds the most critical information.
+- **Promotion check (Android 16+ / API 36+):** check `NotificationManager.canPostPromotedNotifications` (or `NotificationManagerCompat.canPostPromotedNotifications` in `androidx.core:core` 1.17.0+) before relying on promotion; direct users to `Settings.ACTION_APP_NOTIFICATION_PROMOTION_SETTINGS` with `Settings.EXTRA_APP_PACKAGE` (guarding `ActivityNotFoundException`). On Android 17 (API 37+), a `MetricStyle` Live Update status chip displays its critical metric automatically when `setShortCriticalText` is omitted.
 
 ## Desktop and large screens
 
@@ -508,6 +509,7 @@ screens as a first-class target.
   - "Promote products by using outsized dimensions and prominent positioning."
 - Reading and annotation: "A heads-up control pane puts palettes and tools within easy reach for comments, annotations, notes, and highlighting." Keep comments, notes, and bookmarks in a collapsible supporting pane.
 - Media detail: embed a supporting panel "while maintaining an immersive viewing experience."
+- Expressive media case study (Jetcaster): replaces tabs with a `HorizontalFloatingToolbar` for Library/Discover, contrasts an oversized play button with smaller secondary playback buttons, frames artwork in scalloped shapes with a curved playback progress indicator, adapts to two panes (browse + supporting pane) on tablets and flat foldables, splits artwork/progress from controls across the fold in tabletop posture, and adapts to circular Wear OS displays.
 - Foldable dual-screen: content can show on both screens at once (rear-camera selfies, a dual-screen interpreter). This is hardware-specific.
 - Kids (ages 2 to 8, ABCmouse): "Small hands need bigger touch targets and forgiving gestures. Pre-readers need visual and audio cues over text." Build clear progress markers into the flow, and avoid too many choices at once.
 
@@ -538,7 +540,7 @@ From `/develop/adaptive-apps` (guides, cookbook, and quality guidelines), fetche
 
 ### Grid, FlexBox, and lazy grids
 
-Grid and FlexBox are stable from Compose 1.13 (BOM 2026.11.01). Pick by structure:
+Grid and FlexBox are stable from Compose 1.13 (BOM `2026.11.01`, current BOM `2026.12.00`). Pick by structure:
 
 | Need | Use |
 | --- | --- |
@@ -644,7 +646,7 @@ From `/develop/ui/compose`, fetched November 2026. Like the adaptive guides, the
 
 ### Motion in code
 
-- **Springs are the default for a reason:** "`spring` can handle interruptions more smoothly than duration-based `AnimationSpec` types because it guarantees the continuity of velocity when target value changes amid animations." "`spring` is used as the default AnimationSpec by many animation APIs, such as `animate*AsState` and `updateTransition`." Keyframes suit preset animations; "if you're working with user-driven points, it's preferable to use springs to achieve a similar smoothness between points because those are interruptible." The pages' samples use `tween(...)` durations as API demos, not as rules; the skill's `MotionScheme` springs still apply ([material-3.md](material-3.md), Motion).
+- **Springs are the default for a reason:** "`spring` can handle interruptions more smoothly than duration-based `AnimationSpec` types because it guarantees the continuity of velocity when target value changes amid animations." "`spring` is used as the default AnimationSpec by many animation APIs, such as `animate*AsState` and `updateTransition`." Keyframes suit preset animations (and `ArcMode.ArcAbove` / `ArcBelow` move 2D `Offset`/`DpOffset` values along curved arcs; `PathEasing` handles monotonic multi-segment easing paths; `StartOffset` delays or fast-forwards only the first iteration of `repeatable`/`infiniteRepeatable`); "if you're working with user-driven points, it's preferable to use springs to achieve a similar smoothness between points because those are interruptible." The pages' samples use `tween(...)` durations as API demos, not as rules; the skill's `MotionScheme` springs still apply ([material-3.md](material-3.md), Motion).
 - **Touch wins:** "you might need to interrupt an ongoing animation when touch events begin, because user interaction should have the highest priority." Gesture-driven values use `Animatable`: stop on touch down, `snapTo` while dragging, decay on fling, and animate back to rest. `animate*AsState` retargets on its own: "If there's already an animation in flight, the animation starts from its current value (and velocity) and animates toward the target value."
 - **Which API:**
 

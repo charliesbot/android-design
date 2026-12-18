@@ -58,7 +58,6 @@ Text(category.name)
 // for CategorySection, and again for HighlightedSnacks.
 HighlightedSnacks(snacks = category.snacks)
 }
-
 ```
 
 Instead of forcing structural equality on collections, preserve the collection's instance reference across emissions (for example, by caching transformations in your `ViewModel` or with `remember`) so Compose can skip using instance equality (`===`). Consider `ImmutableList` or stability annotations on collection-holding models only when you can't preserve the collection's instance reference and benchmarks confirm that structural equality checks are faster than recomposing. If you're using a Kotlin version lower than 2.0.20, enable Strong skipping mode first.
@@ -83,7 +82,6 @@ val id: Long,
 val name: String,
 val price: Long
 )
-
 ```
 
 Whether you use the `@Immutable` or `@Stable` annotation, the Compose compiler marks the `SnackSummary` class as stable and compares it using `Object.equals()`.

@@ -54,7 +54,7 @@ Text("Single item", itemModifier)
 - The `rows` property specifies how to arrange the grid content.
   - For a vertical grid, use the `columns` property to specify the arrangement.
 
-- `items(itemsList)` adds `itemsList` to `LazyHorizontalGrid`. The lambda renders a `Text` composable for each item and set the text to the item description.
+- `items(itemsList)` adds `itemsList` to `LazyHorizontalGrid`. The lambda renders a `Text` composable for each item and sets the text to the item description.
 - `item()` adds a single item to `LazyHorizontalGrid` while the lambda renders a single `Text` composable in a similar manner to `items()`.
 - `GridCells.Fixed` defines the number of rows or columns.
 - To create a grid with as many rows as possible, set the number of rows using `GridCells.Adaptive`.

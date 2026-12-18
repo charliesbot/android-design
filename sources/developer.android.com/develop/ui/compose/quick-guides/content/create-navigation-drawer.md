@@ -13,6 +13,7 @@ In Material Design, there are two types of navigation drawers:
 - **Modal:** Appears over the top of other content within a screen.
 
 ## Results
+[IMAGE] Two navigation drawers listing Inbox, Outbox, and Favorites under a Mail heading
 
 **Figure 1.** A standard navigation drawer (left) and a modal navigation drawer (right).
 

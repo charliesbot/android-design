@@ -13,13 +13,9 @@ Source: https://m3.material.io/components/buttons
 [IMAGE] 5 variants of buttons.
 
 _- Elevated button
-
 - Filled button
-
-- Filled tonal button
-
+- Tonal button
 - Outlined button
-
 - Text button_
 
 #### Availability & resources
@@ -543,11 +539,8 @@ Consider placing additional actions in a navigation rail, set of chips, text lin
 
 _A: Default button; B: Toggle (unselected); C: Toggle (selected) for five button styles, in order of emphasis:
 - Elevated button
-
 - Filled button
-
-- Filled tonal button
-
+- Tonal button
 - Outlined button
 - Text button_
 
@@ -699,7 +692,7 @@ _Filled buttons can be responsive to the layout grid and help emphasize main act
 
 The **tonal** button style is useful in contexts where a lower-priority button requires slightly more emphasis than an outline would give, such as **Next** in an onboarding flow. Tonal buttons use the secondary color mapping.
 
-[IMAGE] Shopping app with 2 tonal-style filled buttons.
+[IMAGE] Shopping app with 2 tonal buttons.
 
 _The tonal style has less emphasis than filled or emphasis_
 

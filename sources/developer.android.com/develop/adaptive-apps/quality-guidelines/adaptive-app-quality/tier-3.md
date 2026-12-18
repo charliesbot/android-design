@@ -5,7 +5,7 @@ Apps that are Adaptive ready run full screen on all form factors and provide bas
 
 [IMAGE] Depiction of the three quality tiers as layers stacked vertically with the bottom tier highlighted.
 
-Adaptive ready apps must first fulfill the core app quality requirements—in particular, the User experience requirements. Tier 3 (Adaptive ready) defines the baseline quality standard for apps on foldables and large screens on Google Play.
+Adaptive ready apps must first fulfill the core app quality requirements—in particular, the User experience requirements.
 
 ## Guidelines
 

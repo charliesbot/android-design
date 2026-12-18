@@ -108,6 +108,7 @@ Load only the matching reference file for the components on the current screen:
 | `ListItem(headlineContent=)` + dividers | Segmented expressive list | `SegmentedListItem` spaced by `ListItemDefaults.SegmentedGap` |
 | Flat dropdown menu | Grouped vertical menu | `DropdownMenuPopup` + `DropdownMenuGroup` |
 | One-size buttons | Sized, morphing buttons (XS 32 to XL 136dp) | `Button(shapes = ButtonDefaults.shapesFor(height))` |
+| Assist / suggestion chips | XS square buttons (outlined or elevated) | `OutlinedButton` / `ElevatedButton` at `ButtonDefaults.ExtraSmallContainerHeight` |
 
 - App bars hold navigation plus 1 (at most 2) essential actions; page controls go in a floating toolbar, and local navigation uses a labeled floating toolbar with one selected pill (separate from any navigation bar).
 - One FAB per screen for the top screen-wide action only; keep button group items equal in size and shape `(default)`.

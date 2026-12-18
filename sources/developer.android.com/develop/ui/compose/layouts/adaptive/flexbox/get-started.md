@@ -8,7 +8,7 @@ This page describes how to implement basic `FlexBox` layouts.
 
 ```
 [versions]
-compose = "1.14.0-alpha01"
+compose = "1.14.0-alpha03"
 
 [libraries]
 androidx-compose-foundation-layout = { group = "androidx.compose.foundation", name = "foundation-layout", version.ref = "compose" }

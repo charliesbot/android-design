@@ -3,13 +3,13 @@ Source: https://m3.material.io/components/navigation-bar
 
 ## Overview
 
-- Use navigation bars in compact or medium window sizes
+- Use navigation bars in compact or medium breakpoints
 - Can contain 3-5 destinations of equal importance
 - Destinations don't change. They should be consistent across app screens.
 
 [IMAGE] Two navigation bars of different widths with 4 destinations.
 
-_Navigation bar for compact and medium window sizes_
+_Navigation bar for compact and medium breakpoints_
 
 #### Availability & resources
 
@@ -23,7 +23,7 @@ Variants and naming:
 - Baseline navigation bar is no longer recommended
 - Added **flexible **navigation bar
   - Shorter height
-  - Can be used in medium window sizes with horizontal navigation items
+  - Can be used in medium breakpoints with horizontal navigation items
 
 Color:
 - Active label changed from **on-surface-variant** to **secondary**

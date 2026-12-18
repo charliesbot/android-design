@@ -128,11 +128,11 @@ _In a **single-action list**, each item is a single tappable area_
 
 _**Multi-action list** items include a primary action, and one or more secondary actions_
 
-[IMAGE] A list with 1 item selected.
+[IMAGE] A list with radio buttons and 1 item selected.
 
 _A **single-select list**_
 
-[IMAGE] A list with 2 items selected.
+[IMAGE] A list with checkboxes and 2 items selected.
 
 _A **multi-select list**_
 
@@ -249,18 +249,19 @@ Slots require custom code implementation that you must create and maintain
 The **leading** and **trailing** slot positions must be a smaller width than the **content** section.
 
 1. **Leading slots** can contain:
-- Visual elements: Avatar, icon, image, or video thumbnail
-- Selection controls: Checkbox, radio button, or switch
-- Customizations: Badge or larger image
+- Elements: Avatar, checkbox, icon, image, radio button, switch, or video thumbnail
+- Customizations: Badge* or larger image
 
 2. **Content slots** must be the largest-width slot and can contain:
 - Default content: Label text, supporting text
-- Optional add-ons: Badge, icon, in-line label, or more text elements
+- Optional add-ons: Badge*, icon, in-line label, or more text elements
 - Avoid long lines of text to preserve readability
 
 3. **Trailing slots** can contain:
-- Action elements or text: Icon, icon button, or trailing text
-- Selection controls: Checkbox, radio button, or switch
+- Elements: Checkbox, icon, icon button, radio button, or switch
+- Trailing text
+
+* Adding badges isn't supported on web
 
 [IMAGE] Slot diagram showing slot placement in the middle of the list.
 
@@ -667,13 +668,14 @@ _Limit supporting text to one to three lines_
 A leading icon should provide a quick visual cue that relates to the item's label text, helping people scan the list.
 
 **Trailing icon**
-A trailing icon is often used to communicate status or indicate an action, like **Show more**.
+A trailing icon shows an item's status, like locked or pinned. It isn't interactive.
 
-[IMAGE] Leading icons should relate to the label text 
-A list of items with leading and trailing icons on a mobile device.
+To add a trailing action, use an icon button instead. Use selection controls to let people select an item or turn a setting on or off.
 
-_- Leading icons should relate to the label text
-- Trailing icons can communicate an action_
+[IMAGE] A list of items with leading and trailing icons on a mobile device.
+
+_- A leading icon should relate to the label text
+- A trailing icon shows status, like a locked or pinned state_
 
 ##### Leading media
 
@@ -699,9 +701,11 @@ Use square or rectangular images for other content, such as products or videos.
 
 _Use an expressive, circular avatar to represent a person or entity_
 
-###### Primary & secondary actions
+###### Primary & secondary action areas
 
-Use spacing to draw attention to the most important aspect of the list item, usually the primary action area or key content.
+Use size and color to draw attention to the most important aspect of the list item, usually the primary action area or key content.
+
+More on multi-action lists
 
 [IMAGE] A folder icon in the primary action area takes up the full height of the list item.
 
@@ -711,7 +715,7 @@ _The primary action takes up more space:
 
 2. Secondary action area_
 
-[IMAGE] A list item has an avatar in the more distinguishing content position on the left, and “15 min” trailing text on the right.
+[IMAGE] A list item has an avatar in the more distinguishing content position on the left, and “15 mins” trailing text on the right.
 
 _Align content by importance:
 
@@ -885,13 +889,15 @@ Multi-action lists can support multiple nested actions within a list item.
 
 The primary action should take up the majority of the space in the leading and content positions.
 
-Place supplementary actions, like a bookmark or menu, in the trailing position.
+Place secondary actions, like a bookmark or menu, in the trailing position.
+
+Limit trailing actions to two or three.
 
 More on multi-action accessibility
 
-[IMAGE] A 3-item song list where each item has 2 trailing icons: a bookmark and overflow menu.
+[IMAGE] A 3-item song list where each item has 2 trailing icon buttons: a bookmark and overflow menu.
 
-_Place supplementary actions in the trailing position of a list item_
+_Place secondary actions in the trailing position of a list item_
 
 ###### Non-interactive
 
@@ -1020,13 +1026,13 @@ _**Space** or **Enter** keys activate an element in a list_
 
 ##### Multi-action lists
 
-Multi-action list items contain a primary action and at least one supplementary action.
+Multi-action list items contain a primary action and at least one secondary action.
 
 The list item as a whole isn't selectable; only the individual actions are.
 
 A person should be able to use a keyboard to:
 - **Tab** to the list item, which focuses the first element
-- Move between between all focusable elements in the list using the **Up**, **Down**, **Left**, and **Right** arrow keys
+- Move between between all focusable elements in the list using the arrow keys
 - Activate a focused element using **Space** or **Enter**
 
 More on multi-action lists

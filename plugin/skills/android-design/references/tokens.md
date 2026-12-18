@@ -68,10 +68,10 @@ Reuse 2 to 3 voices app-wide; express state through weight (`700` to `900` selec
 
 | Token | Default | Typical use |
 | --- | --- | --- |
-| `extraSmall` | 4dp | Chips, snackbars |
-| `small` | 8dp | Text fields, menus |
-| `medium` | 12dp | Cards |
-| `large` | 16dp | FABs, large-screen sheets |
+| `extraSmall` | 4dp | Snackbars |
+| `small` | 8dp | Menus |
+| `medium` | 12dp | Cards, expressive chips (unselected) |
+| `large` | 16dp | FABs, expressive text fields, large-screen sheets |
 | `largeIncreased` | 20dp | Expressive containers |
 | `extraLarge` | 28dp | Dialogs, bottom sheets |
 | `extraLargeIncreased` | 32dp | Expressive hero containers |

@@ -27,7 +27,7 @@ Use pickers to set non-enum or boolean states to debug your Compose animation us
 
 [IMAGE] Pick precise values for animation previews
 
-Animation Preview supports the `updateTransition`, `AnimatedVisibility`, `animate*AsState`, `CrossFade`, `rememberInfiniteTransition`, and `AnimatedContent` APIs. To access the latest features, use Animation Preview with Android Studio Rabbit 2 and `compose.animation` 1.12.1 and higher.
+Animation Preview supports the `updateTransition`, `AnimatedVisibility`, `animate*AsState`, `CrossFade`, `rememberInfiniteTransition`, and `AnimatedContent` APIs. To access the latest features, use Animation Preview with Android Studio Rabbit 3 and `compose.animation` 1.13.1 and higher.
 
 ## Recommended for you
 - Note: link text is displayed when JavaScript is off

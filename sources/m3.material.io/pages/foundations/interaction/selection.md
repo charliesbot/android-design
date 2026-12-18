@@ -11,8 +11,20 @@ Source: https://m3.material.io/foundations/interaction/selection
 
 #### Resources
 
-| Type | Link | Status
-| Design | Design Kit (Figma) | Available
+|
+
+Type |
+
+Link |
+
+Status
+|
+
+Design |
+
+Design Kit (Figma) |
+
+Available
 
 #### Selection indicators
 
@@ -55,7 +67,7 @@ The color and shape of the active indicator varies between components. In these 
 
 _Selected components with active indicators:
 - Tab
-- Navigation drawer_
+- Expanded navigation rail_
 
 #### Types of selection
 
@@ -69,7 +81,7 @@ On touch devices, select items using:
 
 _Items in a list selected via touch_
 
-##### Entering and exiting selection mode
+##### Entering & exiting selection mode
 
 To select an item and enter selection mode, long press the item or use a shortcut, such as tapping the item’s avatar. To select additional items, tap each of them.
 
@@ -81,7 +93,7 @@ _Entering and exiting selection mode_
 
 ##### Larger selections
 
-To select multiple items simultaneously, long press and drag across items. Don’t use this gesture combination if it is already in use to pick up and move items, like cards.
+To select multiple items simultaneously, long press and drag across items. Don’t use this gesture combination if it's already in use to pick up and move items, like cards.
 
 [VIDEO DO] Long press and drag used to select multiple images in a photo feed.
 

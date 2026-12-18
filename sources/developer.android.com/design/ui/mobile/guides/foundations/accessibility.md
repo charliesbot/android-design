@@ -60,3 +60,5 @@ while the UI on the right also provides an additional affordance in the form
 of a trash icon button.
 
 **Figure 3: **The UI on the left lets the user delete only by swiping, while the UI on the right also provides an additional affordance in the form of a trash icon button.
+
+## Additional resources

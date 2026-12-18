@@ -377,14 +377,14 @@ fontWeight = FontWeight.Normal
 Material 3 represents elevation mainly using tonal color overlays. This is a new way to differentiate containers and surfaces from each other — increasing tonal elevation uses a more prominent tone — in addition to shadows.
 [IMAGE] Tonal elevation with shadow elevation
 
-**Figure 12**. Tonal elevation with shadow elevationE
+**Figure 12**. Tonal elevation with shadow elevation
 
 Elevation overlays in dark themes have also changed to tonal color overlays in Material 3. The overlay color comes from the primary color slot.
 [IMAGE] Shadow elevation vs Tonal elevation in Material Design 3
 
 **Figure 13**. Shadow elevation versus Tonal elevation in Material Design 3
 
-The M3 Surface — the backing composable behind most M3 components — includes support for both tonal and shadow elevation:
+The M3 `Surface` — the backing composable behind most M3 components — includes support for both tonal and shadow elevation:
 
 ```
 Surface(
@@ -562,7 +562,7 @@ Accessibility standards built into Material components are designed to provide a
 Dynamic color is designed to meet accessibility standards for color contrast. The system of tonal palettes is critical to making any color scheme accessible by default.
 
 Material's color system provides standard tone values and measurements that can be used to meet accessible contrast ratios.
-[IMAGE] Reply sample app: Primary, secondary and tertiary tonal pallets (top to bottom)
+[IMAGE] Reply sample app: Primary, secondary and tertiary tonal palettes (top to bottom)
 
 **Figure 19**. Reply sample app: Primary, secondary and tertiary tonal palettes (top to bottom)
 

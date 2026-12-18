@@ -416,7 +416,9 @@ disabledElevation = 2.dp,
 
 ## Ripples
 
-Material components use ripples to indicate they're being interacted with. If you're using `MaterialTheme` in your hierarchy, a `Ripple` is used as the default `Indication` inside modifiers such as `clickable` and `indication`. **Caution:** `RippleTheme` and `LocalRippleTheme` are deprecated. Use `RippleConfiguration` and `LocalRippleConfiguration` instead. For migration instructions, see Migrate from `RippleTheme`.
+Material components use ripples to indicate they're being interacted with. If you're using `MaterialTheme` in your hierarchy, a `Ripple` is used as the default `Indication` inside modifiers such as `clickable` and `indication`.
+
+**`RippleTheme` and `LocalRippleTheme` are deprecated in Compose Material 1.7.0.** Use `RippleConfiguration` and `LocalRippleConfiguration` instead. For migration instructions, see Migrate from `RippleTheme`.
 
 In most cases you can rely on the default `Ripple`. If you need to configure their appearance, you can use `RippleTheme` to change properties like color and alpha.
 

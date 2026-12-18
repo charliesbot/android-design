@@ -71,26 +71,29 @@ The `clickable` modifier also adds additional behavior:
 - Supports keyboard or joystick interaction by allowing focus and pressing `Enter` or the center of the d-pad to interact.
 - Make the element hoverable, so it responds to the mouse or stylus hovering over it.
 
-## Long-press to show a contextual context menu
+## Long-press to show a context menu
 
 `combinedClickable` lets you add double tap or long-press behavior in addition to normal click behavior. You can use `combinedClickable` to show a context menu when a user touches and holds a grid image:
 
 ```
+@Composable
+private fun ImageGridContextMenu(photos: List<Photo>) {
+var activePhotoId by rememberSaveable { mutableStateOf<Int?>(null) }
 var contextMenuPhotoId by rememberSaveable { mutableStateOf<Int?>(null) }
 val haptics = LocalHapticFeedback.current
 LazyVerticalGrid(columns = GridCells.Adaptive(minSize = 128.dp)) {
 items(photos, { it.id }) { photo ->
 ImageItem(
 photo,
-**            Modifier**
-**                .combinedClickable(**
-**                    onClick = { activePhotoId = photo.id },**
-**                    onLongClick = {**
-**                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)**
-**                        contextMenuPhotoId = photo.id**
-**                    },**
-**                    onLongClickLabel = stringResource(R.string.open_context_menu)**
-**                )**
+**                Modifier**
+**                    .combinedClickable(**
+**                        onClick = { activePhotoId = photo.id },**
+**                        onLongClick = {**
+**                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)**
+**                            contextMenuPhotoId = photo.id**
+**                        },**
+**                        onLongClickLabel = stringResource(R.string.open_context_menu)**
+**                    )**
 )
 }
 }
@@ -99,6 +102,13 @@ PhotoActionsSheet(
 photo = photos.first { it.id == contextMenuPhotoId },
 onDismissSheet = { contextMenuPhotoId = null }
 )
+}
+if (activePhotoId != null) {
+FullScreenImage(
+photo = photos.first { it.id == activePhotoId },
+onDismiss = { activePhotoId = null }
+)
+}
 }
 ```
 
@@ -119,8 +129,8 @@ val strClose = stringResource(R.string.close)
 Box(
 modifier
 // handle pointer input
-.pointerInput(onClose) { detectTapGestures { onClose() } }
-**            // handle accessibility services**
+**            .pointerInput(onClose) { detectTapGestures { onClose() } }**
+// handle accessibility services
 .semantics(mergeDescendants = true) {
 contentDescription = strClose
 onClick {
@@ -151,24 +161,26 @@ Sometimes `clickable` and `combinedClickable` do not include enough information 
 
 Let's look at the image detail screen again. A best practice is to make it possible to zoom in on the image by double tapping:
 
-As you can see in the video, zooming in occurs around the position of the tap event. The result is different when we zoom in on the left part of the image versus the right part. We can use the `pointerInput` modifier in combination with the `detectTapGestures` to incorporate the tap position into our calculation:
+As you can see in the video, zooming in occurs around the position of the tap event. The result is different when you zoom in on the left part of the image versus the right part. You can use the `pointerInput` modifier in combination with `detectTapGestures` to incorporate the tap position into your calculation:
 
 ```
+@Composable
+private fun ImageWithZoom(photo: Photo, modifier: Modifier = Modifier) {
 var zoomed by remember { mutableStateOf(false) }
 var zoomOffset by remember { mutableStateOf(Offset.Zero) }
 Image(
 painter = rememberAsyncImagePainter(model = photo.highResUrl),
 contentDescription = null,
 modifier = modifier
-**        .pointerInput(Unit) {**
-**            detectTapGestures(**
-**                onDoubleTap = { tapOffset ->**
-**                    zoomOffset = if (zoomed) Offset.Zero else**
-**                        calculateOffset(tapOffset, size)**
-**                    zoomed = !zoomed**
-**                }**
-**            )**
-**        }**
+**            .pointerInput(Unit) {**
+**                detectTapGestures(**
+**                    onDoubleTap = { tapOffset ->**
+**                        zoomOffset = if (zoomed) Offset.Zero else**
+**                            calculateOffset(tapOffset, size)**
+**                        zoomed = !zoomed**
+**                    }**
+**                )**
+**            }**
 .graphicsLayer {
 scaleX = if (zoomed) 2f else 1f
 scaleY = if (zoomed) 2f else 1f
@@ -176,12 +188,19 @@ translationX = zoomOffset.x
 translationY = zoomOffset.y
 }
 )
+}
+
+private fun calculateOffset(tapOffset: Offset, size: IntSize): Offset {
+val offsetX = (-(tapOffset.x - (size.width / 2f)) * 2f)
+.coerceIn(-size.width / 2f, size.width / 2f)
+return Offset(offsetX, 0f)
+}
 ```
 
 ## Recommended for you
 - Note: link text is displayed when JavaScript is off
 - Understand gestures
-- Material Design 2 in Compose
+- Material Design 3 in Compose
 - Kotlin for Jetpack Compose
 
 Previous  arrow_back   Understand gestures

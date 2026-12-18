@@ -34,9 +34,7 @@ val selectedDate = datePickerState.selectedDateMillis?.let {
 convertMillisToDate(it)
 } ?: ""
 
-Box(
-modifier = Modifier.fillMaxWidth()
-) {
+Box {
 OutlinedTextField(
 value = selectedDate,
 onValueChange = { },
@@ -45,32 +43,37 @@ readOnly = true,
 trailingIcon = {
 IconButton(onClick = { showDatePicker = !showDatePicker }) {
 Icon(
-imageVector = Icons.Default.DateRange,
+painter = rememberVectorPainter(AppIcons.DateRange),
 contentDescription = "Select date"
 )
 }
 },
 modifier = Modifier
-.fillMaxWidth()
+.width(360.dp)
 .height(64.dp)
 )
 
 if (showDatePicker) {
 Popup(
 onDismissRequest = { showDatePicker = false },
-alignment = Alignment.TopStart
+alignment = Alignment.TopStart,
+// Place the picker 8dp below the 64dp-tall text field.
+offset = IntOffset(x = 0, y = with(LocalDensity.current) { 72.dp.roundToPx() })
 ) {
-Box(
-modifier = Modifier
-.fillMaxWidth()
-.offset(y = 64.dp)
-.shadow(elevation = 4.dp)
-.background(MaterialTheme.colorScheme.surface)
-.padding(16.dp)
+Surface(
+modifier = Modifier.width(360.dp),
+shape = MaterialTheme.shapes.large,
+color = MaterialTheme.colorScheme.surfaceContainerHigh,
+shadowElevation = 6.dp
 ) {
 DatePicker(
 state = datePickerState,
-showModeToggle = false
+title = null,
+headline = null,
+showModeToggle = false,
+colors = DatePickerDefaults.colors(
+containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+)
 )
 }
 }
@@ -89,7 +92,7 @@ onValueChange = { },
 label = { Text("DOB") },
 placeholder = { Text("MM/DD/YYYY") },
 trailingIcon = {
-Icon(Icons.Default.DateRange, contentDescription = "Select date")
+Icon(painter = rememberVectorPainter(AppIcons.DateRange), contentDescription = "Select date")
 },
 modifier = modifier
 .fillMaxWidth()
@@ -116,8 +119,15 @@ onDismiss = { showModal = false }
 }
 
 fun convertMillisToDate(millis: Long): String {
-val formatter = SimpleDateFormat("MM/dd/yyyy", Locale.getDefault())
-return formatter.format(Date(millis))
+val formatter = LocalDate.Format {
+monthNumber()
+char('/')
+day()
+char('/')
+year()
+}
+val date = Instant.fromEpochMilliseconds(millis).toLocalDateTime(TimeZone.UTC).date
+return formatter.format(date)
 }
 ```
 **Note:** This example is self-contained. For how you can expose the selected date to a parent composable, see the other examples.
@@ -148,9 +158,9 @@ A modal date picker displays a dialog that floats over the screen. To implement 
 @Composable
 fun DatePickerModal(
 onDateSelected: (Long?) -> Unit,
-onDismiss: () -> Unit
+onDismiss: () -> Unit,
+datePickerState: DatePickerState = rememberDatePickerState(),
 ) {
-val datePickerState = rememberDatePickerState()
 
 DatePickerDialog(
 onDismissRequest = onDismiss,
@@ -241,9 +251,9 @@ The following snippet demonstrates how to create a modal date picker with a rang
 @Composable
 fun DateRangePickerModal(
 onDateRangeSelected: (Pair<Long?, Long?>) -> Unit,
-onDismiss: () -> Unit
+onDismiss: () -> Unit,
+dateRangePickerState: DateRangePickerState = rememberDateRangePickerState(),
 ) {
-val dateRangePickerState = rememberDateRangePickerState()
 
 DatePickerDialog(
 onDismissRequest = onDismiss,
@@ -272,14 +282,14 @@ DateRangePicker(
 state = dateRangePickerState,
 title = {
 Text(
-text = "Select date range"
+text = "Select date range",
+modifier = Modifier.padding(start = 24.dp, end = 12.dp, top = 16.dp)
 )
 },
 showModeToggle = false,
 modifier = Modifier
 .fillMaxWidth()
 .height(500.dp)
-.padding(16.dp)
 )
 }
 }
@@ -306,10 +316,11 @@ To capture the selected date, track it in the parent composable as a `Long` and 
 ```
 // ...
 var selectedDate by remember { mutableStateOf<Long?>(null) }
+val dateFormatter = remember { DatePickerDefaults.dateFormatter() }
+val locale = LocalLocale.current.platformLocale
 // ...
 if (selectedDate != null) {
-val date = Date(selectedDate!!)
-val formattedDate = SimpleDateFormat("MMM dd, yyyy", LocalLocale.current.platformLocale).format(date)
+val formattedDate = dateFormatter.formatDate(selectedDate, locale)
 Text("Selected date: $formattedDate")
 } else {
 Text("No date selected")

@@ -395,10 +395,9 @@ content = { innerPadding ->
 }
 ```
 
-[IMAGE] A top app bar with a back arrow, the title 'TopAppBar', the subtitle 'Subtitle', and a favorite icon, above a list of items.
+[IMAGE] A top app bar with a back arrow, the title 'TopAppBar', the subtitle 'Subtitle', and a favorite icon collapsing and expanding as the list below scrolls.
 
-The following video shows the result of the preceding snippet:
-**Figure 7.** A top app bar with enter-always scroll behavior that collapses as the user scrolls down and expands as the user scrolls up.
+A top app bar with enter-always scroll behavior that collapses as the user scrolls down and expands as the user scrolls up.
 
 ###### Exit until collapsed
 
@@ -443,10 +442,9 @@ content = { innerPadding ->
 }
 ```
 
-[IMAGE] A medium flexible top app bar with a back arrow, a favorite icon, and the centered title 'Medium TopAppBar' and subtitle 'Subtitle' below them, above a list of items.
+[IMAGE] A medium flexible top app bar with a back arrow, a favorite icon, and the centered title 'Medium TopAppBar' and subtitle 'Subtitle' collapsing and expanding as the list below scrolls.
 
-The following video shows the result of the preceding snippet:
-**Figure 8.** A medium-sized, center-aligned top app bar that collapses as the user scrolls down.
+A medium-sized, center-aligned top app bar that collapses as the user scrolls down.
 
 **Large flexible**
 
@@ -487,10 +485,9 @@ content = { innerPadding ->
 }
 ```
 
-[IMAGE] A large flexible top app bar with a back arrow, a favorite icon, and the centered title 'Large TopAppBar' and subtitle 'Subtitle' below them, above a list of items.
+[IMAGE] A large flexible top app bar with a back arrow, a favorite icon, and the centered title 'Large TopAppBar' and subtitle 'Subtitle' collapsing and expanding as the list below scrolls.
 
-The following video shows the result of the preceding snippet:
-**Figure 9.** A large, center-aligned top app bar that collapses as the user scrolls down.
+A large, center-aligned top app bar that collapses as the user scrolls down.
 
 ## Bottom app bar
 
@@ -550,7 +547,7 @@ text = "Example of a scaffold with a bottom app bar."
 This implementation appears as follows:
 [IMAGE] A scaffold with the text 'Example of a scaffold with a bottom app bar.' and a bottom app bar with check, edit, microphone and image icon buttons and a floating action button with an 'add' icon.
 
-**Figure 10.** An example implementation of a bottom app bar.  **Note:** You can also use `BottomAppBar` without passing a value for `actions` and `floatingActionButton`. In that case, you can create a custom bottom app bar by filling `BottomAppBar` with content as you would other containers.
+**Figure 7.** An example implementation of a bottom app bar.  **Note:** You can also use `BottomAppBar` without passing a value for `actions` and `floatingActionButton`. In that case, you can create a custom bottom app bar by filling `BottomAppBar` with content as you would other containers.
 
 ### M3 Expressive update
 

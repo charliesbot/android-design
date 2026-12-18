@@ -47,5 +47,16 @@ class WriteAllGuardTest(unittest.TestCase):
         self.assertEqual([p.name for p in fresh.glob("*.md")], ["a.md"])
 
 
+class InScopeTest(unittest.TestCase):
+    def test_accepts_guide_routes(self):
+        self.assertTrue(fetch.in_scope("/design/ui/mobile/guides/styles/themes"))
+        self.assertTrue(fetch.in_scope("/develop/ui/compose/components/app-bars"))
+
+    def test_excludes_markdown_plain_text_mirrors(self):
+        self.assertFalse(fetch.in_scope("/design/ui/mobile.md"))
+        self.assertFalse(fetch.in_scope("/develop/ui/compose/bom.md"))
+        self.assertFalse(fetch.in_scope("/develop/ui/compose/bom.md.txt"))
+
+
 if __name__ == "__main__":
     unittest.main()

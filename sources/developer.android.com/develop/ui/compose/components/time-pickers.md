@@ -38,12 +38,11 @@ This snippet demonstrates how to implement a basic dial time picker.
 fun DialExample(
 onConfirm: () -> Unit,
 onDismiss: () -> Unit,
+initialTime: LocalTime = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).time,
 ) {
-val currentTime = Calendar.getInstance()
-
 val timePickerState = rememberTimePickerState(
-initialHour = currentTime.get(Calendar.HOUR_OF_DAY),
-initialMinute = currentTime.get(Calendar.MINUTE),
+initialHour = initialTime.hour,
+initialMinute = initialTime.minute,
 is24Hour = true,
 )
 
@@ -82,12 +81,11 @@ This snippet demonstrates how to implement a basic input style time picker.
 fun InputExample(
 onConfirm: () -> Unit,
 onDismiss: () -> Unit,
+initialTime: LocalTime = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).time,
 ) {
-val currentTime = Calendar.getInstance()
-
 val timePickerState = rememberTimePickerState(
-initialHour = currentTime.get(Calendar.HOUR_OF_DAY),
-initialMinute = currentTime.get(Calendar.MINUTE),
+initialHour = initialTime.hour,
+initialMinute = initialTime.minute,
 is24Hour = true,
 )
 
@@ -126,11 +124,11 @@ fun DialUseStateExample(
 onConfirm: (TimePickerState) -> Unit,
 onDismiss: () -> Unit,
 ) {
-val currentTime = Calendar.getInstance()
+val currentTime = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).time
 
 val timePickerState = rememberTimePickerState(
-initialHour = currentTime.get(Calendar.HOUR_OF_DAY),
-initialMinute = currentTime.get(Calendar.MINUTE),
+initialHour = currentTime.hour,
+initialMinute = currentTime.minute,
 is24Hour = true,
 )
 
@@ -159,8 +157,7 @@ DialUseStateExample(
 onDismiss = {
 showDialExample = false
 },
-onConfirm = {
-time ->
+onConfirm = { time ->
 selectedTime = time
 showDialExample = false
 },
@@ -168,16 +165,13 @@ showDialExample = false
 
 // ...
 
-if (selectedTime != null) {
-val cal = Calendar.getInstance()
-cal.set(Calendar.HOUR_OF_DAY, selectedTime!!.hour)
-cal.set(Calendar.MINUTE, selectedTime!!.minute)
-cal.isLenient = false
-Text("Selected time = ${formatter.format(cal.time)}")
+val currentSelectedTime = selectedTime
+if (currentSelectedTime != null) {
+val time = LocalTime(currentSelectedTime.hour, currentSelectedTime.minute)
+Text("Selected time = ${time.format(formatter)}")
 } else {
 Text("No time selected.")
 }
-
 ```
 
 For more detail, see the full implementation in the snippets app.

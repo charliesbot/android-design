@@ -1,4 +1,4 @@
-# Grids &amp; spacing
+# Grids & spacing
 Source: https://m3.material.io/foundations/layout/grids-spacing
 
 > Grids and spacing organize content and actions for any layout
@@ -135,7 +135,7 @@ _Bar and safety rulers align to the edges of a screen’s usable space, providin
 
 The title ruler creates consistency for the screen’s title, aligning the text, icons, and other components in an app bar.
 
-[IMAGE] 1 mobile and 1 desktop UI showing title rulers.
+[VIDEO] 1 mobile and 1 desktop UI showing title rulers.
 
 _The title ruler aligns with the title in an app bar_
 
@@ -145,7 +145,7 @@ Use content rulers to align and anchor key content, such as headlines and carous
 - First content ruler: Emphasizes major blocks like hero images, headlines, or primary components
 - Secondary rulers: Determine where supplementary text or actions begin
 
-[IMAGE] 1 mobile and 1 desktop UI showing content rulers.
+[VIDEO] 1 mobile and 1 desktop UI showing content rulers.
 
 _Content rulers offer flexible alignment options to help create a consistent layout across a product_
 

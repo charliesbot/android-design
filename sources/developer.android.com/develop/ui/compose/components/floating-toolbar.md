@@ -76,7 +76,7 @@ Icon(painter = rememberVectorPainter(AppIcons.Add), contentDescription = "Add")
 }
 ```
 
-[IMAGE] A scrollable list of items with an expanded horizontal floating toolbar near the bottom containing edit, favorite, add, and share icon buttons.
+[IMAGE] A scrollable list of items with a horizontal floating toolbar near the bottom collapsing and expanding as the list scrolls.
 
 ### Expandable vertical floating toolbar
 
@@ -122,7 +122,7 @@ Icon(painter = rememberVectorPainter(AppIcons.Add), contentDescription = "Add")
 }
 ```
 
-[IMAGE] A scrollable list of items with an expanded vertical floating toolbar along the right edge containing edit, favorite, add, and share icon buttons.
+[IMAGE] A scrollable list of items with a vertical floating toolbar along the right edge collapsing and expanding as the list scrolls.
 
 ### Scrollable floating toolbar
 
@@ -172,4 +172,4 @@ scrollBehavior = exitAlwaysScrollBehavior,
 }
 ```
 
-[IMAGE] A scrollable list of items with a horizontal floating toolbar near the bottom containing edit, favorite, add, and share icon buttons.
+[IMAGE] A scrollable list of items with a horizontal floating toolbar near the bottom sliding off and back on screen as the list scrolls.

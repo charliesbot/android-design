@@ -4,7 +4,7 @@ Production Android app setup for Material 3 Expressive (`androidx.compose.materi
 
 ## Versions
 
-- `androidx.compose.material3:material3`: **1.5.0+** (Compose BOM `2026.11.01`). (1.4.0 includes only `ShortNavigationBar`, `WideNavigationRail`, and `ModalWideNavigationRail`.)
+- `androidx.compose.material3:material3`: **1.5.0+** (Compose BOM `2026.12.00`). (1.4.0 includes only `ShortNavigationBar`, `WideNavigationRail`, and `ModalWideNavigationRail`.)
 - Toolchain: Compose `1.13` / Material 3 `1.5.0` require **Kotlin 2.2+**, **compileSdk 37.1**, and **AGP 9.1+** (AGP 9.4 needs Gradle 9.6). Check [Maven metadata](https://dl.google.com/dl/android/maven2/androidx/compose/material3/material3/maven-metadata.xml) when upgrading beyond `1.5.0`; `androidx.compose.material` (M2) is deprecated.
 - `@ExperimentalMaterial3ExpressiveApi`: `MaterialShapes`, `RoundedPolygon.toShape()` / `toPath()`, `Morph.toPath()`, `LoadingIndicator`, `ContainedLoadingIndicator`, `LoadingIndicatorDefaults`, pull-to-refresh loading indicator. `@ExperimentalMaterial3Api`: `AppBarWithSearch`, `carouselParallaxScrollEffect`, `BottomSheet`, `ModalBottomSheet`, `BottomSheetScaffold`, tooltips. Shape morphing uses `androidx.graphics:graphics-shapes` (exposed by `material3`).
 

@@ -5,6 +5,24 @@ Source: https://developer.android.com/develop/ui/compose/text/migrate-state-base
 
 This page provides examples of how you can migrate value-based `TextField`s to state-based `TextField`s. See the Configure text fields page for information on the differences between value and state-based `TextField`s.
 
+## Parameter mapping reference
+
+When migrating a `TextField`, `OutlinedTextField`, or `BasicTextField` from the deprecated `value` and `onValueChange` overload to the `TextFieldState` overload, convert positional arguments to named arguments and update the parameters using the following table:
+| Value-based overload  | State-based (`TextFieldState`) overload
+| `value`, `onValueChange`  | `state`
+| `singleLine = true`  | `lineLimits = TextFieldLineLimits.SingleLine`. Note that `SingleLine` visually renders line breaks as spaces, but pasted text still retains `\n` unless you strip line breaks using `InputTransformation`.
+| `maxLines`, `minLines`  | `lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines, maxHeightInLines)`
+| `visualTransformation`  | `outputTransformation`
+| `PasswordVisualTransformation()`  | `SecureTextField`, `OutlinedSecureTextField`, or `BasicSecureTextField` using `TextObfuscationMode`
+| `keyboardActions = KeyboardActions(onDone = { ... })`  | `onKeyboardAction = { performDefaultAction -> ... }`. Call `performDefaultAction()` inside the lambda to keep the default keyboard behavior.
+| `BasicTextField` only: `decorationBox = { innerTextField -> ... }`  | `BasicTextField` only: `decorator = { innerTextField -> ... }`. Call `innerTextField()` at most once, or omit it when custom cells draw the characters.
+| `onTextLayout = { result -> ... }`  | `onTextLayout = { getResult -> ... }`. Call `getResult()` lazily when you need the `TextLayoutResult`.
+| Filtering or modifying text input in `onValueChange`  | `inputTransformation = InputTransformation { ... }`. See Filtering through `onValueChange`.
+| `maxLength` check in `onValueChange`  | `InputTransformation.maxLengthReject(n)` or `InputTransformation.maxLengthTrim(n)`
+| Side effects in `onValueChange`  | Collect `snapshotFlow { state.text }` in a `LaunchedEffect`.
+| `SearchBarDefaults.InputField(query, onQueryChange, ...)`  | `SearchBarDefaults.InputField(textFieldState = ..., searchBarState = ..., ...)`
+| `rememberSaveable(stateSaver = TextFieldValue.Saver)`  | `rememberTextFieldState()`, or `rememberSaveable(saver = TextFieldState.Saver) { TextFieldState() }`
+
 ## Basic usage
 
 ###### Value-based
@@ -33,7 +51,7 @@ lineLimits = TextFieldLineLimits.SingleLine
 }
 ```
 
-- Replace the `value, onValueChange`, and `remember { mutableStateOf("")` } with `rememberTextFieldState()`.
+- Replace the `value, onValueChange`, and `remember { mutableStateOf("") }` with `rememberTextFieldState()`.
 - Replace `singleLine = true` with `lineLimits = TextFieldLineLimits.SingleLine`.
 
 ## Filtering through `onValueChange`
@@ -71,7 +89,7 @@ while (length > 0 && charAt(0) == '0') delete(0, 1)
 - Replace the value callback loop with `rememberTextFieldState()`.
 - Re-implement the filtering logic in `onValueChange` using `InputTransformation`.
 - Use `TextFieldBuffer` from the receiver scope of `InputTransformation` to update the `state`.
-  - `InputTransformation` is called exactly right after user input is detected.
+  - `InputTransformation` is called right after user input is detected.
   - Changes that are proposed by `InputTransformation` through `TextFieldBuffer` are applied immediately, avoiding a synchronization issue between the software keyboard and `TextField`.
 
 ## Credit card formatter `TextField`
@@ -139,9 +157,11 @@ if (length > 14) insert(14, "-")
 - Replace the filtering in `onValueChange` with an `InputTransformation` to set the max length of the input.
   - Refer to the Filtering through `onValueChange` section.
 
-- Replace `VisualTransformation` with `OutputTransformation` to add in dashes.
+- Replace `VisualTransformation` with `OutputTransformation` to add dashes.
+  - `OutputTransformation` doesn't edit the text inside the state, so you always get a clean string while accessing `state.text`.
   - With `VisualTransformation`, you are responsible for both creating the new text with the dashes and also calculating how the indices are mapped between the visual text and the backing state.
-  - `OutputTransformation` takes care of the offset mapping automatically. You just need to add the dashes in correct places using the `TextFieldBuffer` from `OutputTransformation.transformOutput`'s receiver scope.
+  - `OutputTransformation` takes care of the offset mapping automatically. You only need to add the dashes in the right places using the `TextFieldBuffer` from `OutputTransformation.transformOutput`'s receiver scope.
+  - Make granular edits such as `insert` in `OutputTransformation` rather than replacing the whole text using `replace(0, length, formatted)`. `OutputTransformation` calculates the offset mapping from each individual edit, so a full replacement is treated as one unbreakable unit and the cursor can't be placed inside it.
 
 ## Updating the state (simple)
 
@@ -283,13 +303,13 @@ visualTransformation = PasswordVisualTransformation()
 }
 ```
 
-This design perfectly fits with the `TextFields` that use the `value, onValueChange` state hoisting paradigm. However, there are unpredictable downsides to this approach when it comes to text input. The deep synchronization issues with this approach are explained in detail in the Effective state management for TextField in Compose blog post.
+This design fits with the `TextField`s that use the `value, onValueChange` state hoisting paradigm. However, there are unpredictable downsides to this approach when it comes to text input. The deep synchronization issues with this approach are explained in detail in the Effective state management for TextField in Compose blog post.
 
 The problem is that the new `TextFieldState` design is not directly compatible with the `StateFlow` backed ViewModel UI state. It may look strange to replace `username: String` and `password: String` with `username: TextFieldState` and `password: TextFieldState`, since `TextFieldState` is an inherently mutable data structure.
 
 A common recommendation is to avoid placing UI dependencies into a `ViewModel`. Although this is generally a good practice, it can sometimes be misinterpreted. This is particularly true for Compose dependencies that are purely data structures and don't carry any UI elements with them, like `TextFieldState`.
 
-Classes like `MutableState` or `TextFieldState` are simple state holders that are backed by Compose's Snapshot state system. They are no different from dependencies like `StateFlow` or `RxJava`. Therefore,we encourage you to re-evaluate how you apply the "no UI dependencies in ViewModel" principle in your code. Keeping a reference to a `TextFieldState` within your `ViewModel` is not an inherently bad practice. **Note:** The `@Composable rememberTextFieldState()` function includes the save-and-restore mechanism that comes with `rememberSaveable` and `TextFieldState.Saver`. If you initialize your `TextFieldState` in your ViewModel, handle this logic separately, as described in the Saved State module for ViewModel page.
+Classes like `MutableState` or `TextFieldState` are simple state holders that are backed by Compose's Snapshot state system. They are no different from dependencies like `StateFlow` or `RxJava`. Therefore, we encourage you to re-evaluate how you apply the "no UI dependencies in ViewModel" principle in your code. Keeping a reference to a `TextFieldState` within your `ViewModel` is not an inherently bad practice. **Note:** The `@Composable rememberTextFieldState()` function includes the save-and-restore mechanism that comes with `rememberSaveable` and `TextFieldState.Saver`. If you initialize your `TextFieldState` in your `ViewModel`, handle this logic separately using `by savedStateHandle.saveable(saver = TextFieldState.Saver) { TextFieldState() }`, as described in Compose State support.
 
 ### Recommended simple approach
 
@@ -314,7 +334,7 @@ SecureTextField(state = loginViewModel.passwordState)
 ```
 
 - Replace `MutableStateFlow<UiState>` with a couple `TextFieldState` values.
-- Pass those `TextFieldState` objects to `TextFields` in the `LoginForm` composable.
+- Pass those `TextFieldState` objects to `TextField`s in the `LoginForm` composable.
 
 ### Conforming approach
 
@@ -363,8 +383,15 @@ SecureTextField(passwordState)
 ```
 
 - Keep your `ViewModel` and `UiState` classes the same.
-- Instead of hoisting the state directly into `ViewModel` and making it the source of the truth for `TextFields`, turn `ViewModel` into a simple data holder.
+- Instead of hoisting the state directly into `ViewModel` and making it the source of the truth for `TextField`s, turn `ViewModel` into a data holder.
   - To do this, observe the changes to each `TextFieldState.text` by collecting a `snapshotFlow` in a `LaunchedEffect`.
 
-- Your `ViewModel` will still have the latest values from UI, but its `uiState: StateFlow<UiState>` won't be driving the `TextField`s.
+- Your `ViewModel` still has the latest values from UI, but its `uiState: StateFlow<UiState>` doesn't drive the `TextField`s.
 - Any other persistence logic implemented in your `ViewModel` can stay the same.
+
+## Additional resources
+
+To learn more about state-based text fields in Jetpack Compose, see the following resources:
+- Configure text fields
+- Style rich text input
+- Save UI state in Compose

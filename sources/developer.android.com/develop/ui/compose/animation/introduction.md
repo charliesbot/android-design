@@ -29,6 +29,10 @@ Learn more
 Use `InfiniteTransition` to animate properties continuously.
 Learn more
 
+###### Shared element transitions
+Learn how to transition shared content between screens and composables with the `sharedElement` and `sharedBounds` modifiers.
+Shared elements
+
 ###### Customize your animations
 Learn how to customize your animations duration, easing curve and spring configuration.
 Customize

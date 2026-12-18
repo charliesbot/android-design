@@ -84,6 +84,22 @@ label = "keyframe"
 )
 ```
 
+To move 2D values such as `Offset`, `IntOffset`, or `DpOffset` along a curved arc between keyframes instead of a straight line, chain `using` with `ArcMode`. Choose `ArcMode.ArcAbove` or `ArcMode.ArcBelow` for quarter-ellipse arcs, or `ArcMode.ArcLinear` for a straight segment:
+
+```
+val offset by animateOffsetAsState(
+targetValue = Offset(300f, 300f),
+animationSpec = keyframes {
+durationMillis = 500
+// Arc below from 0 ms to 250 ms.
+Offset(0f, 0f) at 0 using ArcMode.ArcBelow using FastOutSlowInEasing
+// Arc above from 250 ms to 500 ms.
+Offset(150f, 200f) at 250 using ArcMode.ArcAbove
+},
+label = "keyframe arc mode"
+)
+```
+
 ### Animate between keyframes smoothly with `keyframesWithSpline`
 
 To create an animation that follows a smooth curve as it transitions between values, you can use `keyframesWithSpline` instead of `keyframes` animation specs.
@@ -121,6 +137,24 @@ animation = tween(durationMillis = 300),
 repeatMode = RepeatMode.Reverse
 ),
 label = "repeatable spec"
+)
+```
+
+Pass `initialStartOffset` with a `StartOffset` to `repeatable` or `infiniteRepeatable` to offset only the start of the animation, rather than every iteration. Use `StartOffsetType.Delay` to wait before starting, or `StartOffsetType.FastForward` to jump ahead to a specific play time:
+
+```
+val value by animateFloatAsState(
+targetValue = 1f,
+animationSpec = repeatable(
+iterations = 3,
+animation = tween(durationMillis = 300),
+repeatMode = RepeatMode.Reverse,
+initialStartOffset = StartOffset(
+offsetMillis = 100,
+offsetType = StartOffsetType.FastForward
+)
+),
+label = "repeatable start offset"
 )
 ```
 
@@ -188,7 +222,29 @@ Compose provides several built-in `Easing` functions that cover most use cases. 
 - `EaseOut`
 - `EaseInOut`
 
-Compose also provides `EaseIn*`, `EaseOut*`, and `EaseInOut*` presets for the sine, quad, cubic, quart, quint, expo, circ, back, elastic, and bounce curves. Examples are `EaseInSine`, `EaseOutBack`, and `EaseInOutBounce`. For the full list, see `Ease` and related presets in the API reference. **Note:** Easing objects work the same way as instances of `Interpolator` classes in the platform. Instead of the `getInterpolation()` method, it has the `transform()` method.
+Compose also provides `EaseIn*`, `EaseOut*`, and `EaseInOut*` presets for the sine, quad, cubic, quart, quint, expo, circ, back, elastic, and bounce curves. Examples are `EaseInSine`, `EaseOutBack`, and `EaseInOutBounce`. For the full list, see `Ease` and related presets in the API reference.
+
+For a curve with multiple segments that a single `CubicBezierEasing` can't represent, create a `Path` from `(0f, 0f)` to `(1f, 1f)` and pass it to `PathEasing`. The `Path` must increase monotonically along the x-axis. Don't call `close` on it:
+
+```
+val pathEasing = remember {
+val path = Path().apply {
+moveTo(0f, 0f)
+cubicTo(0.05f, 0f, 0.133333f, 0.06f, 0.166666f, 0.4f)
+cubicTo(0.208333f, 0.82f, 0.25f, 1f, 1f, 1f)
+}
+PathEasing(path)
+}
+val value by animateFloatAsState(
+targetValue = 1f,
+animationSpec = tween(
+durationMillis = 500,
+easing = pathEasing
+),
+label = "path easing"
+)
+```
+**Note:** Easing objects work the same way as instances of `Interpolator` classes in the platform. Instead of the `getInterpolation()` method, it has the `transform()` method.
 
 ## Animate custom data types by converting to and from `AnimationVector`
 

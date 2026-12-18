@@ -77,7 +77,7 @@ color = Color.Blue, offset = offset, blurRadius = 3f
 }
 ```
 
-[IMAGE] The words
+[IMAGE] The words 'Hello world!' with a blurred blue shadow offset below and to the right.
 
 ## Add multiple styles in text
 
@@ -183,7 +183,7 @@ colors = gradientColors
 )
 ```
 
-[IMAGE] Using Brush API’s `linearGradient` function with a defined list of colors.
+[IMAGE] Text that reads, 'Do not allow people to dim your shine because they are blinded. Tell them to put some sunglasses on.', colored with a linear gradient from cyan through blue to purple.
 
 **Figure 3.** Using Brush API’s `linearGradient` function with a defined list of colors.
 
@@ -219,7 +219,7 @@ append("\nTell them to put some sunglasses on.")
 )
 ```
 
-[IMAGE] Using a default brush with linearGradient as a style for Text.
+[IMAGE] Three lines of text where only the middle line, 'because they are blinded.', is colored with a rainbow linear gradient.
 
 **Figure 4.** Using a default brush with `linearGradient` as a style for `Text`.
 
@@ -248,7 +248,7 @@ append("Compose ❤️")
 }
 ```
 
-[IMAGE] Using buildAnnotatedString and SpanStyle’s alpha parameter, along with linearGradient to add opacity to a span of text.
+[IMAGE] The text 'Text in Compose' and a heart emoji, colored with a rainbow gradient, where 'Text in' is drawn at half opacity.
 
 **Figure 5.** Using `buildAnnotatedString` and `SpanStyle`’s alpha parameter, along with `linearGradient` to add opacity to a span of text.
 
@@ -271,6 +271,8 @@ fontSize = 50.sp
 }
 }
 ```
+
+[IMAGE] Large text inside an outlined 400 dp wide box, scrolling horizontally with the basicMarquee modifier because it's too wide to fit.
 
 **Figure 6.** The `basicMarquee` modifier applied to text.
 

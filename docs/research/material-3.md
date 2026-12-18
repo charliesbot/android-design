@@ -13,9 +13,10 @@ lives in [material-3-wear-os.md](material-3-wear-os.md).
 
 ## Sources and status
 
-- **m3.material.io**, full text of content version `2026-09-16_06-10-03`: every
-  page under Get started, Foundations, Styles, Components, and Develop, plus the
-  four Expressive articles. Pages come from the site's content API at
+- **m3.material.io**, full text of every page under Get started, Foundations,
+  Styles, Components, and Develop, plus the Expressive articles and
+  `2026-wrapped` (refreshed Dec 2026, adding expressive chips and text fields).
+  Pages come from the site's content API at
   `https://m3.material.io/_dsm/content/m3/<version>/<page-id>.json`; the page
   manifest is embedded in the site's Angular bundle. The 110 pre-Expressive
   blog posts (2020 to 2024) were skipped.
@@ -31,8 +32,8 @@ lives in [material-3-wear-os.md](material-3-wear-os.md).
   adaptive layouts" (Jul 2026, `pLNJ-fNYTKU`), and "WearOS Material 3 shape
   morphing" (Jul 2025, `qEEo6AwgBjU`).
 - **androidx sources** for the released `material3-android-1.5.0` sources jar
-  (Nov 18, 2026, Compose BOM `2026.11.01`), official release notes, and Maven
-  metadata. See
+  (Nov 18, 2026; Compose BOM `2026.12.00` bundles `material3` 1.5.0 and Compose
+  1.13.1), official release notes, and Maven metadata. See
   [Compose API reference](#compose-api-reference-verified-november-2026).
 
 The most valuable pages for the skill:
@@ -1239,6 +1240,8 @@ defaults to the left column.
 | Baseline list | Expressive list (standard or segmented, highlighted selection, slots) |
 | Baseline menu | Vertical menu (standard or vibrant, gaps, submenus) |
 | Search bar plus search view | Search (contained style recommended, grows wider when focused) |
+| Assist chips and suggestion chips | Extra-small (XS) buttons (square, outlined or elevated); keep filter and input chips in Expressive |
+| Baseline text fields (with active indicator) | Expressive filled (default) and outlined text fields (rounded 16dp corners, no active indicator, inside label on outlined, optional connected grouping of <= 3 fields) |
 
 New or expanded:
 
@@ -1275,6 +1278,15 @@ New or expanded:
   a temporary mode such as editing.
 - **App bars:** can stay transparent on scroll with filled icon buttons
   floating over content; narrow icon buttons for Back.
+- **Chips:** filter and input chips only in Expressive (12dp unselected,
+  fully rounded selected; people chips always fully rounded; `onSurfaceVariant`
+  icons). Replace assist and suggestion chips with square outlined or elevated
+  XS buttons.
+- **Text fields:** filled by default (outlined only when filled lacks contrast
+  against the background), rounded 16dp corners, no active indicator, outlined
+  label inside the container, `surfaceContainer` fill, `onSurfaceVariant` label,
+  and optional connected grouping of at most 3 related fields (single-line
+  per-field errors).
 
 ## Restraint: collected cautions
 
@@ -1317,13 +1329,14 @@ accessible UX layer.
 ## Compose API reference (verified November 2026)
 
 Verified against the released `material3-android-1.5.0` sources jar (Nov 18,
-2026; Compose BOM `2026.11.01`). Source root:
+2026; latest Compose BOM `2026.12.00` ships `material3` 1.5.0 with Compose
+1.13.1). Source root:
 `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/`.
 
 ### Versions and stability
 
 - `androidx.compose.material3:material3`: **1.5.0** is stable (Nov 18, 2026,
-  bundled in Compose BOM `2026.11.01`, requiring Kotlin 2.2+ and `compileSdk`
+  bundled in Compose BOM `2026.11.01` and `2026.12.00`, requiring Kotlin 2.2+ and `compileSdk`
   37.1; announced on `/compose-material-3-is-stable`) and graduates almost all
   Expressive APIs to stable, giving every core Material 2 component a stable
   Material 3 equivalent alongside improved keyboard focus and accessibility

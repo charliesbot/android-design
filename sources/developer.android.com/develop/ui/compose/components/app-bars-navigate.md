@@ -43,30 +43,38 @@ modifier = Modifier.padding(innerPadding),
 
 Note the following in this example:
 - The composable `TopBarNavigationExample` defines a parameter `navigateBack` of type `() -> Unit`.
-- It passes `navigateBack` for the `navigationIcon` parameter of `CenterAlignedTopAppBar`.
+- It passes `navigateBack` to the `IconButton` inside the `navigationIcon` parameter of `CenterAlignedTopAppBar`.
 
-As such, whenever the user clicks the navigation icon in the top app back, it calls `navigateBack()`.
+Whenever the user taps the navigation icon in the top app bar, it calls `navigateBack`.
 
 ### Pass a function
 
-This example uses a back arrow for the icon. As such, the argument for `navigateBack()` should take the user to the previous destination.
+This example uses a back arrow for the icon, so the argument for `navigateBack` should take the user to the previous destination.
 
-To do so, pass `TopBarNavigationExample` a call to `NavController.popBackStack()`. You do this where you build your navigation graph. For example:
+To do so, pass `TopBarNavigationExample` a callback that removes the current key from the back stack, such as `{ backStack.removeLastOrNull() }`. You do this inside the `entryProvider` of your `NavDisplay`. For more information about creating and modifying a back stack, see Create a back stack. For example:
 
 ```
-NavHost(navController, startDestination = "home") {
-composable("topBarNavigationExample") {
-TopBarNavigationExample{ navController.popBackStack() }
+val backStack = rememberNavBackStack(Home)
+
+NavDisplay(
+backStack = backStack,
+entryProvider = entryProvider {
+entry<Home> {
+HomeScreen(
+onNavigateToDetails = { backStack.add(Details) },
+// ...
+)
 }
-// Other destinations...
-
+entry<Details> {
+TopBarNavigationExample(
+navigateBack = { backStack.removeLastOrNull() }
+)
+}
+}
+)
 ```
-**Note:** Using the same approach, you could implement a different action for the navigation icon. For example, you could use a house icon and pass a call to `navController.navigate("home")`.
+**Note:** Using the same approach, you can implement a different action for the navigation icon. For example, you can use a house icon and pass a callback that navigates to `Home`, such as `{ backStack.add(Home) }`.
 
 ## Additional resources
-
-For more information on how to implement navigation in your app, see the following series of guides:
-- Navigation with Compose
-- Create a NavController
-- Design your navigation graph
-- Navigate to a composable
+- Get started with Navigation 3
+- App bars

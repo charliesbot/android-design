@@ -33,39 +33,40 @@ Learn more about the Expressive research over on design.google.
 
 ###### Expressive components
 
-Fourteen new or updated components now feature more configuration capabilities, shape options, emphasized text, and other expressive updates.
+20+ new or updated components now feature more configuration capabilities, shape options, emphasized text, and other expressive updates.
 
 [VIDEO]
 
 _Even the smallest elements matter. Use the new and updated expressive components to create more compelling user interfaces._
 
+_Last updated December 2026_
+
+###### New components
+
+Button groups
+FAB menu
+Loading indicator
+Scroll fields
+Split buttons
+Toolbars
+
+###### Updated components
+
 App bars
-
-Button groups **new**
-
+Chips
 Common buttons
-
-Extended FAB
-
-FAB menu **new**
-
+Extended FABs
 FABs
-
 Icon buttons
-
-Loading indicator **new**
-
+Lists
+Menus
 Navigation bar
-
 Navigation rail
-
 Progress indicators
-
+Search
 Sliders
-
-Split button **new**
-
-Toolbars **new**
+Text fields
+Time pickers
 
 ##### Expressive styles
 
