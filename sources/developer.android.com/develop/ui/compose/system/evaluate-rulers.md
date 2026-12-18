@@ -15,7 +15,7 @@ Source: https://developer.android.com/develop/ui/compose/system/evaluate-rulers
 
 `Modifier.fitInside` allows apps to align content to system bars and display cutouts. It can be used instead of `WindowInsets`. `Modifier.fitOutside` is usually the inverse of `Modifier.fitInside`.
 
-For example, to verify that app content avoids the system bars and display cutout, you can use `fitInside(WindowInsetsRulers.safeDrawing.current)`.
+For example, to verify that app content avoids the system bars and display cutout, you can use `fitInside(WindowInsetsRulers.SafeDrawing.current)`.
 
 ```
 @Composable
@@ -50,10 +50,10 @@ N/A
 
 `SafeDrawing`  |   |
 
-N/A (use `StatusBar`, `CaptionBar`, `NavigationBar` instead)
+N/A (use `StatusBars`, `CaptionBar`, `NavigationBars` instead)
 |
 
-`StatusBar`  |   |
+`StatusBars`  |   |
 
 Using `Modifier.fitInside` and `Modifier.fitOutside` requires that the composables are constrained. This means you must define modifiers like `Modifier.size` or `Modifier.fillMaxSize`.
 
@@ -61,7 +61,7 @@ Some rulers like `Modifier.fitOutside` on `SafeDrawing` and `SystemBars` return 
 
 ### Avoid the IME with Modifier.fitInside
 
-To handle bottom elements with an IME with `Modifier.fitInside`, pass in a `RectRuler` that takes the innermost value of `NavigationBar` and `Ime`.
+To handle bottom elements with an IME with `Modifier.fitInside`, pass in a `RectRulers` that takes the innermost value of `NavigationBars` and `Ime`.
 
 ```
 @Composable
@@ -87,7 +87,7 @@ modifier = modifier.align(Alignment.BottomStart).fillMaxWidth()
 
 ### Avoid the status bar and caption bar with Modifier.fitInside
 
-Similarly, to verify top elements avoid the status bar and caption bar together with `Modifier.fitInside`, pass a `RectRuler` that takes the innermost value of `StatusBars` and `CaptionBar`.
+Similarly, to verify top elements avoid the status bar and caption bar together with `Modifier.fitInside`, pass a `RectRulers` that takes the innermost value of `StatusBars` and `CaptionBar`.
 
 ```
 @Composable

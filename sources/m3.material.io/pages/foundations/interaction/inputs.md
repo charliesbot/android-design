@@ -14,62 +14,92 @@ _Designing for inputs allows people to use the inputs they prefer, like a mouse 
 
 #### External inputs for devices
 
-People can use external inputs like a mouse, keyboard, or stylus with their phone, tablet, foldable, TV, laptop, or desktop computer. When someone connects an external input to their device, they expect it to behave in familiar and useful ways. Designing for different input methods can make a product more usable and accessible on all screen sizes.
+People can use external inputs like a mouse, keyboard, or stylus with their phone, tablet, foldable, TV, laptop, desktop computer, or XR device. When someone connects an external input to their device, they expect it to behave in familiar and useful ways. Designing for different input methods can make a product more usable and accessible on all screen sizes.
 
 ##### Common features of external inputs
 
-###### **Mouse**
+###### Mouse
 - Left and right click
 - Mouse wheel
 - Extra buttons
 
-###### **Trackpad**
+###### Trackpad
 - Left and right click
 - Gestures
 - Haptics
 
-###### **Physical keyboard**
+###### Physical keyboard
 - Replaces virtual keyboard
 - Media keys
 - Modifier keys
 
-[IMAGE] Image of a mouse.
+[IMAGE] A mouse with a scroll wheel.
 
-[IMAGE] Image of a laptop keyboard and trackpad.
+[IMAGE] A laptop keyboard with its trackpad highlighted.
 
-[IMAGE] Image of a keyboard.
+[IMAGE] A keyboard with its keys highlighted.
 
 ##### Input device behaviors
 
 Depending on the input device, designers and developers can implement behaviors that meet standard conventions and user expectations.
 
-| Input device action | Anticipated behavior
-| Mouse and trackpad movement
-| Show a mouse cursor on the screen
-| Primary click
-| Treat mouse clicks differently than touch events
-| Secondary click
-| Activate context menus
-| Hover
-| Change component states
-| Highlight | Allow text to be selected by the mouse cursor
-| Mouse wheel and trackpad two finger drag | Scroll list vertically and horizontally
-| Trackpad pinch
-| Zoom an element or page
-| Physical keyboard
-| Hide and show on screen keyboard
+|
 
-#### Mouse and cursor interactions
+**Input device action** |
 
-When an external mouse input device is used, a mouse cursor should be shown, regardless of the device type.
+**Anticipated behavior**
+|
+
+Mouse and trackpad movement |
+
+Show a mouse cursor on the screen
+|
+
+Primary click |
+
+Treat mouse clicks differently than touch events
+|
+
+Secondary click |
+
+Activate context menus
+|
+
+Hover |
+
+Change component states
+|
+
+Highlight |
+
+Allow text to be selected by the mouse cursor
+|
+
+Mouse wheel and trackpad two-finger drag |
+
+Scroll list vertically and horizontally
+|
+
+Trackpad pinch |
+
+Zoom an element or page
+|
+
+Physical keyboard |
+
+Hide and show on screen keyboard
+
+#### Mouse & cursor interactions
+
+When an external mouse is used, a mouse cursor should be shown, regardless of the device type.
 
 A mouse may be connected to tablets, laptops, phones, foldables, and more. On some devices, it's possible to use an external input device simultaneously with touch input.
 
-On devices that don't specifically recognize mouse or stylus input, the mouse is treated as touch input.
-
 ##### Primary click
 
-A mouse click or stylus tap should demonstrate the same feedback as touch input. One example of this is showing the ripple for a pressed state.
+On devices that don't specifically recognize mouse input, the mouse cursor input is mapped to touch input.
+
+A mouse click should demonstrate the same feedback as touch input. For example, showing a ripple to indicate a pressed state.
 
 [IMAGE] A view of a display with a visible mouse cursor.
 
@@ -79,30 +109,30 @@ _A visible mouse cursor is seen when the external input is connected_
 
 ###### Context menus
 
-A secondary click (whether using a single button or two fingers on a trackpad) should activate a context menu. The context menu shows additional options for the object that's clicked. See menus for more usage and guidelines.
+The secondary button of an external input device should activate a context menu. The context menu shows additional options for the object that's clicked.
 
-[IMAGE] A context menu pop up from a link with the options: Open link in new window, Save link as, Copy link location, and Inspect.
+[IMAGE] A context menu pop up from a link with the options: Open link in new window, Save link as, Copy link address, and Inspect.
 
 _The context menu should appear when right clicking with a mouse or trackpad_
 
 ##### Hover
 
-When using a mouse cursor, help users discover interactive objects by enabling visual changes. When the mouse rests on an interactive element, the hover state is a valuable cue for interaction. See states for styles and guidelines.
+Help people discover interactive objects by enabling visual changes when using a mouse cursor. When the mouse rests on an interactive element, the hover state is a valuable cue for interaction.
 
-Hovering with a cursor (or stylus) should also invoke tooltips when applicable. See tooltips for guidance.
+Hovering with a cursor or stylus should also invoke tooltips when applicable.
 
-[IMAGE] Icon button, floating action button, and menu items in their hovered and not hovered states.
+[IMAGE] Icon button, floating action button, and menu items in their enabled and hovered states.
 
 _- Components without a hover state
 - Components with a hover state change applied_
 
 ##### Cursors
 
-Cursors appear when using external input devices like a mouse or trackpad. The cursor can change to communicate more information about interactive elements.
+Cursors appear when using external input devices like a mouse or trackpad. The cursor can change to communicate more information about interactive elements. See cursor code for Android Views and Jetpack Compose
 
 ###### Pointer
 
-By default, external input control should be rendered as a pointer.
+By default, an external input control should be rendered as a pointer.
 
 [IMAGE] A cursor rendered as a pointer.
 
@@ -174,7 +204,7 @@ When using a stylus, cursors are usually not necessary, unless they communicate 
 
 _- The circle cursor indicates the selected stylus tool and size_
 
-#### Mouse wheel and trackpad gestures
+#### Mouse wheel & trackpad gestures
 
 When an external mouse or touchpad is used, the mouse wheel and trackpad gesture allow more actions.
 
@@ -200,7 +230,7 @@ _When using a mouse, dragging upward selects text and images_
 
 ##### Horizontal scroll
 
-Mouse users should be able to scroll with a mouse wheel to navigate horizontally scrolling fields. Trackpad users should be able to scroll using a two-finger horizontal gesture.
+People should be able to scroll horizontally using a mouse wheel or a two-finger trackpad gesture.
 
 [VIDEO] A news feed of horizontally scrolling cards.
 
@@ -208,9 +238,9 @@ _Carousels can scroll horizontally using a scroll wheel or trackpad_
 
 #### Physical keyboard
 
-When a physical keyboard is connected to a device, either externally or as a built-in laptop keyboard, users should be able to perform any actions that the virtual keyboard provides, and more.
+When a physical keyboard is connected to a device, either externally or as a built-in laptop keyboard, people should be able to perform any actions that the virtual keyboard provides, and more.
 
-##### Show and hide virtual keyboard
+##### Show & hide virtual keyboard
 
 A virtual keyboard should appear or hide in response to the presence of a physical keyboard.
 
@@ -226,7 +256,7 @@ A virtual keyboard should appear or hide in response to the presence of a physic
 
 ###### Enter key
 
-People typically expect the **E****nter** key on a physical keyboard to be enabled by developers to allow a common function like sending a message.
+People typically expect the **Enter** key on a physical keyboard to be enabled to allow a common function like sending a message.
 
 [VIDEO] A message being typed into a chat, and sent using the Enter key.
 
@@ -242,17 +272,17 @@ _Pressing **Space** usually pauses and plays media_
 
 ###### Tab focus
 
-When keyboard users navigate a page using **Tab**, the focus on interactive items must follow a logical order. On most pages, that means left to right, top to bottom.
+When people use a keyboard to navigate a page using **Tab**, the focus on interactive items must follow a logical order. On most pages, that means left to right, top to bottom.
 
-When focused from a keyboard or other input device, the focus state includes a ring-like keyboard focus indicator.
+When focused from a keyboard or other input device, the focused state includes a ring-like keyboard focus indicator.
 
-[IMAGE] Tab focus is on “small,” which is one of four size options for sweatshirts at an online store.
+[IMAGE] Tab focus is on “small,” 1 of 4 size options for sweatshirts in an online store.
 
-_Tab focus includes a visible keyboard focus indicator_
+_**Tab** focus includes a visible keyboard focus indicator_
 
-[IMAGE] Tab focus is on “medium,” which is one of four size options for sweatshirts at an online store.
+[IMAGE] Tab focus is on “medium,” 1 of 4 size options for sweatshirts in an online store.
 
-_The focus state moves elements as the user presses **Tab** on their keyboard_
+_The focused state moves elements as the person presses **Tab** on their keyboard_
 
 ###### Escape key
 

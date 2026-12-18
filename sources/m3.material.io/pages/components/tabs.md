@@ -8,7 +8,7 @@ Source: https://m3.material.io/components/tabs
 - Tabs can horizontally scroll, so a UI can have as many tabs as needed
 - Place tabs next to each other as peers
 
-[IMAGE] A bar of primary tabs with destinations labeled Flights, Trips, and Explore. And a bar of secondary tabs with destinations labeled Overview and Specifications
+[IMAGE] A bar of primary tabs with destinations labeled Flights, Trips, and Explore. And a bar of secondary tabs with destinations labeled Overview and Specifications.
 
 _- Primary tabs
 - Secondary tabs_
@@ -26,7 +26,7 @@ _Tab icons and labels are positioned in the vertical center of the container_
 
 ## Specs
 
-#### Tokens and specs
+#### Tokens & specs
 
 Select a component variant below to see its elements, attributes, tokens, and their values.
 
@@ -45,9 +45,9 @@ _- Container
 
 Color values are implemented through design tokens. For design, this means working with color values that correspond with tokens. For implementation, a color value will be a token that references a value. Learn more about design tokens
 
-[IMAGE] 7 color roles applied to primary tabs in light and dark themes.
+[IMAGE] 7 color roles applied to primary tabs.
 
-_Primary tab color roles used for light and dark schemes:
+_Primary tab color roles used for light and dark themes:
 - Surface
 - Primary
 - Primary
@@ -58,7 +58,7 @@ _Primary tab color roles used for light and dark schemes:
 
 ##### Primary tabs states
 
-[IMAGE] Diagram of all primary tab states in both light and dark mode
+[IMAGE] Diagram of all primary tab states in both light and dark mode.
 
 _- Enabled (active destination)
 - Hover (active destination)
@@ -85,7 +85,7 @@ Color values are implemented through design tokens. For design, this means worki
 
 [IMAGE] 5 color roles applied to secondary tabs in light and dark themes.
 
-_Secondary tab color roles used for light and dark schemes:
+_Secondary tab color roles used for light and dark themes:
 - Surface
 - On surface
 - On surface variant
@@ -94,7 +94,7 @@ _Secondary tab color roles used for light and dark schemes:
 
 ##### Secondary tabs states
 
-[IMAGE] Diagram of all secondary tab states in both light and dark mode
+[IMAGE] Diagram of all secondary tab states in both light and dark mode.
 
 _- Enabled (active destination)
 - Hover (active destination)
@@ -107,28 +107,77 @@ _- Enabled (active destination)
 
 #### Measurements
 
-[IMAGE] Diagram of measurements for four and two tabs per container, including icon and label placement.
+[IMAGE] Diagram of measurements for 4 and 2 tabs per container, including icon and label placement.
 
 _Tabs are divided into equal sections, with labels and icons positioned vertically centered. The divider is included in the height, placed inside the container._
 
 [IMAGE] Diagram of Primary tab active indicator measurements.
 
-_Primary tab active indicators are inset 2dp on each side, have a fully rounded corner radius, and a minimum length of 24dp._
+_Primary tab active indicators are inset 2dp on each side, have a fully rounded corner radius, and a minimum length of 24dp_
 
-| Attribute
-| Value
+|
 
-| Container height (label text only) | 48dp
-| Container height (icon and label text) | 64dp
-| Icon size | 24dp
-| Divider height | 1dp
-| Primary active indicator height | 3dp
-| Secondary active indicator height | 2dp
-| Active indicator shape | 3, 3, 0, 0
-| Active indicator minimum length | 24dp
-| Padding between inline icon and text | 8dp
-| Padding between inline text and badge | 4dp
-| Overlap of badge on stacked icon | 6dp
+Attribute |
+
+Value
+|
+
+Container height (label text only) |
+
+47dp
+
+|
+
+Container height (icon and label text) |
+
+63dp
+|
+
+Icon size |
+
+24dp
+|
+
+Divider height |
+
+1dp
+|
+
+Primary active indicator height
+|
+
+3dp
+|
+
+Secondary active indicator height |
+
+2dp
+
+|
+
+Active indicator shape |
+
+3, 3, 0, 0
+|
+
+Active indicator minimum length |
+
+24dp
+|
+
+Padding between inline icon and text |
+
+8dp
+|
+
+Padding between inline text and badge |
+
+4dp
+|
+
+Overlap of badge on stacked icon |
+
+6dp
 
 ## Guidelines
 
@@ -144,7 +193,7 @@ There are two variants of tabs:
 - Primary tabs
 - Secondary tabs
 
-Primary tabs are placed at the top of the content pane under an app bar. They display the main content destinations.
+Primary tabs are placed at the top of the content pane under app bars. They display the main content destinations.
 
 Secondary tabs are used within a content area to further separate related content and establish hierarchy.
 
@@ -167,7 +216,7 @@ Use tabs to group related content, not _sequential_ content.
 
 #### Anatomy
 
-[IMAGE] Six components of tabs.
+[IMAGE] 6 components of tabs.
 
 _- Container
 - Icon (optional)
@@ -180,19 +229,19 @@ _- Container
 
 The container holds multiple tabs. Its contents can be fixed or scrollable.
 
-The container should always extend the full width of the window and be divided into equal sections, one for each tab.
+It should always extend the full width of the window, with each tab equal in size.
 
 The container is defined by a divider on the bottom edge to separate it from the content below. Content may scroll under the container.
 
 [IMAGE] Mobile screen with fixed tabs with a dotted border to illustrate the container area.
 
-_The container is the area that contains the tabs directly under the title above_
+_The container should span the full width of the window_
 
 ##### Icon (optional)
 
 Icons communicate the kind of content within a tab. Icons should be simple and recognizable.
 
-[IMAGE] Mobile screen with tabs that use both icons and labels.
+[IMAGE] Media screen with primary tabs with icons and labels.
 
 _Tabs can use a combination of labels and icons_
 
@@ -200,11 +249,11 @@ Icons alone aren’t as effective as text labels at communicating complex conten
 
 Use caution when representing tab content with icons alone, as an icon’s meaning may not be clear.
 
-[IMAGE DO] Mobile screen with tabs represented by icons  for “wishlist” and “location”.
+[IMAGE DO] Mobile screen with tabs represented by icons for “wishlist” and “location”.
 
 **DO:** _Use icons that are globally recognized when using icons alone_
 
-[IMAGE DON'T] Mobile screen where "purchases” tab has text only and “wishlist” tab has text and icon.
+[IMAGE DON'T] Mobile screen with 1 tab labeled “Wishlist” and a second tab labeled “Orders” with an icon.
 
 **DON'T:** _Don’t use tabs with both icons and text labels on only some tabs, but not others_
 
@@ -214,7 +263,7 @@ Text labels should clearly and succinctly describe the content within the tab.
 
 Tab labels appear in a single row. Labels can use a second line if needed, with truncated text. Alternatively, scrollable tabs can allow room for longer titles.
 
-[IMAGE] Mobile screen with scrollable tabs in a single row.
+[IMAGE] A mobile app with the header “Fungi types” and primary tabs listing types of fungus.
 
 _Tab labels should be short and succinct. There should be a clear relationship to the title above._
 
@@ -226,11 +275,11 @@ Avoid using inconsistent padding on each tab.
 
 **DO:** _Offset the first scrollable tab 52dp from the leading edge so it's clear that more content is available_
 
-[IMAGE DON'T] Screen with scrollable tabs, 2 of which are truncated to “Australian” showing how truncation can confuse users.
+[IMAGE DON'T] Screen with scrollable tabs, with labels truncated with ellipsis.
 
 **DON'T:** _Don’t truncate labels unless required, as truncated text can impede comprehension_
 
-##### Badges (optional)
+##### Badge (optional)
 
 Badges can be used on primary or secondary tabs to show notifications or updates related to a specific tab. Limit badge content to four characters, including a "+".
 
@@ -238,7 +287,7 @@ Once the user views the relevant content in the tab, the badge value should upda
 
 Small and large badges can both be used with tabs. Read the badge guidance for more details.
 
-[IMAGE] Mobile screen with tabs that use both icons and labels.
+[IMAGE] Media app with 3 tabs labeled “Video”, “Photos”, and “Audio”. “Photos” is badged with “999+”.
 
 _Badges are used to highlight notifications related to tab specific content_
 
@@ -246,19 +295,19 @@ _Badges are used to highlight notifications related to tab specific content_
 
 To differentiate an active tab from an inactive tab, apply an underline and color change to the active tab’s text and icon.
 
-[VIDEO] Selecting a tab creates an underline below the  icon and text, both which have changed color to show the tab is active.
+[VIDEO] Screen showing the changing selection of a active tab.
 
 _An underline and color change differentiate an active tab from the inactive ones_
 
 #### Choosing the tab variant
 
-Primary tabs should be used when just one set of tabs are needed.
+Primary tabs should be used when just one set of tabs is needed.
 
 Secondary tabs are necessary when a screen requires more than one level of tabs. These tabs use a simpler style of indicator, but their function is identical to primary tabs.
 
 [IMAGE] Mobile screen with primary tabs near the top of the screen.
 
-_Tabs can be joined with components like app bars, embedded in a specific UI region, or nested within components like cards and sheets. Tabs control the UI region displayed below them._
+_Tabs can be joined with components like app bars, embedded in a specific UI region, or nested into components like cards and sheets. Tabs control the UI region displayed below them._
 
 #### Placement
 
@@ -270,13 +319,15 @@ Secondary tabs should always be placed below primary tabs.
 
 _Secondary tabs are found within other content to assist users with greater detail_
 
-#### Responsive layout
+#### Adaptive design
+
+##### Compact
 
 For fixed tabs, the maximum width for each tab should be determined by the width of the widest tab. The group of tabs should use a fluid margin and align to the center or leading edge of the body region.
 
 Avoid using more than four tabs at once. At five or more tabs, the container becomes cramped.
 
-[IMAGE] Four fixed tabs spaced to match one another.
+[IMAGE] 4 fixed tabs spaced to match one another.
 
 _Tabs can grow in width in relation to the number of items contained within_
 
@@ -284,11 +335,13 @@ _Tabs can grow in width in relation to the number of items contained within_
 
 ##### States
 
-By default, tabs inherit enabled states with one active state.The inactive and active states of a tab can inherit a hover, focus, and pressed states.
+By default, tabs inherit enabled states with one active state.
 
-[IMAGE] Four states of a tab.
+The inactive and active states of a tab can inherit a hover, focus, and pressed state.
 
-_Active, hover, focused, and pressed states_
+[IMAGE] 4 states of an active tab.
+
+_Enabled, hovered, focused, and pressed states for an active tab_
 
 ##### Fixed tabs
 
@@ -298,15 +351,15 @@ Fixed tabs display all tabs in a set simultaneously. They are best for switching
 
 _Fixed tabs allow users to see all possible kinds of content available_
 
-###### Tap a tab
+##### Tap a tab
 
-Navigate to a tab by tapping on it.
+Tapping a tab selects it.
 
 [VIDEO] Tapping a tab selects it.
 
 _Tapping on a tab directly_
 
-###### Swipe within the content area
+##### Swipe within the content area
 
 To navigate between tabs, users can swipe left or right within the content area.
 
@@ -320,13 +373,13 @@ Use caution when placing other swipeable content (such as interactive maps or li
 
 **DO:** _Use different gesture directions when using tabs_
 
-[VIDEO DON'T] Swiping to change tabs accidentally swipes to delete a list item in the UI instead.
+[VIDEO DON'T] When scrolling up through content, tabs scroll behind the top app bar then reappear when scrolling back down.
 
 **DON'T:** _Avoid placing swipeable items in the content area of a UI that has tabs, as the user may mistakenly swipe the wrong component_
 
 ##### Scrollable tabs
 
-When a set of tabs cannot fit on screen, use scrollable tabs. Scrollable tabs can use longer text labels and a larger number of tabs. They are best used for browsing on touch interfaces.
+When a set of tabs can't fit on screen, use scrollable tabs. Scrollable tabs can use longer text labels and a larger number of tabs. They are best used for browsing on touch interfaces.
 
 [VIDEO] Scrolling left and right on scrollable tabs.
 
@@ -336,30 +389,30 @@ _Padding should remain the same when using scrolllable tabs and long labels_
 
 When a screen scrolls up and down through content, tabs can either be fixed to the top of the screen, or scroll off the screen. If they scroll off the screen, they will return when the user scrolls upward.
 
-[VIDEO] Scrolling through content with fixed tabs  at top of the screen.
+[VIDEO] A music app with fixed tabs at top of the screen, and cards scroll beneath the tabs.
 
-_Tabs can be use to create elevation_
+_Tabs can be used to create elevation_
 
 [VIDEO DO] When scrolling up through content, tabs scroll off screen, then reappear when scrolling back down.
 
 **DO:** _Tabs can scroll offscreen on scroll, and reappear when the page is scrolled up_
 
-[VIDEO DON'T] When scrolling up through content, tabs scroll behind the app bar then reappear when scrolling back down.
+[VIDEO DON'T] Tabs hidden behind an app bar while scrolling.
 
-**DON'T:** _Don’t scroll tabs behind an app bar. When tabs are attached to a component, they should appear and move as a single unit._
+**DON'T:** _Don’t scroll tabs behind app bars. When tabs are attached to a component, they should appear and move as a single unit._
 
 ## Accessibility
 
 #### Use cases
 
-Users should be able to:
-- Undertake actions or invoke navigation to a new destination with assistive tech
-- Select an action or destination from an off screen tab with assistive tech
-- Maintain access of primary actions when the content is in a scrolled state
+People should be able to use assistive tech to:
+- Undertake actions or invoke navigation to a new destination
+- Select an action or destination from an off-screen tab
+- Maintain access to primary actions when the content is in a scrolled state
 
 #### Interaction & style
 
-**Touch**
+##### Touch
 - When a user taps on an icon button, a touch ripple appears, indicating interaction feedback
 - The selected indicator becomes active and shifts into position once the touch has been engaged
 
@@ -367,7 +420,7 @@ Users should be able to:
 
 _Touch: Tap_
 
-**Scrollable**
+##### Scrollable
 - When a set of tabs cannot fit on screen, scrollable tabs are used. They are best used for browsing on touch interfaces.
 - To navigate between scrollable tabs, users swipe the set left or right. Users can also use arrow/tab to navigate through.
 - It's **not recommended** to loop a tab set where it scrolls infinitely. This can trap users who are navigating linearly with a screen reader.
@@ -376,23 +429,23 @@ _Touch: Tap_
 
 [VIDEO] Swiping right and left scrolls through tabs when scrolling is enabled.
 
-_Scrollable: Scrollable Tabs_
+_Scrollable tabs_
 
-**Cursor**
+##### Cursor
 - When hovered, the hover state appears, providing a visual cue that the icon button is interactive. When clicked (in both active and inactive states), a ripple appears and the indicator shifts into position, showing the user feedback.
 
 [VIDEO] Hover state appears when hovering over tabs, clicking on them changes the state to active.
 
 _Cursor: Hover, Click_
 
-**Keyboard/Switch **
+##### Keyboard & switch
 - When tabbed, a focus indicator appears, providing a visual cue to the user that the destination is now selected
-- When the user engages with the selected tab via Space/Enter in active states, the user is taken to a new destination
-- Within the tab menu, the user is able to arrow/tab through the menu items, Space/Enter to select an item, or tab to exit the active state
+- When the user engages with the selected tab via **Space** or **Enter** in active states, the user is taken to a new destination
+- Within the tab menu, the user is able to arrow/tab through the menu items, **Space** or **Enter** to select an item, or tab to exit the active state
 
 [VIDEO] Tabbing through navigation items. The focus indicator appears when an item is selected.
 
-_Keyboard/Switch: Tab, Space/Enter, Arrow_
+_Keyboard/Switch: **Tab**, **Space** or **Enter**, **Arrow**_
 
 ##### Avoid applying density by default
 
@@ -414,15 +467,31 @@ On arrow/tab in a tab menu, the active indicator appears on the first interactiv
 
 #### Keyboard navigation
 
-| Keys | Actions
-| Arrow | Focus lands on the next available navigation destination
-| Space / Enter | Activates the focused navigation destination
-| Arrow | Allows navigation through menu items
+|
+
+Keys |
+
+Actions
+|
+
+Arrow |
+
+Focus lands on the next available navigation destination
+|
+
+**Space** or **Enter** |
+
+Activates the focused navigation destination
+|
+
+Arrow |
+
+Allows navigation through menu items
 
 #### Labeling elements
 
-When the visible UI text is ambiguous, or there is no visible UI text, accessibility labels need to be more descriptive. For example, an icon button that visually represents a “video camera” requires additional information in its accessibility label to clarify the icon’s intent.
+When the visible UI text is ambiguous, or there is no visible UI text, accessibility labels need to be more descriptive. For example, an icon button that visually represents a video camera requires additional information in its accessibility label to clarify the icon’s intent.
 
 [IMAGE] Small device screen  with the tab highlighted and the label and role illustrated.
 
-_While the icon visually represents a “Video camera,” the accessibility label for this tab clarifies its function: “Video format media content”_
+_While the icon visually represents a video camera, the accessibility label for this tab clarifies its function: **Video format media content**_

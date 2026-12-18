@@ -8,7 +8,7 @@ The Compose Bill of Materials (BOM) lets you manage all of your Compose library 
 ```
 dependencies {
 // Specify the Compose BOM with a version definition
-val composeBom = platform("androidx.compose:compose-bom:2026.09.00")
+val composeBom = platform("androidx.compose:compose-bom:2026.12.00")
 implementation(composeBom)
 testImplementation(composeBom)
 androidTestImplementation(composeBom)
@@ -27,7 +27,7 @@ androidTestImplementation("androidx.compose.ui:ui-test")
 ```
 dependencies {
 // Specify the Compose BOM with a version definition
-Dependency composeBom = platform('androidx.compose:compose-bom:2026.09.00')
+Dependency composeBom = platform('androidx.compose:compose-bom:2026.12.00')
 implementation composeBom
 testImplementation composeBom
 androidTestImplementation composeBom
@@ -60,11 +60,11 @@ In the `build.gradle` dependencies section, keep the import of the BOM platform.
 ```
 dependencies {
 // Specify the Compose BOM with a version definition
-val composeBom = platform("androidx.compose:compose-bom:2026.09.00")
+val composeBom = platform("androidx.compose:compose-bom:2026.12.00")
 implementation(composeBom)
 
 // Override the BOM version when needed
-implementation("androidx.compose.animation:animation:1.13.0-alpha03")
+implementation("androidx.compose.animation:animation:1.14.0-alpha01")
 
 // ..
 }
@@ -75,11 +75,11 @@ implementation("androidx.compose.animation:animation:1.13.0-alpha03")
 ```
 dependencies {
 // Specify the Compose BOM with a version definition
-Dependency composeBom = platform("androidx.compose:compose-bom:2026.09.00")
+Dependency composeBom = platform("androidx.compose:compose-bom:2026.12.00")
 implementation composeBom
 
 // Override the BOM version when needed
-implementation 'androidx.compose.animation:animation:1.13.0-alpha03'
+implementation 'androidx.compose.animation:animation:1.14.0-alpha01'
 
 // ..
 }
@@ -151,8 +151,8 @@ The Alpha and Beta versions of the BOM are specified by adding `-alpha` and `-be
 ```
 dependencies {
 // Specify the Compose BOM with a version definition
-val composeBom = platform("androidx.compose:compose-bom-alpha:2026.09.00")
-//            or platform("androidx.compose:compose-bom-beta:2026.09.00")
+val composeBom = platform("androidx.compose:compose-bom-alpha:2026.12.00")
+//            or platform("androidx.compose:compose-bom-beta:2026.12.00")
 implementation(composeBom)
 // ..
 }
@@ -163,8 +163,8 @@ implementation(composeBom)
 ```
 dependencies {
 // Specify the Compose BOM with a version definition
-Dependency composeBom = platform('androidx.compose:compose-bom-alpha:2026.09.00')
-//                   or platform('androidx.compose:compose-bom-beta:2026.09.00')
+Dependency composeBom = platform('androidx.compose:compose-bom-alpha:2026.12.00')
+//                   or platform('androidx.compose:compose-bom-beta:2026.12.00')
 implementation composeBom
 // ..
 }

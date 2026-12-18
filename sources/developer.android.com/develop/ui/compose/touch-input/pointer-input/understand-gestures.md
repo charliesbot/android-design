@@ -18,7 +18,7 @@ As a rule, build on the highest level of abstraction that offers the functionali
 
 ### Component support
 
-Many out-of-the-box components in Compose include some sort of internal gesture handling. For example, a `LazyColumn` responds to drag gestures by scrolling its content, a `Button` shows a ripple when you press down on it, and the `SwipeToDismiss` component contains swiping logic to dismiss an element. This type of gesture handling works automatically.
+Many out-of-the-box components in Compose include some sort of internal gesture handling. For example, a `LazyColumn` responds to drag gestures by scrolling its content, a `Button` shows a ripple when you press down on it, and the `SwipeToDismissBox` component contains swiping logic to dismiss an element. This type of gesture handling works automatically.
 
 Next to internal gesture handling, many components also require the caller to handle the gesture. For example, a `Button` automatically detects taps and triggers a click event. You pass an `onClick` lambda to the `Button` to react to the gesture. Similarly, you add an `onValueChange` lambda to a `Slider` to react to the user dragging the slider handle.
 
@@ -40,7 +40,7 @@ You can apply gesture modifiers to any arbitrary composable to make the composab
 There are many modifiers to handle different types of gestures:
 - Handle taps and presses with the `clickable`, `combinedClickable`, `selectable` , `toggleable`, and `triStateToggleable` modifiers.
 - Handle scrolling with the `horizontalScroll`, `verticalScroll`, and more generic `scrollable` modifiers.
-- Handle dragging with the `draggable` and `swipeable` modifier.
+- Handle dragging with the `draggable`, `draggable2D`, and `anchoredDraggable` modifiers.
 - Handle multi-touch gestures such as panning, rotating, and zooming, with the `transformable` modifier.
 
 As a rule, prefer out-of-the-box gesture modifiers over custom gesture handling. The modifiers add more functionality on top of the pure pointer event handling. For example, the `clickable` modifier not only adds detection of presses and taps, but also adds semantic information, visual indications on interactions, hovering, focus, and keyboard support. You can check the source code of `clickable` to see how the functionality is being added.
@@ -86,7 +86,7 @@ Although listening to raw input events is powerful, it is also complex to write 
 
 #### Detect full gestures
 
-Instead of handling the raw pointer events, you can listen for specific gestures to occur and respond appropriately. The `AwaitPointerEventScope` provides methods for listening for:
+Instead of handling the raw pointer events, you can listen for specific gestures to occur and respond appropriately. The `PointerInputScope` provides methods for listening for:
 - Press, tap, double tap, and long-press: `detectTapGestures`
 - Drags: `detectHorizontalDragGestures`, `detectVerticalDragGestures`, `detectDragGestures` and `detectDragGesturesAfterLongPress`
 - Transforms: `detectTransformGestures`
@@ -188,13 +188,14 @@ When a user taps the bookmark button, the button's `onClick` lambda handles that
 
 ```
 Modifier.pointerInput(Unit) {
-
 awaitEachGesture {
-while (true) {
+val down = awaitFirstDown(requireUnconsumed = false)
+down.consume()
+do {
 val event = awaitPointerEvent()
 // consume all changes
 event.changes.forEach { it.consume() }
-}
+} while (event.changes.any { it.pressed })
 }
 }
 ```
@@ -204,14 +205,20 @@ Consuming an event does not stop the event propagation to other composables. A c
 ```
 Modifier.pointerInput(Unit) {
 awaitEachGesture {
-while (true) {
+val down = awaitFirstDown(requireUnconsumed = false)
+if (down.isConsumed) {
+// A pointer is consumed by another gesture handler
+} else {
+// Handle unconsumed down event
+}
+do {
 val event = awaitPointerEvent()
 if (event.changes.any { it.isConsumed }) {
 // A pointer is consumed by another gesture handler
 } else {
 // Handle unconsumed event
 }
-}
+} while (event.changes.any { it.pressed })
 }
 }
 ```

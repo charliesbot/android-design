@@ -7,6 +7,10 @@ Source: https://m3.material.io/blog
 
 #### Featured
 
+[IMAGE DO] Dec 17, 2026
+
+**DO:** _Create expressive, adaptive UIs for any screen with Material's latest updates_
+
 [IMAGE DO] Nov 18, 2026
 
 **DO:** _Build production-ready UIs with expressive components, theming, and improved accessibility_
@@ -14,28 +18,28 @@ Source: https://m3.material.io/blog
 [IMAGE DO] Nov 16, 2026
 
 **DO:** _Use AI tools to visualize your design explorations in real time_
-
-[IMAGE DO] May 19, 2026
-
-**DO:** _Material’s latest updates make it easier to create expressive, adaptive products_
 
 [IMAGE DO] May 13, 2025
 
 **DO:** _Material’s latest evolution helps you make products even more engaging and easier to use_
 
-#### Read more on Google Design
+#### Inside Google Design
 
 [IMAGE DO]
 
-**DO:** _How dynamic cues help people discover, learn, and master evolving features in Google’s AI assistant_
+**DO:** _See the craft and strategy behind the brand’s new visual language_
 
 [IMAGE DO]
 
-**DO:** _How seven design problems shaped Google’s iconic typeface — from inception to going open-source_
+**DO:** _Check out a conversation about Gemini’s exploration into generative UI, human agency, and the future of creativity_
 
 #### All Material blog posts
 
 #### 2026
+
+[IMAGE DO] Dec 17, 2026
+
+**DO:** _Create expressive, adaptive UIs for any screen with Material's latest updates_
 
 [IMAGE DO] Nov 18, 2026
 
@@ -47,11 +51,11 @@ Source: https://m3.material.io/blog
 
 [IMAGE DO] May 19, 2026
 
-**DO:** _Material’s latest updates make it easier to create expressive, adaptive products_
+**DO:** _Start migrating to Compose to get the latest from Material_
 
 [IMAGE DO] May 19, 2026
 
-**DO:** _Start migrating to Compose to get the latest from Material_
+**DO:** _Material’s latest updates make it easier to create expressive, adaptive products_
 
 #### 2025
 

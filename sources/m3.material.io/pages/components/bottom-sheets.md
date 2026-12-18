@@ -3,12 +3,12 @@ Source: https://m3.material.io/components/bottom-sheets
 
 ## Overview
 
-- Use bottom sheets in compact and medium breakpoints
+- Use bottom sheets at compact and medium breakpoints
 - Two variants: standard and modal
-- Content should be additional or secondary (not the app’s main content)
+- Content should be secondary, and not the product’s main content
 - Bottom sheets can be dismissed in order to interact with the main content
 
-[IMAGE] Side by side view of standard bottom sheet modal bottom sheet
+[IMAGE] Side by side view of standard and modal bottom sheets.
 
 _- Standard bottom sheet
 - Modal bottom sheet_
@@ -21,19 +21,23 @@ _- Standard bottom sheet
 - Shape: Bottom sheets have a 28dp top corner radius
 - Layout: New max-width of 640dp and an optional drag handle with an accessible 48dp hit target
 
-[IMAGE] Diagram of floating sheet set on screen background
+[IMAGE] M3 bottom sheet on mobile.
+
+_M3 bottom sheet_
 
 ## Specs
 
+#### Anatomy
+
 Modal bottom sheets are above a scrim while standard bottom sheets don't have a scrim. Besides this, both variants of bottom sheets have the same specs.
 
-[IMAGE] Diagram of container, drag handle, scrim
+[IMAGE] Diagram of a bottom sheet’s container, drag handle, scrim.
 
 _- Container
 - Drag handle (optional)
-- Scrim_
+- Scrim (modal only)_
 
-#### Tokens and specs
+#### Tokens & specs
 
 Browse the component elements, attributes, tokens, and their values. Learn more about design tokens
 
@@ -41,9 +45,9 @@ Browse the component elements, attributes, tokens, and their values. Learn more 
 
 Color values are implemented through design tokens. For design, this means working with color values that correspond with tokens. For implementation, a color value will be a token that references a value. Learn more about design tokens
 
-[IMAGE] Two diagrams featuring color opposites of scrim, container, drag handle
+[IMAGE] 2 diagrams featuring bottom sheet elements in light and dark modes.
 
-_Bottom sheet color roles used for both light and dark schemes:
+_Bottom sheet color roles used for both light and dark themes:
 - Scrim*
 - On surface variant
 - Surface container low
@@ -52,13 +56,17 @@ _Bottom sheet color roles used for both light and dark schemes:
 
 #### Measurements
 
-[IMAGE] Bottom sheet on larger device with 56dp top and 56dp side margins
+Bottom sheets span the full window width up to 640dp. When the window width exceeds 640dp, bottom sheets adjust to have a top margin of 56dp and side margins of 56dp.
+
+[IMAGE] Bottom sheet on larger device with 56dp top and 56dp side margins.
 
 _Bottom sheet padding and size measurements_
 
-Bottom sheets span the full window width up to 640dp. When the window width exceeds 640dp, bottom sheets adjust to have a top margin of 56dp and side margins of 56dp.
+|
 
-| Attribute | Value
+Attribute |
+
+Value
 |
 
 Drag handle alignment (horizontal) |
@@ -68,13 +76,17 @@ Center
 
 Drag handle padding top/bottom |
 
-22dp
+16dp
 |
 
 Top margin |
 
 72dp
-| Top margin (window width > 640dp) | 56dp
+|
+
+Top margin (window width > 640dp) |
+
+56dp
 |
 
 Start/end margin (window width > 640dp) |
@@ -85,11 +97,15 @@ Start/end margin (window width > 640dp) |
 Width |
 
 Full width, up to max-width 640dp
-| Height | Variable
+|
+
+Height |
+
+Variable
 
 ## Guidelines
 
-[IMAGE] Two variants of bottom sheets.
+[IMAGE] 2 variants of bottom sheets.
 
 _- Standard bottom sheets
 - Modal bottom sheets_
@@ -155,7 +171,7 @@ Bottom sheets can include photos, illustrations, and other graphics, such as wea
 **Video**
 Bottom sheets can include video.
 
-[IMAGE] A bottom sheet displaying various media formats, including thumbnails, images, and video.
+[IMAGE] A bottom sheet displaying various media formats, including thumbnails and images.
 
 _Bottom sheets can contain thumbnails, images, and video_
 
@@ -173,7 +189,7 @@ At full-screen height, standard bottom sheets contain a collapse icon in an app 
 
 Standard bottom sheets can contain supplementary content that continues below the screen, such as location information over a map.
 
-[VIDEO]
+[VIDEO] A standard bottom sheet over a map covers the full screen. The collapsible icon on the sheet is used to scroll it down.
 
 _A bottom sheet can have preset positions from full-screen height to preview_
 
@@ -203,7 +219,7 @@ Modal bottom sheets whose contents exceed 50% of the screen height can then be p
 
 _The initial vertical position of modal bottom sheets can't exceed 50% of the screen height_
 
-Modal bottom sheets appear when triggered by a user action, such as tapping a button or an overflow icon. They can be dismissed by:
+Modal bottom sheets appear when triggered by an action, such as tapping a button or an overflow icon. They can be dismissed by:
 - Tapping a menu item or action within the bottom sheet
 - Tapping the scrim
 - Swiping the sheet down
@@ -219,25 +235,25 @@ _Tapping the scrim dismisses a modal bottom sheet_
 
 _A modal bottom sheet can be dismissed by swiping the sheet down_
 
-#### Responsive layout
+#### Adaptive design
 
-##### Compact breakpoint
+##### Compact breakpoints
 
-In compact breakpoints, like mobile devices, bottom sheets extend across the width of a screen and are elevated above the primary content.
+At a compact breakpoint, like on mobile devices, bottom sheets extend across the width of a screen and are elevated above the primary content.
 
 [IMAGE] A bottom sheet extended to the width of a mobile screen.
 
 _Bottom sheets should extend to the width of the screen on mobile_
 
-##### Medium and expanded breakpoints
+##### Medium & expanded breakpoints
 
-For larger screens with medium and expanded breakpoints, bottom sheets have a default max-width to prevent undesired layouts and awkward spacing. However, this can be overridden if needed. For more complex tasks and flows, consider using a non-transient surface such as a floating sheet.
+For larger screens at medium and expanded breakpoints, bottom sheets have a default max-width to prevent undesired layouts and awkward spacing. However, this can be overridden if needed. For more complex tasks and flows, consider using a non-transient surface such as a floating sheet.
 
 [IMAGE] A bottom sheet extended to its max-width on a large screen device, not spanning the full screen.
 
 _Bottom sheets on larger screens like tablet have a max width that can be overridden_
 
-On larger expanded breakpoints, like desktop, a bottom sheet can be swapped for a side sheet that shows similar content.
+At expanded breakpoints and larger, like on desktop, a bottom sheet can be swapped for a side sheet that shows similar content.
 
 [IMAGE] A side sheet on desktop.
 
@@ -251,7 +267,7 @@ Bottom sheets can offer an expansion option where the sheet is fully raised and 
 
 _A bottom sheet for sharing can appear fully raised if needed_
 
-[IMAGE] Collapsed bottom sheet, showing focused set of options.
+[IMAGE] Collapsed bottom sheet, showing a focused set of options.
 
 _Alternately, a bottom sheet for sharing can appear collapsed for a more focused set of actions_
 
@@ -267,7 +283,7 @@ If the bottom sheet has multiple preset heights but can’t use a drag handle, M
 
 _Interacting with the drag handle can quickly move a bottom sheet through preset heights_
 
-[IMAGE] Bottom sheet resized using the visible drag handle.
+[IMAGE] A bottom sheet automatically resized to fit 1 row of photos.
 
 _A bottom sheet can automatically resize to another height after interacting with the drag handle_
 
@@ -277,17 +293,17 @@ Bottom sheets can be horizontally scrolled, independent of the rest of the scree
 
 [IMAGE] Bottom sheet that can be scrolled horizontally.
 
-_Bottom sheets should be scrollable when their content exceeds the initial viewable height_
+_Bottom sheets should be scrollable when their content exceeds the initial viewable area_
 
 ##### Back
 
-On Android, a gesture called predictive back allows a user to swipe left or right on the bottom sheet.
+On Android, a gesture called predictive back allows a person to swipe left or right on the bottom sheet.
 - Bottom sheet detaches from the left and right edges of the screen to signal it will close
 - Previous screen is revealed in a preview
 
 A list of compatible components is available in the gestures article.
 
-[VIDEO]
+[VIDEO] A bottom sheet is opened on a mobile photo app, then closed using a predictive back gesture.
 
 _Preview of the result of the gesture, **release** to commit, **fling** to commit, and **cancel**_
 
@@ -295,7 +311,7 @@ _Preview of the result of the gesture, **release** to commit, **fling** to commi
 
 #### Use cases
 
-Users should be able to:
+People should be able to:
 - Resize bottom sheets without having to rely on touch gestures
 
 #### Interaction & style
@@ -333,14 +349,24 @@ _A bottom sheet can automatically resize to another height after interacting wit
 #### Keyboard navigation
 
 |
+
 Keys |
+
 Actions
-| Tab | Focus lands on drag handle
-| Space / Enter | Toggles between available heights
+|
+
+Tab |
+
+Focus lands on drag handle
+|
+
+**Space **or** Enter** |
+
+Toggles between available heights
 
 #### Labeling
 
-Label only the drag handle. The accessibility role for the drag handle is “button.”
+Label only the drag handle. The accessibility role for the drag handle is **button**.
 
 [IMAGE] Labeled drag handle with role of button.
 

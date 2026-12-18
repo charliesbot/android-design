@@ -99,11 +99,11 @@ On Android, compact, medium, and expanded breakpoints are also available for hei
 
 #### Designing across breakpoints
 
-[IMAGE] An email app shown at 3 breakpoints: compact, medium, and expanded.
+[VIDEO] An email app shown at 3 breakpoints: compact, medium, and expanded.
 
 _Products should automatically adapt to any breakpoint_
 
-[IMAGE] 2 screens at large and extra-large breakpoints.
+[VIDEO] 2 screens at large and extra-large breakpoints.
 
 _A product’s layout should adjust to fit each breakpoint. For example, a large window can have two panes, while an extra-large window can have three._
 

@@ -83,7 +83,7 @@ For the full list of available options, see the documentation.
 
 ## Set up Compose dependencies
 
-Always use the latest Compose BOM version: `2026.09.00`.
+Always use the latest Compose BOM version: `2026.12.00`.
 
 Set the `compose` flag to `true` inside the Android `BuildFeatures` to enable Compose functionality in Android Studio.
 
@@ -118,7 +118,7 @@ Add the Compose BOM and the subset of Compose library dependencies:
 ```
 dependencies {
 
-def composeBom = platform('androidx.compose:compose-bom:2026.09.00')
+def composeBom = platform('androidx.compose:compose-bom:2026.12.00')
 implementation composeBom
 androidTestImplementation composeBom
 
@@ -145,7 +145,7 @@ implementation 'androidx.compose.material3.adaptive:adaptive'
 // Optional - Integration with activities
 implementation 'androidx.activity:activity-compose:1.13.0'
 // Optional - Integration with ViewModels
-implementation 'androidx.lifecycle:lifecycle-viewmodel-compose:2.11.0'
+implementation 'androidx.lifecycle:lifecycle-viewmodel-compose:2.11.1'
 // Optional - Integration with LiveData
 implementation 'androidx.compose.runtime:runtime-livedata'
 // Optional - Integration with RxJava
@@ -160,7 +160,7 @@ implementation 'androidx.compose.runtime:runtime-rxjava2'
 ```
 dependencies {
 
-val composeBom = platform("androidx.compose:compose-bom:2026.09.00")
+val composeBom = platform("androidx.compose:compose-bom:2026.12.00")
 implementation(composeBom)
 androidTestImplementation(composeBom)
 
@@ -187,7 +187,7 @@ implementation("androidx.compose.material3.adaptive:adaptive")
 // Optional - Integration with activities
 implementation("androidx.activity:activity-compose:1.13.0")
 // Optional - Integration with ViewModels
-implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.11.0")
+implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.11.1")
 // Optional - Integration with LiveData
 implementation("androidx.compose.runtime:runtime-livedata")
 // Optional - Integration with RxJava

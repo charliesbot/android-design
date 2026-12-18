@@ -18,11 +18,10 @@ It is the focus on portraying a single piece of content that distinguishes `Card
 ```
 @Composable
 fun CardMinimalExample() {
-Card() {
+Card {
 Text(text = "Hello, world!")
 }
 }
-
 ```
 **Note:** By default, a `Card` wraps its content in a `Column` composable and places each item inside the card below the previous one.
 

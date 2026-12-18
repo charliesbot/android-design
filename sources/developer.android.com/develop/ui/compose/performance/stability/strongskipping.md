@@ -40,8 +40,7 @@ You might want a composable to opt out of strong skipping. That is, you might wa
 ```
 @NonSkippableComposable
 @Composable
-fun MyNonSkippableComposable {}
-
+fun MyNonSkippableComposable() {}
 ```
 
 ### Annotate classes as stable
@@ -65,20 +64,19 @@ Consider a case where you have a lambda as in the following example:
 
 ```
 @Composable
-fun MyComposable(unstableObject: Unstable, stableObject: Stable) {
+fun MyComposable(unstableObject: Unstable, stableObject: StableObject) {
 val lambda = {
 use(unstableObject)
 use(stableObject)
 }
 }
-
 ```
 
 With strong skipping enabled, the compiler memoizes the lambda by wrapping it in a `remember` call:
 
 ```
 @Composable
-fun MyComposable(unstableObject: Unstable, stableObject: Stable) {
+fun MyComposable(unstableObject: Unstable, stableObject: StableObject) {
 val lambda = remember(unstableObject, stableObject) {
 {
 use(unstableObject)
@@ -86,7 +84,6 @@ use(stableObject)
 }
 }
 }
-
 ```
 
 The keys follow the same comparison rules as composable functions. The runtime compares unstable keys using instance equality. It compares stable keys using object equality. **Note:** This is slightly different to a typical `remember` call where the Compose runtime compares all keys using object equality.
@@ -101,9 +98,8 @@ If you have a lambda that you don't want to memoize, use the `@DontMemoize` anno
 
 ```
 val lambda = @DontMemoize {
-...
+// ...
 }
-
 ```
 
 ## APK Size

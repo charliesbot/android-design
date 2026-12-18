@@ -57,7 +57,7 @@ Row(horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSp
   FilledTonalToggleButton(checked = ..., onCheckedChange = {}, shapes = ButtonGroupDefaults.connectedTrailingButtonShapes()) { ... }
 }
 SplitButtonLayout(leadingButton = { SplitButtonDefaults.LeadingButton(onClick = {}) { Text("...") } }, trailingButton = { SplitButtonDefaults.TrailingButton(checked = ..., onCheckedChange = {}) { ... } })
-FilterChip(selected = ..., onClick = {}, label = { Text("...") }, shapes = FilterChipDefaults.shapes()) // also ElevatedFilterChip, InputChip(shapes = InputChipDefaults.shapes())
+FilterChip(selected = ..., onClick = {}, label = { Text("...") }, shapes = FilterChipDefaults.shapes(), colors = FilterChipDefaults.tonalFilterChipColors()) // also ElevatedFilterChip, InputChip(shapes = InputChipDefaults.shapes(), colors = InputChipDefaults.tonalInputChipColors())
 val sliderState = rememberSliderState(value = 0.5f); Slider(state = sliderState, onValueChange = { sliderState.value = it }) // also VerticalSlider
 val rangeState = rememberRangeSliderState(startValue = 0.2f, endValue = 0.8f); RangeSlider(state = rangeState, onValueChange = { rangeState.startValue = it.start; rangeState.endValue = it.endInclusive })
 MediumFloatingActionButton(onClick = {}) { ... } // or LargeFloatingActionButton

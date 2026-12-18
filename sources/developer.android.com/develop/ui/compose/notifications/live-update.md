@@ -21,12 +21,18 @@ Your notification must meet the following requirements to qualify as a live upda
 
 ## Promotion characteristics
 
-The following APIs help you determine whether the system will promote your notification:
-- `Notification.FLAG_PROMOTED_ONGOING` indicates whether the notification is promoted.
-- `Notification.hasPromotableCharacteristics()` validates whether the system can promote the notification. This method does not consider whether the user disabled Live Updates for the app in settings.
-- `NotificationManager.canPostPromotedNotifications()` checks whether your app can post a promoted notification, for example, if the user enabled or disabled it in settings.
-- `Settings.ACTION_MANAGE_APP_PROMOTED_NOTIFICATIONS` is the intent action that allows apps to send users to Settings to enable this feature.
+On Android 16 (API level 36) and higher, the following APIs help you determine whether the system promotes your notification:
+- `Notification.FLAG_PROMOTED_ONGOING` indicates whether the system promoted the notification.
+- `Notification.hasPromotableCharacteristics` checks whether a notification meets the structural requirements for promotion. This method doesn't check whether the user disabled Live Updates for your app in system settings.
+- `NotificationManager.canPostPromotedNotifications` checks whether your app has the `POST_PROMOTED_NOTIFICATIONS` permission and is allowed by the user to post promoted notifications.
+- `Settings.ACTION_APP_NOTIFICATION_PROMOTION_SETTINGS` is the intent action that opens the system settings screen where users can allow your app to post promoted notifications.
 **Note:** Original Equipment Manufacturers (OEMs) can enforce additional criteria for Live Update eligibility. Check their respective documentation for details.
+
+### Check promotion permission
+
+Before relying on Live Update promotion, call `NotificationManager.canPostPromotedNotifications` to confirm that your app has permission to post promoted notifications. If the method returns `false`—for example, because the user turned off Live Updates for your app in system settings—you can direct the user to the settings screen using `Settings.ACTION_APP_NOTIFICATION_PROMOTION_SETTINGS` with `Settings.EXTRA_APP_PACKAGE`.
+
+Because not all devices include a matching settings activity, handle `ActivityNotFoundException` when starting the intent. If you use the AndroidX Core library (`androidx.core:core` 1.17.0 or higher), you can also call `NotificationManagerCompat.canPostPromotedNotifications`.
 
 ## Usage criteria
 
@@ -68,6 +74,8 @@ When an ETA is calculating or not yet available, don't show an empty state. Prov
 ## Status Chips
 
 Status chips allow users to keep track of Live Updates when the notification is not in view. Use `setShortCriticalText` or `setWhen` to convey important state information regarding your progress-centric notification.
+
+On Android 17 (API level 37) and higher, if your Live Update uses `MetricStyle` and you don't call `setShortCriticalText`, the status chip displays the style's critical metric (the first metric by default). Use `setCriticalMetric` to choose a different metric, or pass `METRIC_INDEX_NONE` to fall back to `setWhen` or an icon-only chip. For more information, see Metric style notifications.
 [IMAGE] status chip with icon
 
 **Figure 5.** Indeterminate state displays the small icon, `Notification.Builder#setSmallIcon`.
@@ -113,3 +121,5 @@ See the sample app to experiment with these APIs.
 **Question:** Why aren't custom notifications supported for Live Updates?
 
 **Answer:** Custom notifications make consistent testing and UX difficult as their behavior differs significantly across Android versions and device manufacturers. Avoid custom notifications using `RemoteViews`.
+
+## Additional resources

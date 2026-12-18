@@ -202,6 +202,7 @@ The Styles pages are mostly distilled. The biggest gap is the transition-pattern
 - [-] /components; index page of one-line component descriptions, no guidance
 - [-] /foundations; index page of one-line section descriptions
 - [-] /styles; index page of one-line section descriptions
+- [-] /2026-wrapped; year-end roundup index. Its substance (expressive chips, text fields, scroll fields, time pickers, desktop guidance, Compose Material 3 1.5.0 stable) lives on linked pages audited below
 - [-] /whats-new-at-io26; announcement index. Its substance (layout scaffold, 8dp spacing system, expressive lists and menus, contained search, Compose-first) lives on linked pages audited in other batches or below
 
 ### Expressive articles
@@ -247,7 +248,7 @@ The Styles pages are mostly distilled. The biggest gap is the transition-pattern
 ### Styles: Motion
 - [x] /styles/motion/overview/how-it-works → material-3.md (Motion: schemes, springs, spatial and effects, speeds, three customization levels)
 - [x] /styles/motion/overview/specs → material-3.md (Motion: web approximation table; spring token values)
-- [x] /styles/motion/easing-and-duration/applying-easing-and-duration → material-3.md (Motion foundation: transitions; Easing and duration defaults)
+- [x] /styles/motion/easing-and-duration/applying-easing-duration → material-3.md (Motion foundation: transitions; Easing and duration defaults)
 - [x] /styles/motion/easing-and-duration/tokens-specs → material-3.md (Motion foundation: transitions; easing table and Easing and duration defaults)
 - [x] /styles/motion/transitions/transition-patterns → material-3.md (Motion foundation: transitions; Pattern details)
 - [x] /styles/motion/transitions/applying-transitions → material-3.md (Motion foundation: transitions; Choosing a transition pattern)
@@ -364,7 +365,7 @@ Checked 69 URLs. 57 are fully distilled, 12 are partly distilled, and none are s
 - [x] /components/checkbox/guidelines → material-3-components.md (Checkbox)
 - [x] /components/checkbox/accessibility → material-3-components.md (Checkbox, Accessibility)
 - [x] /components/chips/overview → material-3-components.md (Chips)
-- [x] /components/chips/specs → material-3-components.md (Chips: 32dp, 8dp corners, 88dp min width for a trailing action)
+- [x] /components/chips/specs → material-3-components.md (Chips: 32dp, expressive 12dp unselected / fully rounded selected, people chips always pill, 88dp min width for a trailing action, XS buttons replace assist/suggestion)
 - [x] /components/chips/guidelines → material-3-components.md (Chips)
 - [x] /components/chips/accessibility → material-3-components.md (Chips, Accessibility)
 
@@ -499,7 +500,7 @@ Checked 69 URLs. 57 are fully distilled, 12 are partly distilled, and none are s
 
 ### Text fields
 - [x] /components/text-fields/overview → material-3-components.md (Text fields)
-- [x] /components/text-fields/specs → material-3-components.md (Text fields: 56dp, surface container highest fill)
+- [x] /components/text-fields/specs → material-3-components.md (Text fields: expressive 16dp corners, surface container fill, no active indicator, inside label on outlined, connected text fields <= 3)
 - [x] /components/text-fields/guidelines → material-3-components.md (Text fields)
 - [x] /components/text-fields/accessibility → material-3-components.md (Text fields, Accessibility)
 
@@ -794,6 +795,7 @@ The docs cover the Gallery mainly through the "Gallery patterns by app category"
 ### Media
 - [x] /design/ui/gallery/media/detail → android-ui-design-guides.md (Layout > Windows, orientation, and continuity: tabletop; Gallery patterns: media detail)
 - [x] /design/ui/gallery/media/discovery → material-3.md (Scaffold: canonical feed) + android-ui-design-guides.md (Gallery table: related titles and reviews)
+- [x] /design/ui/gallery/media/jetcaster → android-ui-design-guides.md (Gallery patterns: Jetcaster expressive media case study)
 - [x] /design/ui/gallery/media/multitask → android-ui-design-guides.md (Desktop and large screens: Multi-window)
 - [-] /design/ui/gallery/media/spotify; company story about form-factor reach, no design guidance
 
@@ -1211,7 +1213,7 @@ Fetched November 2026 by crawling outward from /develop/ui: every Compose UI pag
 - [ ] /develop/ui
 
 ### /develop/ui/compose
-- [ ] /develop/ui/compose
+- [-] /develop/ui/compose; now redirects to /compose
 
 ### /develop/ui/compose/adopt
 - [ ] /develop/ui/compose/adopt
@@ -1382,7 +1384,7 @@ Fetched November 2026 by crawling outward from /develop/ui: every Compose UI pag
 - [ ] /develop/ui/compose/mental-model
 
 ### /develop/ui/compose/migrate
-- [ ] /develop/ui/compose/migrate
+- [-] /develop/ui/compose/migrate; now redirects to /develop/ui/compose/migrate/migrate-xml-views-to-jetpack-compose, listed below
 - [ ] /develop/ui/compose/migrate/compare-metrics
 - [ ] /develop/ui/compose/migrate/interoperability-apis
 - [ ] /develop/ui/compose/migrate/interoperability-apis/compose-in-views

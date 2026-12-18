@@ -10,7 +10,7 @@ See the following Glance samples and showcases to learn more:
   - How size modes work:
     - Exact mode
     - Responsive mode
-    - Single mode (responsive)
+    - Single mode
 
   - How to use `LazyColumn`
   - How to use Images

@@ -33,34 +33,29 @@ Status
 
 Design |
 
-Design Kit (Figma)
-|
+Design Kit (Figma) |
 
 Available
 |
 
 Implementation |
 
-Flutter
-|
+Flutter |
 
 Available
-|  |
-
-Jetpack Compose
 |
+
+Jetpack Compose |
 
 Available
-|  |
-
-MDC - Android
 |
+
+MDC - Android |
 
 Available
-|  |
-
-MWC - Web
 |
+
+MWC - Web |
 
 Available
 
@@ -78,7 +73,7 @@ _M2: Shadows applied at all levels_
 
 _M3: Using color instead of shadows to communicate elevation_
 
-#### All surfaces and components have elevation values
+#### All surfaces & components have elevation values
 
 Surfaces at different elevations do the following:
 - Allow surfaces to move in front of and behind other surfaces, such as content scrolling behind app bars
@@ -124,7 +119,7 @@ To successfully depict elevation, a surface must show:
 - Overlap with other surfaces, either at rest or in motion
 - Distance from other surfaces
 
-[IMAGE] 3 images. The first shows a violet square overlapping a white square. The second shows 2 overlapping squares with the same color, but with shadows beneath the top square. The third shows a violet square overlapping a dark gray square.
+[IMAGE] 3 images. The first shows a  violet square overlapping a white square. The second shows 2 overlapping squares with the same color, but with shadows beneath the top square. The third shows a violet square overlapping a dark gray square.
 
 _- Two overlapping surfaces with distinct tonal values
 - Two overlapping surfaces with the same tonal values separated via shadow
@@ -132,7 +127,7 @@ _- Two overlapping surfaces with distinct tonal values
 
 ##### Tonal difference
 
-Tonal difference between surfaces helps to express the tactile quality of Material surfaces. They show where one surface ends and another begins by separating different parts of a UI into identifiable components. For example, the edges of an app bar show that it's separate from a grid list, communicating to the user that the grid list scrolls independently of the app bar.
+Tonal difference between surfaces helps to express the tactile quality of Material surfaces. It shows where one surface ends and another begins by separating different parts of a UI into identifiable components. For example, the edges of an app bar show that it's separate from a list, communicating to a person that the list scrolls independently of the app bar.
 
 By default, Material 3's surfaces use tonal difference to indicate separation. Other methods can be used to indicate edges, such as:
 - Giving surfaces a drop shadow
@@ -185,7 +180,7 @@ When it comes to applying shadows, less is more. The fewer levels in your UI, th
 
 ##### When to use visible shadows
 
-###### **Protect elements**
+###### Protect elements
 
 When a background is patterned or visually busy, the hairline style might not provide sufficient protection. In these cases, use elevation to separate and emphasize elements such as cards, chips, or buttons.
 
@@ -193,7 +188,7 @@ When a background is patterned or visually busy, the hairline style might not pr
 
 _Interactive elements are emphasized with elevation_
 
-###### **Encourage interaction**
+###### Encourage interaction
 
 Elements can temporarily lift on focus, selection, or another kind of interaction, like swipe. A raised element can also lower when a higher element appears.
 
@@ -219,7 +214,7 @@ Elevation levels can be implemented with tokens. Surface tint color is deprecate
 
 #### Component elevation
 
-Most components have a default elevation. Component elevation is only used to determine where the component sits in relation to other components, including when hovered or focused (which usually raises elevation by one level). Elevation has no shadow or value of its own by default.
+Most components have a default elevation. Component elevation is only used to determine where the component sits in relation to other components, including when hovered or focused, which usually raises elevation by one level. Elevation has no shadow or value of its own by default.
 
 |
 
@@ -227,12 +222,12 @@ Resting level |
 
 Component |
 
-DP Height
+dp height
 |
 
 5 |
 
-(not assigned as resting level)  |
+(not assigned as resting level) |
 
 12dp
 |

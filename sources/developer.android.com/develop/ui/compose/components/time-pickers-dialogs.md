@@ -15,11 +15,11 @@ fun DialWithDialogExample(
 onConfirm: (TimePickerState) -> Unit,
 onDismiss: () -> Unit,
 ) {
-val currentTime = Calendar.getInstance()
+val currentTime = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).time
 
 val timePickerState = rememberTimePickerState(
-initialHour = currentTime.get(Calendar.HOUR_OF_DAY),
-initialMinute = currentTime.get(Calendar.MINUTE),
+initialHour = currentTime.hour,
+initialMinute = currentTime.minute,
 is24Hour = true,
 )
 
@@ -85,11 +85,11 @@ onConfirm: (TimePickerState) -> Unit,
 onDismiss: () -> Unit,
 ) {
 
-val currentTime = Calendar.getInstance()
+val currentTime = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).time
 
 val timePickerState = rememberTimePickerState(
-initialHour = currentTime.get(Calendar.HOUR_OF_DAY),
-initialMinute = currentTime.get(Calendar.MINUTE),
+initialHour = currentTime.hour,
+initialMinute = currentTime.minute,
 is24Hour = true,
 )
 
@@ -98,9 +98,9 @@ var showDial by remember { mutableStateOf(true) }
 
 /** The icon used for the icon button that switches from dial to input */
 val toggleIcon = if (showDial) {
-Icons.Filled.EditCalendar
+AppIcons.EditCalendar
 } else {
-Icons.Filled.AccessTime
+AppIcons.AccessTime
 }
 
 AdvancedTimePickerDialog(
@@ -109,7 +109,7 @@ onConfirm = { onConfirm(timePickerState) },
 toggle = {
 IconButton(onClick = { showDial = !showDial }) {
 Icon(
-imageVector = toggleIcon,
+painter = rememberVectorPainter(toggleIcon),
 contentDescription = "Time picker type toggle",
 )
 }

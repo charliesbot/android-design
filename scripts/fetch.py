@@ -286,9 +286,9 @@ HUBS = ["/design/ui", "/design/ui/mobile", "/design/ui/mobile/guides/foundations
 
 
 def in_scope(route):
-    # The site also serves each page as `<route>.md.txt`, a plain copy of the same text.
+    # The site also serves each page as `<route>.md` or `<route>.md.txt`, plain copies of the same text.
     return (route.startswith(ANDROID_SECTIONS) and not route.startswith(OUT_OF_SCOPE) and "/reference/" not in route
-            and not route.endswith(".md.txt"))
+            and not route.endswith((".md", ".md.txt")))
 
 
 def crawl_android():

@@ -3,20 +3,38 @@ Source: https://m3.material.io/components/text-fields
 
 ## Overview
 
-- Make sure text fields look interactive
-- Two variants: filled and outlined
-- The text field’s state (blank, with input, error, etc) should be visible at a glance
-- Keep labels and error messages brief and easy to act on
 - Text fields commonly appear in forms and dialogs
+- Two variants: filled and outlined
+- The text field’s state (empty, populated, error) should be visible at a glance
+- Keep labels and error messages brief and actionable
 
-[IMAGE] 2 variants of text fields, filled and outlined.
+[IMAGE] Expressive, filled text fields in connected and standard arrangements.
+
+_Text fields have an updated color and rounded shape that aligns with expressive_
+
+#### Availability & resources
+
+#### M3 Expressive update
+
+The expressive update changed the color, layout, and shape of filled and outlined text fields, and removed the active indicator. More on M3 Expressive
+
+**June 2026**
+
+Variants and naming:
+- Updated **filled text field** and **outlined text field** with expressive styles
+
+Expressive styles:
+- Removed active indicator
+- Updated to fully-round shape from square shape
+- Moved label on **outlined text field** to match filled text field placement
+- Label text changed from **primary** to **on surface variant**. Filled surface container changed from **container** to **surface container**.
+
+[IMAGE] Expressive filled and outlined text fields.
 
 _- Filled text field
 - Outlined text field_
 
-#### Availability & resources
-
-#### Differences from M2
+#### Differences from M2 to M3 baseline
 
 - Color: New color mappings and compatibility with dynamic color
 
@@ -26,109 +44,80 @@ _Text fields have new color mappings_
 
 ## Specs
 
+#### Variants
+
+Filled and outlined text fields have an expressive style with rounded corners, updated colors, and a compact design.
+
+[IMAGE] Empty and populated filled and outlined expressive text fields.
+
+_- Filled
+- Outlined_
+
+#### Baseline variants
+
+Baseline filled and outlined text field variants are still available to use, but don’t have the latest visual style and shape. See baseline text field specs
+
+[IMAGE] Baseline variants for filled and outlined text fields.
+
+_Baseline filled text field (1) and outlined text field (2) are supported, but the new expressive text field is recommended for new designs_
+
+|
+
+**Variant** |
+
+**M3** |
+
+**M3 Expressive**
+|
+
+Filled text field |
+
+Available |
+
+Available
+|
+
+Outlined text field |
+
+Available |
+
+Available
+
 #### Tokens & specs
 
-Browse the component elements, attributes, tokens, and their values. Learn about design tokens
+Select a component variant below to see its elements, attributes, tokens, and their values. Learn about design tokens
 
-#### Filled text field
+#### Anatomy
 
-[IMAGE] Diagram of a filled text field indicating the 10 parts of its anatomy.
+[IMAGE] Diagram labeling the 10 parts of a filled expressive text field’s anatomy.
 
 _- Container
 - Leading icon (optional)
 - Label text in empty field
-- Label text in populated field
 - Trailing icon (optional)
-- Focused active Indicator
-- Caret
-- Input text
 - Supporting text (optional)
-- Enabled active indicator_
+- Suffix (optional)
+- Input text in populated field
+- Caret
+- Label text in populated field
+- Prefix (optional)_
 
-##### Filled text field color
+[IMAGE] Diagram labeling the 10 parts of an outlined expressive text field’s anatomy.
 
-Color values are implemented through design tokens. For design, this means working with color values that correspond with tokens. For implementation, a color value will be a token that references a value. Learn more about design tokens
+_- Outline
+- Leading icon (optional)
+- Label text in empty field
+- Trailing icon (optional)
+- Supporting text (optional)
+- Suffix (optional)
+- Input text in populated field
+- Caret
+- Label text in populated field
+- Prefix (optional)_
 
-[IMAGE] Diagram of a filled text field indicating its color mappings.
+##### Optional anatomy & layout
 
-_Filled text field color roles used for light and dark schemes:
-- Surface container highest
-- On surface variant
-- On surface variant
-- Primary
-- On surface variant
-- Primary
-- Primary
-- On surface
-- On surface variant
-- On surface_
-
-##### Filled text field states
-
-States are visual representations used to communicate the status of a component or interactive element. Learn more about interaction states
-
-[IMAGE] Side by side view of empty and populated filled text fields across different states, showing the differences between enabled, focused, hovered, and disabled.
-
-_- Enabled (empty)
-- Focused (empty)
-- Hovered (empty)
-- Disabled (empty)
-- Enabled (populated)
-- Focused (populated)
-- Hovered (populated)
-- Disabled (populated)_
-
-##### Filled text field error states
-
-Error states are visual representations used to communicate the status of a component or interactive element. An error message can display instructions on how to fix it. Error messages are displayed below the text field as supporting text until fixed.
-
-[IMAGE] Side by side view of empty and populated filled text fields across different error states, showing the differences between enabled, focused, hovered.
-
-_- Enabled (empty)
-- Focused (empty)
-- Hovered (empty)
-- Enabled (populated)
-- Focused (populated)
-- Hovered (populated)_
-
-##### Filled text field measurements
-
-[IMAGE] Diagram showing layout values and paddings for filled text fields without icons.
-
-_Padding and size measurements without icons_
-
-[IMAGE] Diagram showing layout values and paddings for outlined text fields with leading and trailing icons.
-
-_Padding and size measurements with icons_
-
-[IMAGE] A diagram showing layout values and paddings for supporting text, and supporting text in combination with a character count.
-
-_Padding and size measurements with supporting text and character count_
-
-| Attribute | Value
-| Default container height
-| 56dp
-| Label alignment (unpopulated)
-| Vertically centered
-| Top/bottom padding
-| 8dp
-| Left/right padding without icons
-| 16dp
-| Left/right padding with icons
-| 12dp
-| Icon alignment
-| Vertically centered
-| Padding between icons and text
-| 16dp
-| Supporting text and character counter top padding
-| 4dp
-| Padding between supporting text and character counter
-| 16dp
-| Target size | 56dp
-
-##### Filled text field configurations
-
-[IMAGE] Side by side view of filled text fields in different configurations.
+[IMAGE] 7 different arrangements of optional anatomy and layouts for empty and populated filled text fields, expressive version.
 
 _Empty and populated filled text fields with:
 - Supporting text
@@ -139,28 +128,114 @@ _Empty and populated filled text fields with:
 - Suffix
 - Multi-line text field_
 
-#### Outlined text field
-
-[IMAGE] Diagram of an outlined text field indicating the 9 parts of its anatomy
-
-_- Enabled container outline
-- Leading icon (optional)
-- Label text in empty field
-- Label text in populated field
-- Trailing icon (optional)
-- Focused container outline
-- Caret
-- Input text
-- Supporting text (optional)_
-
-##### Outlined text field color
+#### Color
 
 Color values are implemented through design tokens. For design, this means working with color values that correspond with tokens. For implementation, a color value will be a token that references a value. Learn more about design tokens
 
-[IMAGE] Diagram of an outlined text field indicating its color mappings
+[IMAGE] Diagrams of empty and populated expressive text fields, filled and outlined variants, showing 9 color mappings in light and dark themes.
 
-_Outlined text field color roles used for light and dark schemes:
+_Filled and outlined text field color roles used for light and dark themes:
+- Surface container
+- On surface variant
+- On surface variant
+- On surface variant
+- On surface variant
+- On surface variant
+- On surface
 - Outline
+- Primary_
+
+#### States
+
+States are visual representations used to communicate the status of a component or interactive element. Learn more about interaction states
+
+##### Filled text field
+
+[IMAGE] Empty and populated expressive, filled text fields showing enabled, focused, hovered, error, and disabled states.
+
+_- Enabled (empty)
+- Focused (empty)
+- Hovered (empty)
+- Error (empty)
+- Disabled (empty)
+- Enabled (populated)
+- Focused (populated)
+- Hovered (populated)
+- Error (populated)
+- Disabled (populated)_
+
+##### Outlined text field
+
+[IMAGE] Empty and populated expressive, outlined text fields, showing enabled, focused, hovered, error, and disabled states.
+
+_- Enabled (empty)
+- Focused (empty)
+- Hovered (empty)
+- Error (empty)
+- Disabled (empty)
+- Enabled (populated)
+- Focused (populated)
+- Hovered (populated)
+- Error (populated)
+- Disabled (populated)_
+
+#### Measurements
+
+[IMAGE] 2 diagrams showing layout values and padding for filled and outlined expressive text fields.
+
+_- Padding and size measurements for filled expressive text fields
+- Padding and size measurements for outlined expressive text fields_
+
+##### Customizing text fields
+
+Grouping together related fields can be achieved by adjusting text field corner radius and reducing spacing between text fields.
+
+[IMAGE] 2 diagrams showing corner radii and spacing for standard and connected layouts for filled text fields.
+
+_- Corner radius specifications and spacing for connected fields
+- Corner radius specifications and spacing for standard fields_
+
+#### Baseline text fields
+
+Baseline text fields provide Material's core functionality. Use expressive text fields for an updated visual style and shape. Learn more about expressive text fields
+
+##### Tokens & specs
+
+Select a token set to view in the table's menu. Baseline time picker token sets are organized into filled and outlined sets. Learn more about design tokens
+
+##### Anatomy
+
+[IMAGE] Diagram labeling the 9 parts of a baseline filled text field’s anatomy.
+
+_- Leading icon (optional)
+- Label text in populated field
+- Caret
+- Input text in populated field
+- Trailing icon (optional)
+- Focused active indicator
+- Label text in empty field
+- Supporting text (optional)
+- Container_
+
+[IMAGE] Diagram labeling the 9 parts of a baseline outlined text field’s anatomy.
+
+_- Leading icon (optional)
+- Label text in populated field
+- Caret
+- Input text in populated field
+- Trailing icon (optional)
+- Focused active indicator
+- Label text in empty field
+- Supporting text (optional)
+- Outline_
+
+##### Color
+
+Color values are implemented through design tokens. For design, this means working with color values that correspond with tokens. For implementation, a color value will be a token that references a value. Learn more about design tokens
+
+[IMAGE] Diagrams of empty and populated baseline text fields, filled and outlined variants, showing 12 color mappings.
+
+_- Surface container highest
 - On surface variant
 - On surface variant
 - Primary
@@ -168,497 +243,455 @@ _Outlined text field color roles used for light and dark schemes:
 - Primary
 - Primary
 - On surface
+- On surface
+- Primary
+- On surface variant
 - On surface variant_
 
-##### Outlined text field states
+##### States
 
 States are visual representations used to communicate the status of a component or interactive element. Learn more about interaction states
 
-[IMAGE] Side by side view of empty and populated outlined text fields across different states, showing the differences between enabled, focused, hovered, and disabled.
+###### Filled text field
+
+[IMAGE] Empty and populated baseline, filled text fields showing enabled, focused, hovered, error, and disabled states.
 
 _- Enabled (empty)
 - Focused (empty)
 - Hovered (empty)
+- Error (empty)
 - Disabled (empty)
 - Enabled (populated)
 - Focused (populated)
 - Hovered (populated)
+- Error (populated)
 - Disabled (populated)_
 
-##### Outlined text field error states
+###### Outlined text field
 
-Error states are visual representations used to communicate the status of a component or interactive element. An error message can display instructions on how to fix it. Error messages are displayed below the text field as supporting text until fixed.
-
-[IMAGE] Side by side view of empty and populated filled text fields across different error states, showing the differences between enabled, focused, hovered.
+[IMAGE] Empty and populated baseline, outlined text fields, showing enabled, focused, hovered, error, and disabled states.
 
 _- Enabled (empty)
 - Focused (empty)
 - Hovered (empty)
+- Error (empty)
+- Disabled (empty)
 - Enabled (populated)
 - Focused (populated)
-- Hovered (populated)_
+- Hovered (populated)
+- Error (populated)
+- Disabled (populated)_
 
-##### Outlined text field measurements
+##### Measurements
 
-[IMAGE] A diagram showing layout values and paddings for outlined text fields without icons.
+Compared to expressive, filled and outline variants have different text heights and padding measurements for the text field and supporting text.
 
-_Padding and size measurements without icons_
+[IMAGE] 2 diagrams showing layout values and padding for filled and outlined baseline text fields.
 
-[IMAGE] A diagram showing layout values and paddings for outlined text fields with leading and trailing icons.
+_- Padding and size measurements for filled text field
+- Padding and size measurements for outlined text field_
 
-_Padding and size measurements with icons_
+|
 
-[IMAGE] A diagram showing layout values and paddings for supporting text, and supporting text in combination with a character count.
+**Attribute** |
 
-_Padding and size measurements with supporting text and character count_
+**Baseline variants** |
 
-| Attribute | Value
-| Container height
-| 56dp
-| Left/right padding without icons
-| 16dp
-| Left/right padding with icons
-| 12dp
-| Padding between icons and text
-| 16dp
-| Icon alignment
-| Vertically centered
-| Supporting text and character counter top padding
-| 4dp
-| Padding between supporting text and character counter
-| 16dp
-| Label alignment
-| Vertically centered
-| Left/right padding populated label text
-| 4dp
-| Target size | 56dp
+**Expressive variants**
+|
 
-##### Outlined text field configurations
+Left and right padding inside text field |
 
-[IMAGE] A side by side view of outlined text fields in different configurations.
+12dp |
 
-_Empty and populated outlined text fields with:
-- Supporting text
-- Trailing icon
-- Leading icon
-- Leading and trailing icons
-- Prefix
-- Suffix
-- Multi-line text field_
+16dp
+|
+
+Supporting text inset padding  |
+
+12dp |
+
+16dp
+|
+
+Supporting text and character counter top padding |
+
+4dp |
+
+2dp
+|
+
+Supporting text height |
+
+16dp |
+
+12dp
+|
+
+Corner radius |
+
+4dp |
+
+16dp
 
 ## Guidelines
 
-[IMAGE] A side by side view of a filled and a outlined text field.
+[IMAGE] 2 UIs showing forms with expressive filled text fields in connected and standard arrangements.
 
-_Filled and outlined text fields_
+_Text fields can be standalone or grouped depending on the complexity of the page_
 
 #### Usage
 
-Use a text field when someone needs to enter text into a UI, such as filling in contact or payment information.
+Use a text field for entering text into a UI, such as contact or payment information.
+
+Ideal text field width will vary depending on window size. They should only span full-width on compact windows. Use multiple panes on large and extra-large windows to shorten the fields.
 
 [IMAGE] Mobile UI of contact form with several text fields.
 
-_Contact form using outlined text fields_
+_A text field can be used to enter personal information in a contact form_
 
-There are two variants of text fields:
-- Filled text fields
-- Outlined text fields
+Filled has a container fill. Outlined has no container fill.
 
-Both variants of text fields use a container to provide a visual cue for interaction and provide the same functionality.
+Filled text fields should be used by default. Only use outlined text fields when filled text fields have low contrast.
+
+Use only one kind of text field variant per form.
 
 [IMAGE] Side by side view of a populated and unpopulated filled text field.
 
-_Filled text field_
+_Filled text fields have a set container color_
 
 [IMAGE] Side by side view of a populated and unpopulated outlined text field.
 
-_Outlined text field_
+_Outlined text fields have no fill color_
 
-##### Outlined text fields
+[IMAGE DON'T] Filled text field with insufficient contrast with container.
 
-Outlined text fields have less visual emphasis than filled text fields. When they appear in places like forms (where many text fields are placed together), their reduced emphasis helps simplify the layout.
+**DON'T:** _Don’t use a filled text field when the background surface is too similar to the container_
 
-[IMAGE] App screen with 1 focused and 1 unfocused outlined text field.
+[IMAGE DO] Outlined text field that gives correct contrast with container.
 
-_Login screen with outlined text fields_
+**DO:** _Use an outlined text field when sharper contrast is needed_
 
-#### Choosing text fields
+[IMAGE DON'T] Filled text fields with one outlined text field on the same form.
 
-##### Choosing text fields
+**DON'T:** _Don’t use a mix of filled and outlined text fields in the same page_
 
-Both variants of text field provide the same functionality. The variant of text field used can depend on style alone.
+#### Layout
 
-Choose the variant that:
-- Works best with an app’s visual style
-- Best accommodates the UI's goals
-- Is most distinct from other components (like buttons) and surrounding content
+A text field can display input text in different layouts:
+- **Single-line text** scrolls horizontally as text reaches the edge. Don't use when a long response is needed.
+- **Multi-line text** grows vertically as text is entered. Use to keep initial layouts compact while adapting to changing size.
+- **Fixed-height text** maintains an expanded vertical length. On web, use instead of multi-line fields to encourage longer responses.
 
-[IMAGE] Mobile UI of a contact form with several filled text fields.
+[VIDEO] Text field with very long input text that scrolls sideways.
 
-_Mobile form using filled text fields_
+_**Single-line** allows the text string to continue horizontally without adding vertical length_
 
-[IMAGE] Mobile UI of a contact form with several outlined text fields.
+[VIDEO] Text field with very long input text that wraps into a second line, expanding the text field container.
 
-_The same mobile form using outlined text fields_
+_**Multi-line** adds vertical length as needed_
 
-##### Using both text field variants on the same screen
+[VIDEO] Text area with enough space to allow a very long input text to wrap into a second line without the need to expand the container.
 
-If both variants of text field are used in a UI, they should be used consistently within different sections, and not intermixed within the same region.
+_**Fixed height** maintains longer vertical length, and scrolls as needed_
 
-For example, use outlined text fields in one section and filled text fields in another.
+##### Space for text between standard fields
 
-[IMAGE DO] Mobile UI of a contact form with several filled text fields, and an open dialog on top using an outlined text field.
+Spacing between standard text fields should be consistent and balanced. The minimum space of 20dp allows for error messages and supporting text without shifting surrounding content.
 
-**DO:** _When using both variants of text fields in a UI, separate them by region_
+[IMAGE] Standard text fields with 20dp spacing between each field.
 
-[IMAGE DON'T] Mobile UI of a contact form with a mix of outlined and filled text fields.
-
-**DON'T:** _When using both variants of text fields, don't use both next to each other or within the same form_
-
-#### Anatomy
-
-##### Filled text field
-
-[IMAGE] Diagram of filled text field indicating the 10 parts of its anatomy.
-
-_- Container
-- Leading icon (optional)
-- Label text in empty field
-- Label text in populated field
-- Trailing icon (optional)
-- Focused active Indicator
-- Caret
-- Input text
-- Supporting text (optional)
-- Enabled active Indicator_
-
-##### Outlined text field
-
-[IMAGE] Diagram of an outlined text field indicating the 9 parts of its anatomy.
-
-_- Enabled container outline
-- Label text in empty field
-- Leading icon (optional)
-- Label text in populated field
-- Trailing icon (optional)
-- Focused container outline
-- Caret
-- Input text
-- Supporting text (optional)_
-
-##### Containers
-
-Containers improve the discoverability of text fields by creating contrast between the text field and surrounding content.
-
-**Fill and stroke**
-A text field container has a fill and a stroke either around the entire container, or just the bottom edge. The color and thickness of a stroke can change to indicate when the text field is active.
-
-**Rounded corners**
-The container of an outlined text field has rounded corners, while the container of a filled text field has rounded top corners and square bottom corners.
-
-[IMAGE] Side by side view of the containers of a filled and outlined text field.
-
-_Text field containers_
+_The 20dp space between fields leaves room for necessary text_
 
 ##### Label text
 
-Label text tells people what information is requested. Every text field should have a label.
+Text fields need label text to inform people what information is requested. Don’t truncate label text or wrap it to multiple lines.
 
-Label text should be aligned with the input text, and always visible. It can be placed in the middle of a text field, or rest near the top of the container.
+Label text should:
+- Always be visible
+- Align with the input text
+- Be short and clear
+- Sit vertically centered
+- Move to the top of the container when focused or filled
 
-Label text shouldn't be truncated or take up multiple lines. Keep it short, clear, and fully visible.
+[VIDEO] Animation of 2 text fields’ label text changing position when empty and populated.
 
-[VIDEO] Animation of 2 text field’s label text changing position when empty and populated.
+_Label text should always be visible. When the field is selected, the label text moves from the middle of the text field to the top on both filled and outlined._
 
-_Label text should always be visible. When the field is selected, the label text moves from the middle of the text field to the top._
-
-[IMAGE DON'T] Text field with very long label text, too long to display fully display inside the text field container.
+[IMAGE DON'T] Text field label text that’s too long to fully display inside the text field container.
 
 **DON'T:** _Don’t truncate label text. Keep it short, clear, and fully visible._
 
 [IMAGE DON'T] Text field with very long label text split into 2 lines.
 
-**DON'T:** _Label text shouldn’t take up multiple lines_
+**DON'T:** _Don’t allow label text to extend multiple lines_
 
-##### Adjacent label
+##### Indicating required text fields
 
-A text field doesn't require a label if the field's purpose is indicated by a separate, adjacent label.
-
-Adjacent labels should be aligned to the leading edge of the text field container.
-
-[IMAGE] Mobile UI of a contact form with label texts placed outside and on top of the text fields.
-
-_Text fields with adjacent labels_
-
-##### Required text indicator
-
-To show a field is required, display an asterisk (*) next to the label text, and explain that asterisks indicate required fields in one of two ways:
-- Supporting text
-
-- A single note at the beginning of the form
-
-Additional best practices include:
-
-- Indicate all required fields
-
-- If required text has a particular color, use the same color for the asterisk
+All required fields must be clearly identified. This can be accomplished by:
+- A note explaining all fields are required or optional
+- "Required" or “Optional” as supporting text
+- Adding an asterisk to required fields, and an explanation of the asterisk, ideally in the same color
 
 [IMAGE] Mobile UI of a contact form showing supporting text below the text field, indicating an input is required.
 
-_Asterisk with required supporting text_
+_When most text fields in a form are required, indicate optional fields using supporting text_
 
-##### Input text
+[IMAGE] A text field listing apartment or suite as required through use of supporting text.
 
-Input text is text a person has entered into a text field.
+_Supporting text can mark required fields_
 
-Text fields can display input text in the following ways:
-- **Single line** text fields display only one line of text
-- **Multi-line** text fields grow to accommodate multiple lines of text
-- **Text areas** are fixed-height fields
+##### Prefix & suffix text
 
-[IMAGE] Text field with populated input text.
-
-_Input text in a filled text field_
-
-[VIDEO] Text field with very long input text that scrolls sideways.
-
-_In **single-line** fields, as the cursor reaches the right field edge, text longer than the input line automatically scrolls left. Single-line fields are not suitable for collecting long responses; use a multi-line text field or text area instead._
-
-[VIDEO] Text field with very long input text that wraps into a second line, expanding the text field container.
-
-_In **multi-line** fields, overflow text causes the text field to expand, shifting screen elements downward and text wraps onto a new line. These fields initially appear as single-line fields, which is useful for compact layouts that need to accommodate large amounts of text._
-
-[VIDEO] Text area with enough space to allow a very long input text to wrap into a second line without the need to expand the container.
-
-_**Text areas** are taller than text fields and wrap overflow text onto a new line. They are a fixed height and scroll vertically when the cursor reaches the bottom of the field. The large initial size indicates that longer responses are possible and encouraged. These should be used instead of multi-line fields on the web. Ensure the height of a text area fits within mobile screen sizes._
-
-##### Prefix text
-
-Text fields can contain prefix text such as currency symbol.
+Use prefix and suffix text to show entry limits and what kind of information is required. Input text can be right aligned when using a suffix.
 
 [IMAGE] Text field with a currency prefix before the input text.
 
-_A text field with a currency symbol text prefix_
-
-##### Suffix text
-
-Text fields can contain suffix text such as unit of measurement or email domain.
+_Prefix text can include icons, like a currency symbol_
 
 [IMAGE] Text field with a suffix after the input text indicating a maximum input of 100.
 
-_A text field with a grading scale as suffix_
+_Suffix text can show units of measure, like a maximum allowable amount_
 
 [IMAGE] Text field with a suffix after the input text indicating an email address.
 
-_A text field with an email domain suffix_
+_Suffix text can display fixed details after input text, like an email domain_
 
-##### Supporting text & character counter
+##### Supporting text & counters
 
-Supporting text conveys additional information about the input field, such as how it will be used. It should ideally be one line, though may wrap to multiple lines if required. It can be either persistently visible or visible only on focus.
+Supporting text should ideally be one line, but can wrap to multiple lines. It should always be visible.
 
-If there is a character or word limit, include a character or word counter. They display the ratio of characters used and the total character limit.
+Use character or word counters when text fields have length limits.
 
-[IMAGE] A side by side view of a text field with supporting text aligned with the trailing side, and a character counter aligned with the trailing side.
+[IMAGE] A text field with supporting text on the leading edge and a character counter aligned on the trailing edge.
 
-_- Supporting text
-- Character counter_
-
-##### Error text
-
-For text fields that validate their content such as passwords, replace supporting text with error text. Swapping supporting text with error text prevents new lines of text from bumping content and changing the layout.
-- If only one error is possible, error text should describe how to avoid the error
-- If multiple errors are possible, error text should describe how to avoid the most likely error
-
-[VIDEO DO] Mobile UI of a sign up form indicating a invalid entry, and a hint on how to resolve as supporting text below the container.
-
-**DO:** _Swap supporting text with error text_
-
-[VIDEO DON'T] Mobile UI of a sign up form with an invalid text field entry. The regular supporting text remains above the error message.
-
-**DON'T:** _Don't add error text in addition to supporting text, as their appearance will shift content_
-
-[IMAGE CAUTION] Mobile UI of a sign up form with an invalid text field entry. The error message wraps to 2 lines.
-
-**CAUTION:** _Long errors can wrap to multiple lines if there isn't enough space to clearly describe the error. In this case, ensure padding between text fields is sufficient to prevent multi-lined errors from bumping layout content._
-
-##### Error icon
-
-It’s strongly recommended to show an error icon when the text field is in the error state.
-
-This highlights the error for people with visual impairments, and provides an additional sensory indicator.
-
-[IMAGE] 2 text fields with error messages. The active text field has a thicker border. Both text fields have a trailing error icon.
-
-_The error icon is an important second visual indicator that a text field has an error_
-
-##### Icons & images
-
-Icons in text fields are optional. Text field icons can:
-- Describe valid input methods such as a microphone icon
-- Provide affordances to access additional functionality such as clearing the content of a field
-- Express an error
-
-Leading and trailing icons change their position based on LTR or RTL contexts.
-
-Images that are 24dp in height can be placed inside of text fields. This image height allows for optimal top and bottom padding within the field and is consistent with icon size recommendations.
-
-- **Icon signifier
-**Icon signifiers can describe the type of input a text field requires, and be touch targets for nested components. For example, a calendar icon may be tapped to reveal a date picker.
-- **Valid or error icon
-**Iconography can indicate both valid and invalid inputs, making error states clear for colorblind users.
-- **Clear icon
-**Clear icons let a person clear an entire input field. They appear only when input text is present.
-- **Voice input icon
-**A microphone icon signifies that people can input characters using voice.
-- **Dropdown icon
-**A dropdown arrow indicates that a text field has a nested selection component.
-- **Image
-**An image can help contextualize the required input text such as a credit card number.
-
-[IMAGE] Side by side view of text fields with different icons and images as trailing elements within the container.
-
-_- Icon signifier
-- Valid or error icon
-- Clear icon
-- Voice input icon
-- Dropdown icon
-- Image_
+_Length limits should appear as character or word counters_
 
 ##### Read-only fields
 
-Read-only text fields display pre-filled text that people cannot edit.
+Read-only text fields display pre-filled text that can’t be edited.
 
-A read-only text field is styled the same as a regular text field and is clearly labeled as read-only.
+Use supporting text to mark as read-only.
 
-[IMAGE] Read only filled text field.
+[IMAGE] Read-only filled text field.
 
-_A filled read-only text field_
+_A read-only text field can’t be altered_
 
-[IMAGE] Read only outlined text field.
+##### Error text
 
-_An outlined read-only text field_
+Replace supporting text with error text when a text field is invalid. This maintains layout height without pushing content down.
+
+When adding error text:
+- If only one error is possible, error text should describe how to fix it
+- If multiple errors are possible in the same field, error text should describe how to fix the most likely error
+
+[VIDEO] Mobile UI of a sign up form indicating an invalid entry, and a hint on how to resolve appearing as supporting text below the container.
+
+_Error text replaces supporting text, explaining how to fix the entry_
+
+[IMAGE DON'T] Mobile UI of a sign up form with an invalid text field entry. The regular supporting text remains above the error message.
+
+**DON'T:** _Don't add error text in addition to supporting text, as it shifts content_
+
+[IMAGE CAUTION] Mobile UI of a sign up form with an invalid text field entry. The error message wraps to 2 lines.
+
+**CAUTION:** _Longer errors can wrap to multiple lines as long as spacing between fields adjusts automatically. Avoid very long errors._
+
+##### Error icon
+
+Use an error icon when showing an error state. This provides an additional indicator.
+
+[IMAGE] Filled text field with error message and trailing error icon.
+
+_The error icon can serve as a second visual indicator for errors_
+
+##### Icons & images
+
+Icons, buttons, and images can be added to text fields. Common use cases:
+- **Icon button**
+Text fields can have nested icon buttons for actions like date pickers or microphone input. Make sure the button and text field both meet minimum tap targets.
+- **Success and error icons**
+- **Clear text**
+A clear icon button is part of the text field by default.
+- **Start voice input**
+A microphone icon indicates voice input is available.
+- **Dropdown arrow for a menu**
+A dropdown arrow indicates that a text field has a nested selection menu.
+- **Image**
+An image can help contextualize the required input, such as a credit card type. Images must be 24dp in height, allowing for optimal top and bottom padding within the field.
+
+[IMAGE] Side by side view of text fields with different icons and images as leading and trailing elements within the container.
+
+_- Icon signifier
+- Success or error icon
+- Clear icon
+- Voice input icon
+- Dropdown arrow icon
+- Image_
 
 #### Adaptive design
 
-As layouts adapt to larger screens and different breakpoints, apply flexible container dimensions to text fields. Set minimum and maximum values for margins, padding, and container dimensions as layouts scale so that typography adjusts for better reading experiences.
+##### Large screen layouts
 
-[IMAGE] UI for creating a new album in a side by side view on mobile and tablet.
+Text fields shouldn’t span the full width of expanded, large, or extra-large breakpoints, as it impacts readability.
 
-_For compact breakpoints, text fields can span the full width of the display. For medium and expanded breakpoints, text fields should be bound by flexible margins or other containers._
+Instead, consider using columns, multi-pane layouts, or containers to limit the maximum width of the text field.
 
-As text fields expand in fluid layouts, avoid maintaining fixed margins and typography properties. This can lead to extra long text fields.
+[IMAGE DON'T] Large breakpoint with text fields spanning the complete width of the screen.
 
-For example, text fields should not span the full width of a large screen.
+**DON'T:** _At expanded or larger breakpoints, avoid long, full-width text fields_
 
-[IMAGE DON'T] Tablet UI with text fields spanning the complete width of the screen.
+[IMAGE DO] Compact UI for creating a new album with text fields spanning the entire width.
 
-**DON'T:** _Don’t use fixed text field margins on large devices. Text fields shouldn’t span the full width of a large screen._
+**DO:** _At compact breakpoints, text fields can span the full width of a window_
 
-##### Density
+[IMAGE DO] Larger breakpoint showing text fields bordered by image to contain width.
 
-Dense text fields enable people to scan and take action on large amounts of information.
+**DO:** _For medium and expanded breakpoints, text fields should be bound by flexible margins, containers, or placed alongside other elements_
 
-[IMAGE] Tablet UI with desne text field as part of event creation form.
+##### RTL languages
 
-_A form with dense text fields_
+All elements of the text field, including text entry and icon placement, should be reversed in right-to-left (RTL) languages.
 
-###### **Avoid applying density by default**
+Only reverse icon symbols according to the bidirectionality & RTL guidelines.
 
-Don't apply density to text fields by default. This lowers their targets below the recommended 48x48 CSS pixels. Instead, give people a way to choose a higher density, like selecting a denser layout or changing the theme.
+[IMAGE] A RTL text field with icon and supporting text flipped in position.
 
-To ensure this density setting can be easily reverted when it's active, keep all the targets to change it at a minimum of 48x48 CSS pixels each.
+_In RTL languages, text should input from the right, and icon placement should be flipped. Shown in English as an example._
+
+#### Connected text fields
+
+Text fields can be customized to group a small number of related text fields together, making content easier to digest.
+
+Note: This behavior is not built into the component itself. It must be set for each use.
+
+[IMAGE] 2 UIs showing sign-in and account creation forms using connected text fields to group personal information.
+
+_Connected fields create relationships between similar kinds of content_
+
+Only group three text fields or fewer. If more fields are needed, use drop down fields for additional options.
+
+[IMAGE DO] 3 connected text fields with related information.
+
+**DO:** _Group three or fewer text fields together_
+
+[IMAGE DON'T] A contact form with 5 connected text fields.
+
+**DON'T:** _Avoid grouping more than three text fields_
+
+##### Don’t group error text for multiple connected fields
+
+Error text on connected fields should appear below the impacted text field, pushing down the next connected field.
+
+Once the error is resolved, the text fields should reconnect.
+
+[IMAGE] Connected text fields with error text pushing apart two rows of fields.
+
+_Errors in connected fields still appear beneath each field_
+
+##### Connected text fields only have one line of error text
+
+Error text on connected text fields must be one line only.
+
+If the error text looks like it may wrap to a second line, use standard text fields instead.
+
+[IMAGE DON'T] Error text on a connected field incorrectly wraps to a second line.
+
+**DON'T:** _If a second line of error text is needed, don’t connect the text fields_
 
 ## Accessibility
 
 #### Use cases
 
-User should be able to:
-- Navigate to and activate a text field with assistive technology
-- Input information into the text field
+People should be able to use assistive technology to:
+- Navigate to and activate a text field
+- Input information into a text field
 - Receive and understand supporting text and error messages
 - Navigate to and select interactive icons
 
 #### Interaction & style
 
-The containers for both filled and outlined text fields provide the same functionality. Changes to color and thickness of stroke help provide clear visual cues for interaction.
+An active state is shown by:
+- Cursor and cancel icon appearing
+- Label moving upward
 
-[IMAGE] 2 filled text fields in enabled empty state and in focused populated state have visual cues to identify their state.
+[IMAGE] 2 filled text fields both empty and populated, with label position, cancel icon, and cursor indicating active states.
 
-_Filled text fields_
+_For both filled (1) and outlined (2), the label moves to the edge of the container when active_
 
-[IMAGE] 2 outlined text fields in enabled empty state and in focused populated state have visual cues to identify their state.
+Label and input text must provide at least 4:5:1 contrast with the background and container color. Icons must provide at least 3:1 contrast.
 
-_Outlined text fields_
+[IMAGE DO] A filled text field with label text that passes the minimum contrast of 4:5:1 for text, and 3:1 for icons.
 
-Containers improve the discoverability of text fields by creating contrast between the text field and surrounding content.
+**DO:** _Make sure the label text has a minimum contrast of 4:5:1 with the background, and icons have a minimum contrast of 3:1_
 
-In some contexts, outlined text fields can improve the perception of the fields with a 3:1 or greater contrast ratio between the container outline and the background.
+[IMAGE DON'T] A filled text field with label text that fails the minimum contrast of 4:5:1 for text, and 3:1 for icons.
 
-[IMAGE DO] An outlined text field with label text that passes the minimum contrast of 3:1.
-
-**DO:** _Make sure the container outline has a minimum contrast of 3:1 to the background_
-
-[IMAGE DON'T] An outlined text field with label text fails the minimum 3:1 contrast.
-
-**DON'T:** _Don't choose colors that won't pass Material's minimum contrast of 3:1_
+**DON'T:** _Don't choose colors that won't pass Material's minimum contrast of 4:5:1 for label text, or 3:1 for icons_
 
 #### Keyboard navigation
 
 |
+
 Keys |
+
 Actions
-| Tab | Focus lands on (non-disabled) text field
+|
+
+**Tab** |
+
+Focus lands on leading icon button, if present, then text field. Skips focus if disabled.
 
 #### Labeling elements
 
-If the UI text is correctly linked, assistive tech (such as a screenreader) will read the UI text followed by the component’s role.
+The accessibility label for a text field is the same as the text field label text. The role is **Input field**.
 
-The accessibility label for a text field is the same as the text field label.
-
-[IMAGE] The text field  and accessibility label both read “Email.” The role is “textbox.”
+[IMAGE] The text field and accessibility label are both “email,” with “input field” as role.
 
 _A text field’s label should include its UI text_
 
-For text fields with interactive trailing icons, the accessibility label clarifies its function.
+##### Icons & buttons
 
-For example, when a password is hidden, the label for the view icon is "Show password," and when the password is visible, the label is "Hide password."
+Icon button labels should explain the action, like **Show password**, or **Hide password**.
 
-When an icon has no actionable role, like an error icon, the label is "Error."
+When an icon isn’t a button, label the status or intent, like **Error**.
 
-[IMAGE] The trailing icon’s accessibility label “Show Password.” The role is “Button.”
+[IMAGE] The trailing icon’s accessibility label is “show password.” The role is “button.”
 
-_When a trailing icon in the field acts as a button, the label should clarify function, while the role explains the component type_
+_When a text field’s trailing icon acts as a button, the accessibility label should clarify its function, while the role explains the component type_
 
-The prefix and suffix of a text field provides symbols and abbreviations to help users enter the correct values.
+##### Supporting text
 
-The accessibility label for prefix and suffix needs to have a unique id attribute, for example, the currency name for a currency symbol prefix.
+Supporting text should be included as helper text description, like the **aria-describedby** field on web.
 
-[IMAGE] Text field accessibility labels “UI text” are “Euro” for a currency prefix and “At gmail dot com” for the email address suffix.
+As a fallback, the main label can contain both label text and supporting text.
 
-_A form containing fields with both a prefix for currency, and a suffix for email address_
+[IMAGE] A text field’s accessibility label reads has “contact email,” for label, “input field” for role, and “enter a company email address” for description.
 
-When there is an error, "alert" is applied to the role and the error message to the text label.
+_Include a text field’s supporting text in a separate accessibility label_
 
-If a text field displays both supporting text and error text, the label should include the supporting text first, followed by the error text.
+##### Errors
 
-[IMAGE] The text field accessibility labels is: UI text “Not a valid ZIP code.” The role is “Alert.”
+When there’s an error, the role is **Alert**, and supporting text is replaced by an error message.
 
-_Text field error messages should be given an “alert” role in accessibility labels_
+[IMAGE] The text field accessibility label is: UI text “Enter a 5-digit zip code.” The role is “Alert.”
 
-The accessibility label for the character counter clarifies the number of characters that can be entered into the text field.
+_Text field error messages should use an **Alert** role_
 
-[IMAGE] A character counter's accessibility label  reads: UI text (“Character count, 5/20”)
+##### Counters
 
-_The remaining character counter should be called “character count” within the label_
+The character counter's accessibility label tells people how many characters they can enter into the text field.
 
-The text displayed in the supporting text is also used for its accessibility label.
+[IMAGE] A character counter's accessibility label reads: “Character count, 148 of 200 characters entered.”
 
-[IMAGE] The accessibility label uses the supporting text. It reads: UI text (“Please use the company email address”). Role [No role].
+_The character counter’s label should include current characters and total allowable characters_
 
-_Text field supporting text should have its own accessibility label_
+##### Asterisks in required fields
 
-If a text field requires input, indicate so with an asterisk at the end of the text field label. The accessibility label must include the asterisk.
+Asterisks can be used to mark required fields.
 
-[IMAGE] Accessibility label reads: UI text (“Username*”).  The role is “Textbox.”
+When using an asterisk in the label text, include it in the accessibility label.
 
-_A required text field’s accessibility label should include any supporting text_
+[IMAGE] Accessibility label reads: “Username.” The role is “input field.”
+
+_Include an asterisk in accessibility label if it’s included in the label text_

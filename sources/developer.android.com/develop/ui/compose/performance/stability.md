@@ -19,7 +19,6 @@ The `Contact` class is an immutable data class. This is because all its paramete
 
 ```
 data class Contact(val name: String, val number: String)
-
 ```
 
 The `ContactRow` composable has a parameter of type `Contact`.
@@ -34,7 +33,6 @@ ContactDetails(contact)
 ToggleButton(selected, onToggled = { selected = !selected })
 }
 }
-
 ```
 
 Consider what happens when the user clicks the toggle button and the `selected` state changes:
@@ -50,7 +48,6 @@ While the preceding example uses an immutable object, it is possible to create a
 
 ```
 data class Contact(var name: String, var number: String)
-
 ```
 
 As each parameter of `Contact` is now a `var`, the class is no longer immutable. If its properties changed, Compose wouldn't become aware. This is because Compose only tracks changes to Compose State objects.

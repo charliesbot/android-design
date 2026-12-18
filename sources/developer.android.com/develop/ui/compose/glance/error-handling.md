@@ -1,7 +1,7 @@
 # Handle errors with Glance
 Source: https://developer.android.com/develop/ui/compose/glance/error-handling
 
-API features for improving error handling on Glance are included beginning in Android 15. This page provides best practices regarding these APIs.
+Jetpack Glance provides APIs for custom error handling in app widgets, such as custom fallback layouts and action callbacks available in Glance 1.1.0 and higher, including Glance 1.2.0. This page provides best practices for using these APIs.
 
 ## Use a try-catch block around non-composable components
 
