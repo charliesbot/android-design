@@ -17,8 +17,10 @@ offset += offsetChange
 }
 Box(
 Modifier
-// apply other transformations like rotation and zoom
-// on the pizza slice emoji
+// add transformable to listen to multitouch transformation events
+// before applying graphicsLayer transformations
+.transformable(state = state)
+// apply transformations like scale, rotation, and translation
 .graphicsLayer(
 scaleX = scale,
 scaleY = scale,
@@ -26,9 +28,6 @@ rotationZ = rotation,
 translationX = offset.x,
 translationY = offset.y
 )
-// add transformable to listen to multitouch transformation events
-// after offset
-.transformable(state = state)
 .background(Color.Blue)
 .fillMaxSize()
 )

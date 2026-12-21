@@ -23,13 +23,13 @@ This implementation requires that your project minSDK be set to API level 21 or 
 ###### Kotlin
 
 ```
-implementation(platform("androidx.compose:compose-bom:2026.09.00"))
+implementation(platform("androidx.compose:compose-bom:2026.12.00"))
 ```
 
 ###### Groovy
 
 ```
-implementation platform('androidx.compose:compose-bom:2026.09.00')
+implementation platform('androidx.compose:compose-bom:2026.12.00')
 ```
 
 ## Create a basic floating action button

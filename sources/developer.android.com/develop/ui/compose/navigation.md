@@ -152,8 +152,6 @@ For more information on how to implement a navigation host and `NavController`, 
 - Navigate to a destination: Demonstrates how to use a `NavController` to move between the destinations in your graph.
 
 ### Codelabs
-- Learn Jetpack Navigation
-- Fragments and the Navigation Component
 - Build an adaptive app with dynamic navigation
 
 ### Videos

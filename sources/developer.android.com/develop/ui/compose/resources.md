@@ -136,7 +136,7 @@ Some of the most commonly used icons are available as part of the `androidx.comp
 
 ```
 dependencies {
-def composeBom = platform('androidx.compose:compose-bom:2026.09.00')
+def composeBom = platform('androidx.compose:compose-bom:2026.12.00')
 implementation composeBom
 
 implementation 'androidx.compose.material:material-icons-extended'

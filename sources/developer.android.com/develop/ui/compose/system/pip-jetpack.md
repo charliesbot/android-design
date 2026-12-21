@@ -41,9 +41,9 @@ Add the required dependencies to `build.gradle`:
 
 ```
 dependencies {
-implementation("androidx.core:core:1.19.1")
+implementation("androidx.core:core:1.20.0")
 implementation("androidx.activity:activity:1.13.0")
-implementation("androidx.core:core-pip:1.0.0-alpha04") }
+implementation("androidx.core:core-pip:1.0.0-beta01") }
 
 ```
 

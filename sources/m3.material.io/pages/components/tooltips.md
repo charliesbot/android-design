@@ -21,11 +21,11 @@ _- Plain tooltip
 - **Color**: New color mappings and compatibility with dynamic color
 - **Shape**: Rich tooltips have more rounded corners
 
-[IMAGE] GM2 rich tooltip.
+[IMAGE] M2 rich tooltip.
 
 _M2: Rich tooltips have slightly rounded corners_
 
-[IMAGE] GM3 rich tooltip.
+[IMAGE] M3 rich tooltip.
 
 _M3: Rich tooltips have more rounded corners and support dynamic color_
 
@@ -67,7 +67,7 @@ Value
 
 Container height |
 
-24dp
+24dp min
 |
 
 Padding |
@@ -101,10 +101,26 @@ _Rich tooltip color roles used for light and dark themes:
 
 _Rich tooltip padding and size measurements_
 
-| Attribute | Value
-| Top padding | 12dp
-| Bottom padding | 8dp
-| Left and right padding | 16dp
+|
+
+Attribute |
+
+Value
+|
+
+Top padding |
+
+12dp
+|
+
+Bottom padding |
+
+8dp
+|
+
+Leading and trailing padding |
+
+16dp
 
 ##### Rich tooltip configurations
 

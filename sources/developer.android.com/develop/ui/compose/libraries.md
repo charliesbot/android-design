@@ -61,7 +61,7 @@ If you use the Architecture Components ViewModel library, you can access a `View
 
 ```
 dependencies {
-implementation 'androidx.lifecycle:lifecycle-viewmodel-compose:2.11.0'
+implementation 'androidx.lifecycle:lifecycle-viewmodel-compose:2.11.1'
 }
 ```
 
@@ -69,7 +69,7 @@ implementation 'androidx.lifecycle:lifecycle-viewmodel-compose:2.11.0'
 
 ```
 dependencies {
-implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.11.0")
+implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.11.1")
 }
 ```
 

@@ -63,11 +63,11 @@ _When a person executes a **search**, results appear in a list below the search 
 
 |
 
-Variant |
+**Variant** |
 
-M3 |
+**M3** |
 
-M3 Expressive
+**M3 Expressive**
 |
 
 Search |
@@ -616,7 +616,7 @@ Search suggestions or results should swap from full-screen in compact windows to
 
 [VIDEO] Animation shows search suggestions adapting from full-screen on mobile to a docked layout as the window size increases.
 
-_Search suggestions and results should adapt to fit different window sizes_
+_Search suggestions and results should adapt to fit different breakpoints_
 
 #### Behavior
 

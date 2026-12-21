@@ -7,9 +7,9 @@ Source: https://m3.material.io/components/divider
 - Only use dividers if items can’t be grouped with open space
 - Use dividers to group things, not separate individual items
 
-[IMAGE] Screen shot of five stacked dividers
+[IMAGE] A mobile app with a list of 5 podcasts, each separated by a divider.
 
-_Dividers separating items in a list_
+_Dividers organize content in a list for easy scanning_
 
 #### Availability & resources
 
@@ -18,17 +18,17 @@ _Dividers separating items in a list_
 - Color: New color mappings and compatibility with dynamic color
 - Configurations: Ability to have vertical dividers
 
-[IMAGE] Screen shot of three dividers
+[IMAGE] Inbox with 3 emails, separated by GM3 dividers.
 
 _Dividers have new color mappings_
 
 ## Specs
 
-[IMAGE] Diagram of divider set on horizontal line
+[IMAGE] Diagram of divider set on horizontal line.
 
 _- Divider_
 
-#### Tokens and specs
+#### Tokens & specs
 
 Browse the component elements, attributes, tokens, and their values.
 
@@ -36,33 +36,62 @@ Browse the component elements, attributes, tokens, and their values.
 
 Color values are implemented through design tokens. For design, this means working with color values that correspond with tokens. For implementation, a color value will be a token that references a value. Learn more about design tokens
 
-[IMAGE] Divider on light background and dark background.
+[IMAGE] 2 dividers, in light and dark themes.
 
-_Divider color roles used for light and dark schemes:
+_Divider color role in light and dark themes:
 - Outline variant_
 
 #### Measurements
 
-[IMAGE] Divider's measurement.
+[IMAGE] Measurement diagram of a divider with 1dp thickness and flexible width.
 
-_Measurements_
+_A divider can be any width_
 
-| Attribute | Value
-| Divider full-width
-| 100%
-| Divider inset left margin
-| 16dp
-| Divider inset right margin
-| 0dp
-| Divider middle-inset left margin
-| 16dp
-| Divider middle-inset right margin
-| 16dp
-| Space between divider & supporting-text
-| 4dp
-| Divider right margin
-| 8dp
-| Divider bottom margin | 8dp
+|
+
+Attribute |
+
+Value
+|
+
+Divider full width |
+
+100%
+|
+
+Divider inset leading margin |
+
+16dp
+|
+
+Divider inset trailing margin |
+
+0dp
+|
+
+Divider middle-inset leading margin |
+
+16dp
+|
+
+Divider middle-inset trailing margin |
+
+16dp
+|
+
+Space between divider & supporting text |
+
+4dp
+|
+
+Divider top margin |
+
+8dp
+|
+
+Divider bottom margin |
+
+8dp
 
 ## Guidelines
 
@@ -72,20 +101,19 @@ _Full-width dividers_
 
 #### Usage
 
-Dividers are one way to visually group components and create hierarchy. They can also be used to imply nested parent/child relationships.
+Dividers are one way to visually group components and create hierarchy. They can also be used to imply nested parent and child relationships.
 
 The divider can be used in two ways:
-
 - Full width
 - Inset
 
 [IMAGE] Inbox app using full-width dividers to separate messages.
 
-_Full-width divider_
+_Full-width dividers_
 
 [IMAGE] Music app using inset dividers to separate songs in a playlist.
 
-_Inset divider_
+_Inset dividers_
 
 #### Anatomy
 
@@ -105,7 +133,7 @@ They are used to group visual elements together, and indicate when elements are 
 
 [IMAGE] Inbox messages visually separated by full-width dividers for improved readability.
 
-_Full-width dividers to indicate separation of content_
+_Use full-width dividers to visually separate unrelated content_
 
 [IMAGE DO] Non-interactive information on a card and a clickable read more link separated by a full-width divider.
 
@@ -143,7 +171,7 @@ If dividers are used both ways in a UI, they must reinforce the hierarchy of inf
 
 **DO:** _Use a combination of inset and full-width dividers to reflect the hierarchy of information_
 
-List items with repetitive formats may not require an inset divider, in which using only the margin between items is acceptable.
+List items with repetitive formats may not require an inset divider. Using only the margin between items is acceptable.
 
 [IMAGE DO] List with repetitive item formats. Visual separation achieved through margins only.
 

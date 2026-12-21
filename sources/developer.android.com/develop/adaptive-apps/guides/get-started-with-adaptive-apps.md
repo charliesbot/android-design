@@ -82,7 +82,7 @@ Panes are navigable. On compact and medium window size classes, apps display a s
 
 On the expanded window size class, apps can display related content in multiple panes, such as a list‑detail layout. Navigation to either pane displays the two‑pane layout. If the window size changes to compact or medium, adaptive apps show only one pane, the navigation destination, either the list or the detail.
 |     Your browser doesn't support the video tag.
-**Figure 5.** List-detail layout with list pane as navigation target.    |     Your browser doesn me support the video tag.
+**Figure 5.** List-detail layout with list pane as navigation target.    |     Your browser doesn't support the video tag.
 **Figure 6.** List-detail layout with detail pane as navigation target.
 
 ### Compose Material 3 Adaptive

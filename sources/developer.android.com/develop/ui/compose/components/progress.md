@@ -75,7 +75,7 @@ modifier = Modifier.width(300.dp),
 }
 ```
 
-[IMAGE] A determinate linear wavy progress indicator above the label 'Set progress:' and a horizontal slider.
+[IMAGE] A determinate linear wavy progress indicator animating its wave and fill as the horizontal 'Set progress:' slider moves back and forth.
 
 #### Indeterminate linear wavy progress indicator
 
@@ -88,7 +88,7 @@ Column(horizontalAlignment = Alignment.CenterHorizontally) { LinearWavyProgressI
 }
 ```
 
-[IMAGE] An indeterminate linear wavy progress indicator showing a wavy active track.
+[IMAGE] An indeterminate linear wavy progress indicator animating continuously across its track.
 
 #### Determinate circular wavy progress indicator
 
@@ -117,7 +117,7 @@ modifier = Modifier.width(300.dp),
 }
 ```
 
-[IMAGE] A determinate circular wavy progress indicator above the label 'Set progress:' and a horizontal slider.
+[IMAGE] A determinate circular wavy progress indicator animating its wave and arc as the horizontal 'Set progress:' slider moves back and forth.
 
 #### Indeterminate circular wavy progress indicator
 
@@ -130,7 +130,7 @@ Column(horizontalAlignment = Alignment.CenterHorizontally) { CircularWavyProgres
 }
 ```
 
-[IMAGE] An indeterminate circular wavy progress indicator.
+[IMAGE] An indeterminate circular wavy progress indicator rotating continuously.
 
 ### Flat
 
@@ -237,11 +237,7 @@ delay(100)
 
 [IMAGE] A linear progress indicator about half filled, shown in place of the 'Start loading' button after it's pressed.
 
-When loading is partially complete, the linear indicator in the preceding example appears as follows:
-**Figure 4.** A linear determinate progress indicator.
-
-Likewise, the circular indicator appears as follows:
-**Figure 5.** A circular determinate progress indicator.
+A linear determinate progress indicator.
 
 #### Indeterminate indicators
 
@@ -256,7 +252,7 @@ Column(horizontalAlignment = Alignment.CenterHorizontally) { LinearProgressIndic
 }
 ```
 
-[IMAGE] An indeterminate linear progress indicator showing animated track segments.
+[IMAGE] An indeterminate linear progress indicator animating continuously across its track.
 
 The following snippet demonstrates how to implement an indeterminate `CircularProgressIndicator`:
 
@@ -267,7 +263,7 @@ Column(horizontalAlignment = Alignment.CenterHorizontally) { CircularProgressInd
 }
 ```
 
-[IMAGE] An indeterminate circular progress indicator.
+[IMAGE] An indeterminate circular progress indicator rotating continuously.
 
 The following example demonstrates how you can toggle an indeterminate indicator with a button press. This example also demonstrates how you can pass values for the `color` and `trackColor` parameters to customize the appearance of the indicator:
 
@@ -292,11 +288,7 @@ Text("Start loading")
 
 [IMAGE] A circular progress indicator, shown in place of the 'Start loading' button after it's pressed.
 
-The following is an example of this implementation when the indicator is active:
-**Figure 6.** A circular indeterminate progress indicator.
-
-The following is an example of the same implementation, but with `LinearProgressIndicator` instead of `CircularProgressIndicator`:
-**Figure 7.** A linear indeterminate progress indicator.
+A circular indeterminate progress indicator.
 
 ## Additional resources
 - Material UI docs

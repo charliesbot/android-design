@@ -31,7 +31,7 @@ Column(horizontalAlignment = Alignment.CenterHorizontally) { LoadingIndicator() 
 }
 ```
 
-[IMAGE] A default uncontained loading indicator showing a dark polygon shape.
+[IMAGE] A default uncontained loading indicator morphing continuously between polygon shapes.
 
 ### Implement a contained loading indicator
 
@@ -44,7 +44,7 @@ Column(horizontalAlignment = Alignment.CenterHorizontally) { ContainedLoadingInd
 }
 ```
 
-[IMAGE] A contained loading indicator showing a dark polygon shape inside a light gray circular container.
+[IMAGE] A contained loading indicator morphing continuously between polygon shapes inside a light gray circular container.
 
 ### Implement a determinate loading indicator
 
@@ -78,4 +78,4 @@ modifier = Modifier.width(300.dp),
 }
 ```
 
-[IMAGE] A determinate loading indicator shape above the label 'Set loading progress:' and a horizontal slider.
+[IMAGE] A determinate loading indicator morphing its polygon shape as the horizontal 'Set loading progress:' slider moves back and forth.

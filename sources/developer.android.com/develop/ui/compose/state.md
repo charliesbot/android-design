@@ -110,7 +110,7 @@ The following dependency is required in the `build.gradle` file (it should be 2.
 ```
 dependencies {
 ...
-implementation("androidx.lifecycle:lifecycle-runtime-compose:2.11.0")
+implementation("androidx.lifecycle:lifecycle-runtime-compose:2.11.1")
 }
 
 ```
@@ -120,7 +120,7 @@ implementation("androidx.lifecycle:lifecycle-runtime-compose:2.11.0")
 ```
 dependencies {
 ...
-implementation "androidx.lifecycle:lifecycle-runtime-compose:2.11.0"
+implementation "androidx.lifecycle:lifecycle-runtime-compose:2.11.1"
 }
 
 ```
@@ -138,7 +138,7 @@ The following dependency is required in the `build.gradle` file:
 ```
 dependencies {
 ...
-implementation("androidx.compose.runtime:runtime-livedata:1.12.1")
+implementation("androidx.compose.runtime:runtime-livedata:1.13.1")
 }
 
 ```
@@ -148,7 +148,7 @@ implementation("androidx.compose.runtime:runtime-livedata:1.12.1")
 ```
 dependencies {
 ...
-implementation "androidx.compose.runtime:runtime-livedata:1.12.1"
+implementation "androidx.compose.runtime:runtime-livedata:1.13.1"
 }
 
 ```
@@ -162,7 +162,7 @@ The following dependency is required in the `build.gradle` file:
 ```
 dependencies {
 ...
-implementation("androidx.compose.runtime:runtime-rxjava2:1.12.1")
+implementation("androidx.compose.runtime:runtime-rxjava2:1.13.1")
 }
 
 ```
@@ -172,7 +172,7 @@ implementation("androidx.compose.runtime:runtime-rxjava2:1.12.1")
 ```
 dependencies {
 ...
-implementation "androidx.compose.runtime:runtime-rxjava2:1.12.1"
+implementation "androidx.compose.runtime:runtime-rxjava2:1.13.1"
 }
 
 ```
@@ -186,7 +186,7 @@ The following dependency is required in the `build.gradle` file:
 ```
 dependencies {
 ...
-implementation("androidx.compose.runtime:runtime-rxjava3:1.12.1")
+implementation("androidx.compose.runtime:runtime-rxjava3:1.13.1")
 }
 
 ```
@@ -196,7 +196,7 @@ implementation("androidx.compose.runtime:runtime-rxjava3:1.12.1")
 ```
 dependencies {
 ...
-implementation "androidx.compose.runtime:runtime-rxjava3:1.12.1"
+implementation "androidx.compose.runtime:runtime-rxjava3:1.13.1"
 }
 
 ```

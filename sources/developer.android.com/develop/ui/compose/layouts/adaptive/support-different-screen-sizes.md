@@ -1,7 +1,7 @@
 # Support different display sizes
 Source: https://developer.android.com/develop/ui/compose/layouts/adaptive/support-different-screen-sizes
 
-**Note:** For apps that target Android 16 (API level 36), the system ignores screen orientation, aspect ratio, and app resizablility restrictions to improve the layout of apps on form factors with smallest width >= 600dp. See App orientation, aspect ratio, and resizability.
+**Note:** For apps that target Android 16 (API level 36), the system ignores screen orientation, aspect ratio, and app resizability restrictions to improve the layout of apps on form factors with smallest width >= 600dp. See App orientation, aspect ratio, and resizability.
 
 Support for different display sizes enables access to your app by the widest variety of devices and greatest number of users.
 

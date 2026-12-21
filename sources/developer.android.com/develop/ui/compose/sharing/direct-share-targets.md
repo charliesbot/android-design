@@ -25,29 +25,15 @@ The Sharesheet Direct Share row only surfaces dynamic shortcuts provided by the 
 - When your app initializes, use `setDynamicShortcuts` to order dynamic shortcuts by importance.
 A lower index indicates more importance. If you're making a communication app, they can be top conversations ordered by recency as they appear in your app. Don't publish shortcuts that are stale; a conversation with no user activity in the last 30 days is considered stale.
 
-###### Kotlin
-
 ```
-ShortcutManagerCompat.setDynamicShortcuts(myContext, listOf(shortcut1, shortcut2, ..))
-```
-
-###### Java
-
-```
-List<ShortcutInfoCompat> shortcuts = new ArrayList<>();
-shortcuts.add(shortcut1);
-shortcuts.add(shortcut2);
-...
-ShortcutManagerCompat.setDynamicShortcuts(myContext, shortcuts);
+ShortcutManagerCompat.setDynamicShortcuts(myContext, listOf(shortcut1, shortcut2))
 ```
 
 - If you're developing a communication app, report shortcut usage through `pushDynamicShortcut` immediately every time the user receives or sends a message to a contact. See Report shortcut usage for communications apps on this page for more information. For example, report usage for messages sent by the user by specifying capability bindings in the shortcut through `ShortcutInfoCompat.Builder#addCapabilityBinding` with the `actions.intent.SEND_MESSAGE` capability.
 
-###### Kotlin
-
 ```
 val shortcutInfo = ShortcutInfoCompat.Builder(myContext, staticConversationIdentifier)
-...
+// ...
 .setShortLabel(firstName)
 .setLongLabel(fullName)
 .setCategories(matchedCategories)
@@ -56,36 +42,11 @@ val shortcutInfo = ShortcutInfoCompat.Builder(myContext, staticConversationIdent
 ShortcutManagerCompat.pushDynamicShortcut(myContext, shortcutInfo)
 ```
 
-###### Java
-
-```
-ShortcutInfoCompat shortcutInfo = new ShortcutInfoCompat.Builder(myContext, staticConversationIdentifier)
-...
-.setShortLabel(firstName)
-.setLongLabel(fullName)
-.setCategories(matchedCategories)
-.setLongLived(true)
-.addCapabilityBinding("actions.intent.SEND_MESSAGE")
-.build();
-
-ShortcutManagerCompat.pushDynamicShortcut(myContext, shortcutInfo);
-```
-
 - If the user deletes a contact, use `removeLongLivedShortcut`. This is the preferred way to remove the shortcut regardless of whether it's cached by system services. The following code snippet shows an example of how to do this.
-
-###### Kotlin
 
 ```
 val deleteShortcutId = "..."
 ShortcutManagerCompat.removeLongLivedShortcuts(myContext, listOf(deleteShortcutId))
-```
-
-###### Java
-
-```
-String deleteShortcutId = "...";
-ShortcutManagerCompat.removeLongLivedShortcuts(
-myContext, Arrays.asList(deleteShortcutId));
 ```
 
 ## Improve rankings of your Direct Share targets
@@ -162,11 +123,9 @@ Reporting usage for messages sent by the user is functionally similar to clickin
 
 To trigger usage reporting, specify capability bindings in the shortcut through `ShortcutInfoCompat.Builder#addCapabilityBinding` with the `actions.intent.SEND_MESSAGE` capability.
 
-###### Kotlin
-
 ```
 val shortcutInfo = ShortcutInfoCompat.Builder(myContext, staticConversationIdentifier)
-...
+// ...
 .setShortLabel(firstName)
 .setLongLabel(fullName)
 .setCategories(matchedCategories)
@@ -175,28 +134,11 @@ val shortcutInfo = ShortcutInfoCompat.Builder(myContext, staticConversationIdent
 ShortcutManagerCompat.pushDynamicShortcut(myContext, shortcutInfo)
 ```
 
-###### Java
-
-```
-ShortcutInfoCompat shortcutInfo = new ShortcutInfoCompat.Builder(myContext, staticConversationIdentifier)
-...
-.setShortLabel(firstName)
-.setLongLabel(fullName)
-.setCategories(matchedCategories)
-.setLongLived(true)
-.addCapabilityBinding("actions.intent.SEND_MESSAGE")
-.build();
-
-ShortcutManagerCompat.pushDynamicShortcut(myContext, shortcutInfo);
-```
-
 If the outgoing message is for a group chat, you must also add the `Audience` parameter value as the `recipient` type is associated with the capability.
-
-###### Kotlin
 
 ```
 val shortcutInfo = ShortcutInfoCompat.Builder(myContext, staticConversationIdentifier)
-...
+// ...
 .setShortLabel(groupShortTitle)
 .setLongLabel(groupLongTitle)
 .setCategories(matchedCategories)
@@ -206,30 +148,13 @@ val shortcutInfo = ShortcutInfoCompat.Builder(myContext, staticConversationIdent
 ShortcutManagerCompat.pushDynamicShortcut(myContext, shortcutInfo)
 ```
 
-###### Java
-
-```
-ShortcutInfoCompat shortcutInfo = new ShortcutInfoCompat.Builder(myContext, staticConversationIdentifier)
-...
-.setShortLabel(groupShortTitle)
-.setLongLabel(groupLongTitle)
-.setCategories(matchedCategories)
-.setLongLived(true)
-.addCapabilityBinding("actions.intent.SEND_MESSAGE", "message.recipient.@type", Arrays.asList("Audience"))
-.build();
-
-ShortcutManagerCompat.pushDynamicShortcut(myContext, shortcutInfo);
-```
-
 ### Report shortcut usage for incoming messages
 
 To trigger usage reporting when the user receives a message such as an SMS, chat message, email, or notifications, you must additionally specify capability bindings in the shortcut through `ShortcutInfoCompat.Builder#addCapabilityBinding` with the `actions.intent.RECEIVE_MESSAGE` capability.
 
-###### Kotlin
-
 ```
 val shortcutInfo = ShortcutInfoCompat.Builder(myContext, staticConversationIdentifier)
-...
+// ...
 .setShortLabel(firstName)
 .setLongLabel(fullName)
 .setCategories(matchedCategories)
@@ -239,28 +164,11 @@ val shortcutInfo = ShortcutInfoCompat.Builder(myContext, staticConversationIdent
 ShortcutManagerCompat.pushDynamicShortcut(myContext, shortcutInfo)
 ```
 
-###### Java
-
-```
-ShortcutInfoCompat shortcutInfo = new ShortcutInfoCompat.Builder(myContext, staticConversationIdentifier)
-...
-.setShortLabel(firstName)
-.setLongLabel(fullName)
-.setCategories(matchedCategories)
-.setLongLived(true)
-.addCapabilityBinding("actions.intent.RECEIVE_MESSAGE")
-.build();
-
-ShortcutManagerCompat.pushDynamicShortcut(myContext, shortcutInfo);
-```
-
 If the incoming message is from a group chat, you must also add the `Audience` parameter value as the `sender` type is associated with the capability.
-
-###### Kotlin
 
 ```
 val shortcutInfo = ShortcutInfoCompat.Builder(myContext, staticConversationIdentifier)
-...
+// ...
 .setShortLabel(groupShortTitle)
 .setLongLabel(groupLongTitle)
 .setCategories(matchedCategories)
@@ -268,21 +176,6 @@ val shortcutInfo = ShortcutInfoCompat.Builder(myContext, staticConversationIdent
 .addCapabilityBinding("actions.intent.RECEIVE_MESSAGE", "message.sender.@type", listOf("Audience")).build()
 
 ShortcutManagerCompat.pushDynamicShortcut(myContext, shortcutInfo)
-```
-
-###### Java
-
-```
-ShortcutInfoCompat shortcutInfo = new ShortcutInfoCompat.Builder(myContext, staticConversationIdentifier)
-...
-.setShortLabel(groupShortTitle)
-.setLongLabel(groupLongTitle)
-.setCategories(matchedCategories)
-.setLongLived(true)
-.addCapabilityBinding("actions.intent.RECEIVE_MESSAGE", "message.sender.@type", Arrays.asList("Audience"))
-.build();
-
-ShortcutManagerCompat.pushDynamicShortcut(myContext, shortcutInfo);
 ```
 
 ## Use AndroidX to provide both Sharing Shortcuts and ChooserTargets

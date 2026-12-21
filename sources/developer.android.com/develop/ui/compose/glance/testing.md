@@ -12,8 +12,8 @@ The dependencies required to use the unit test library are shown in the followin
 ```
 // Other Glance and Compose runtime dependencies.
 ...
-testImplementation 'androidx.glance:glance-testing:1.1.1'
-testImplementation 'androidx.glance:glance-appwidget-testing:1.1.1'
+testImplementation 'androidx.glance:glance-testing:1.2.0'
+testImplementation 'androidx.glance:glance-appwidget-testing:1.2.0'
 ...
 // You may include additional dependencies, such as Robolectric, if your test
 // needs to set a LocalContext.

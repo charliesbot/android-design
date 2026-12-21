@@ -9,6 +9,7 @@ Consider these three use cases where you might use a snackbar:
 - **Data submission:** Upon successfully submitting a form or updating settings, a snackbar notes that the change has saved successfully.
 
 ## Results
+[IMAGE] Light and dark snackbars, each with a message, an Action button, and a close icon
 
 **Figure 1.** Snackbar notifications with action.
 

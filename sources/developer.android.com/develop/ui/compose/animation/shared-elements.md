@@ -208,7 +208,9 @@ val LocalSharedTransitionScope = compositionLocalOf<SharedTransitionScope?> { nu
 @Composable
 private fun SharedElementScope_CompositionLocal() {
 // An example of how to use composition locals to pass around the shared transition scope, far down your UI tree.
-// ...
+var state by remember {
+mutableStateOf(false)
+}
 SharedTransitionLayout {
 CompositionLocalProvider(
 LocalSharedTransitionScope provides this
@@ -221,8 +223,8 @@ val sharedTransitionScope = LocalSharedTransitionScope.current
 ?: throw IllegalStateException("No SharedElementScope found")
 val animatedVisibilityScope = LocalNavAnimatedVisibilityScope.current
 ?: throw IllegalStateException("No AnimatedVisibility found")
-}
 // ...
+}
 }
 }
 }

@@ -41,10 +41,9 @@ During a drag event, the modifier uses `snapTo` to update the `Animatable` value
 
 ```
 fun Modifier.swipeToDismiss(
+offsetX: Animatable<Float, AnimationVector1D>,
 onDismissed: () -> Unit
-): Modifier = composed {
-val offsetX = remember { Animatable(0f) }
-pointerInput(Unit) {
+): Modifier = pointerInput(offsetX, onDismissed) {
 // Used to calculate fling decay.
 val decay = splineBasedDecay<Float>(this)
 // Use suspend functions for touch events and the Animatable.
@@ -98,7 +97,6 @@ onDismissed()
 }
 }
 .offset { IntOffset(offsetX.value.roundToInt(), 0) }
-}
 ```
 
 ## Recommended for you

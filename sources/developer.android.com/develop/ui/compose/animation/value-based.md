@@ -91,8 +91,11 @@ Sometimes, you might want to have an initial state different from the first targ
 
 ```
 // Start in collapsed state and immediately animate to expanded
-var currentState = remember { MutableTransitionState(BoxState.Collapsed) }
-currentState.targetState = BoxState.Expanded
+val currentState = remember {
+MutableTransitionState(BoxState.Collapsed).apply {
+targetState = BoxState.Expanded
+}
+}
 val transition = rememberTransition(currentState, label = "box state")
 // ……
 ```
@@ -322,23 +325,59 @@ initialValue = 200f,
 targetValue = 1000f
 )
 }
-var playTime by remember { mutableLongStateOf(0L) }
+var animationValue by remember { mutableFloatStateOf(anim.initialValue) }
 
 LaunchedEffect(anim) {
 val startTime = withFrameNanos { it }
 
 do {
-playTime = withFrameNanos { it } - startTime
-val animationValue = anim.getValueFromNanos(playTime)
+val playTime = withFrameNanos { it } - startTime
+animationValue = anim.getValueFromNanos(playTime)
 } while (someCustomCondition())
 }
+
+Box(
+Modifier
+.size(100.dp)
+.graphicsLayer { translationX = animationValue }
+.background(Color.Blue)
+)
 ```
 
 #### `DecayAnimation`
 
 Unlike `TargetBasedAnimation`, `DecayAnimation` doesn't require a `targetValue` to be provided. Instead, it calculates its `targetValue` based on the starting conditions, set by `initialVelocity` and `initialValue` and the supplied `DecayAnimationSpec`.
 
-Decay animations are often used after a fling gesture to slow elements to a stop. The animation velocity starts at the value that `initialVelocityVector` sets and slows down over time.
+Decay animations are often used after a fling gesture to slow elements to a stop. The animation velocity starts at the value that `initialVelocity` sets and slows down over time.
+
+For most fling animations, use `Animatable.animateDecay`. To control play time manually on each frame, pass a `DecayAnimationSpec` such as `exponentialDecay` to `DecayAnimation`:
+
+```
+val anim = remember {
+DecayAnimation(
+animationSpec = exponentialDecay(),
+typeConverter = Float.VectorConverter,
+initialValue = 0f,
+initialVelocity = 1000f
+)
+}
+var animationValue by remember { mutableFloatStateOf(0f) }
+
+LaunchedEffect(anim) {
+val startTime = withFrameNanos { it }
+
+do {
+val playTime = withFrameNanos { it } - startTime
+animationValue = anim.getValueFromNanos(playTime)
+} while (!anim.isFinishedFromNanos(playTime))
+}
+
+Box(
+Modifier
+.size(100.dp)
+.graphicsLayer { translationX = animationValue }
+)
+```
 
 ## Recommended for you
 - Note: link text is displayed when JavaScript is off

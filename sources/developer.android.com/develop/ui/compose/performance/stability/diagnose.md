@@ -99,7 +99,6 @@ val price: Long,
 val tagline: String = "",
 val tags: Set<String> = emptySet()
 )
-
 ```
 
 The Compose compiler has marked `Snack` as unstable. This is because the type of the `tags` parameter is `Set<String>`. This is an immutable type, given that it is not a `MutableSet`. However, standard collection classes such as `Set`, `List`, and `Map` are ultimately interfaces. As such, the underlying implementation may still be mutable.

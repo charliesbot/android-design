@@ -43,14 +43,14 @@ Review the following core concepts to understand how Remote Compose manages stat
 ### Symbolic state references
 
 In standard Compose, state containers hold active, readable values in local app memory mutated by app code (lambdas) when things happen. In Remote Compose, state declarations act as symbolic references. Rather than holding active values in local app memory, they declare bindings that the remote player manages and updates locally at runtime. Keep the following considerations in mind when declaring state in Remote Compose:
-- Use Remote Compose factory functions to declare state such as `rememberMutableRemoteInt`, `rememberMutableRemoteFloat`, or `rememberMutableRemoteString`.
+- Use Remote Compose factory functions wrapped in `remember` to declare state, such as `MutableRemoteInt`, `MutableRemoteFloat`, or `MutableRemoteString` (for example, `remember { MutableRemoteInt(0) }`).
 - Your app code cannot inspect or read the value of a remote state variable directly during composition.
 - The player stores and updates these values locally as the user interacts with the document.
 
 ### Remote state versus Kotlin control flow
 
 Your Kotlin code runs only when your app creates the document. Kotlin statements like if, when, and for can shape the document based on values known at that time, such as repeating a row for each item in a list, but they can't react to a remote state that changes later on. Keep the following in mind when working in Remote Compose:
-- **Branching logic:** Dynamic UI switching is done using `RemoteStateLayout` by mapping state to different `RemoteComposable` slots.
+- **Branching logic:** Dynamic UI switching is done using `RemoteAllStatesLayout` by mapping state to different `RemoteComposable` slots.
 - **Text evaluation:** Avoid standard Kotlin string interpolation ("`$remoteValue`"), which evaluates only when the document is created. Instead, pass `RemoteString` to `RemoteText`.
 
 ### Dynamic styling using `RemoteModifier`
@@ -63,7 +63,7 @@ Dynamic styling on the host does not rerun composition; instead, remote state va
 
 ### Declarative actions
 
-In standard Compose, click handlers are lambdas that run in your app. The host can't run your app's code, so in Remote Compose you attach actions instead, for example with `RemoteModifier.clickable(action)`. An action can update remote state directly on the host with `valueChange`, or hand off to your app or the host with `pendingIntentAction` or `hostAction`. To run several actions from one click, use `combinedAction`.
+In standard Compose, click handlers are lambdas that run in your app. The host can't run your app's code, so in Remote Compose you attach actions instead, for example with `RemoteModifier.clickable(action)`. An action can update remote state directly on the host with `valueChangeAction`, or hand off to your app or the host with `rememberPendingIntentAction` or `hostAction`. To run several actions from one click, use `combinedAction`.
 
 ## High-level paradigm comparison
 |
@@ -88,7 +88,7 @@ Kotlin if and when control flow  |
 
 Standard Kotlin `if/when` works normally for static state known when generating the document.
 
-Dynamic branching uses `RemoteStateLayout` (for UI trees).
+Dynamic branching uses `RemoteAllStatesLayout` (for UI trees).
 |
 
 **Control flow loops**  |
@@ -123,7 +123,7 @@ Not available on the host. Composition runs in your app to create the document, 
 
 Local memory state values  |
 
-Factory functions (rememberMutableRemoteInt(), rememberNamedRemoteColor()) that return symbolic state references rather than raw values.
+Factory functions (`remember { MutableRemoteInt(...) }`, rememberNamedRemoteColor()) that return symbolic state references rather than raw values.
 
 Previous  arrow_back   Adaptive icons
 

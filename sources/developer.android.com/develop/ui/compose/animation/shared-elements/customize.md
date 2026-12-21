@@ -109,13 +109,26 @@ By default, if a shared element is disabled during an ongoing animation, it stil
 
 By default, when transitioning between two layouts, the layout size animates between its start and final state. This may be undesirable behavior when animating content such as text.
 
-The following example illustrates the description text "Lorem Ipsum" entering the screen in two different ways. In the first example, the text reflows as it enters as the container grows in size. In the second example the text does not reflow as it grows. Adding `Modifier.skipToLookaheadSize()` prevents the reflow as it grows.
+The following example illustrates the description text "Lorem Ipsum" entering the screen in two different ways. In the first example, the text reflows as it enters the expanding container. In the second example, the text doesn't reflow as it grows. Adding `Modifier.skipToLookaheadSize` prevents the reflow as it grows.
 |
 
 No `Modifier.skipToLookaheadSize()` - notice the "Lorem Ipsum" text reflowing  |
 
 `Modifier.skipToLookaheadSize()` - notice the "Lorem Ipsum" text keeps its final state at the start of the animation
 |       |
+
+Apply the modifier to the description `Text` inside the `sharedBounds` container within a `SharedTransitionScope`:
+
+```
+Text(
+"Lorem ipsum dolor sit amet, consectetur adipiscing elit. Curabitur sit amet lobortis velit. " +
+"Lorem ipsum dolor sit amet, consectetur adipiscing elit." +
+" Curabitur sagittis, lectus posuere imperdiet facilisis, nibh massa " +
+"molestie est, quis dapibus orci ligula non magna. Pellentesque rhoncus " +
+"hendrerit massa quis ultricies. Curabitur congue ullamcorper leo, at maximus",
+**    modifier = Modifier.skipToLookaheadSize()**
+)
+```
 
 ## Clip and overlays
 
