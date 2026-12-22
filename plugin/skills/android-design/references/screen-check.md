@@ -1,29 +1,46 @@
-# Direct Build Screen Check
+# Screen Check
 
-Run these gates when building, fixing, or reviewing production Jetpack Compose screens (explorations use `android-design-explore`'s Check loop instead).
+Run these gates when building, fixing, porting, or reviewing Jetpack Compose screens.
 
 ## Visual gate
 
-Judge the rendered screen, not the code. Render via `compose-preview` (or `compose-ui-builder` for UI Builder outputs). If rendering is unavailable or fails, report `"visual quality unverified"` and tell the user how to configure `compose-preview` instead of guessing from code. Verify every item:
+Judge the rendered screen, not the code:
+
+- **Builds, fixes, or porting:** render via the available Compose preview tool (such as `android preview`, `compose-preview`, or `compose-ui-builder` for UI Builder outputs) across light and dark themes plus compact and larger windows on phone/tablet/desktop, or `<225dp` and `225dp+` round screens on Wear OS (plus the alternate emphasis/layout state on stateful screens; targeted edits may scope to affected states, themes, or sizes).
+- **Read-only reviews:** evaluate `Code gate` on supplied code without preview rendering, and `Visual gate` on supplied screenshots or previews; report issues instead of editing.
+- **Preview unavailable or failing (builds, fixes, or porting):** report `"visual quality unverified"` and state what failed so the user can configure preview rendering instead of guessing from code.
+
+Verify every item:
 
 - Does the eye land on the primary goal immediately?
-- Does every expressive choice serve the direction?
-- Does color reinforce hierarchy and atmosphere, with accents only on elements that have a job?
-- Are supporting actions easy to find and clearly tappable (with text-only buttons kept inside a clear action group such as a dialog, card, or snackbar)?
-- Does it hold up with real content lengths and a smaller window?
-- Would it remain clear with expressive flourishes removed?
-- Is it still a template? A screen resembling the Material component catalog is incomplete.
-
-Fix the largest mismatch and re-capture; for stateful screens, also capture the alternate state that changes emphasis or layout. Stop after two fix rounds and report what remains.
+- Does color honor the **accent budget** and reinforce hierarchy?
+- Are supporting actions easy to find, clearly tappable, and properly grouped?
+- Does it hold up with real content lengths, light and dark themes plus compact and larger windows on phone/tablet/desktop, or dark-only `<225dp` and `225dp+` round screens on Wear (**reveal, not stretch**)?
+- Do primary hierarchy and readability hold up without relying on decorative shapes, blur, or motion?
+- Is it still a **template**? A screen resembling the Material component catalog is incomplete.
 
 ## Code gate
 
-Every item checked (for Wear OS screens, apply [references/wear-os.md](wear-os.md) overrides for theme, Roboto Flex, and Wear components):
+Verify every applicable item when source code is supplied:
 
-- [ ] `MaterialExpressiveTheme` with chosen color source, Google Sans Flex for plain text, and at most one bundled brand face on Display, Headline, and `titleLarge`.
-- [ ] Components from the right column of `SKILL.md` [Components](../SKILL.md#components).
-- [ ] **Role pairs** only: zero raw hex colors, zero `.copy(alpha = ...)`.
+**Universal:**
+- [ ] **Role pairs** and **accent budget** honored in screen code.
 - [ ] Custom animations use `MaterialTheme.motionScheme` instead of `tween()`.
-- [ ] Text fields use `TextFieldState` (`rememberTextFieldState()`) with `SecureTextField` / `OutlinedSecureTextField` for passwords, and search bars back `SearchBarDefaults.InputField` with `TextFieldState`.
-- [ ] Show/hide uses `AnimatedVisibility`, `AnimatedContent`, or conditional composition (never `alpha = 0f` alone); text over blurred images sits on a scrim, gradient, or solid/tonal surface.
-- [ ] Platform semantics match `SKILL.md` Android conventions; content draws edge-to-edge.
+- [ ] All rules in [SKILL.md#universal-accessibility-and-compose-semantics](../SKILL.md#universal-accessibility-and-compose-semantics) hold (semantics, lifted row toggles, composition-based show/hide, `hideFromAccessibility()`, and `Canvas` semantics).
+
+**Phone, foldable, tablet, and desktop:**
+- [ ] `MaterialExpressiveTheme` ([production-setup.md#theme](production-setup.md#theme)) with chosen color source and the typeface standard ([SKILL.md#typography](../SKILL.md#typography)), supporting light and dark themes.
+- [ ] Components from the Compose column of [SKILL.md#components](../SKILL.md#components); text fields and `SearchBarDefaults.InputField` use `TextFieldState`, passwords use `SecureTextField` / `OutlinedSecureTextField`, and any `Modifier.blur` follows [blur.md](blur.md) contrast fallback.
+- [ ] Window adaptation honors **reveal, not stretch** (capping single-pane content widths per [layout.md#grids-and-max-widths](layout.md#grids-and-max-widths)) and draws edge-to-edge.
+
+**Wear OS:**
+- [ ] `WearAppTheme` / Wear `MaterialTheme` + `MotionScheme.expressive()` ([production-setup.md#wear-os-theme](production-setup.md#wear-os-theme)), Roboto Flex ([wear-os.md#typography](wear-os.md#typography)), and Wear M3 components ([wear-os.md](wear-os.md)).
+- [ ] `AppScaffold` + `ScreenScaffold` with pure black background, percentage round margins, and larger round screens (225dp+) adding value without clipping ([wear-os.md#layout](wear-os.md#layout)).
+
+## Fix loop (build, fix, or porting tasks)
+
+Fix every failing visual and code check, then re-capture (including alternate states on stateful screens). Stop after two fix rounds and report what remains.
+
+Done when:
+- **Builds, fixes, or porting:** every applicable code gate and visual gate passes, including alternate emphasis/layout states on stateful screens (or two fix rounds are exhausted with remaining failures listed, or preview failure is reported as `"visual quality unverified"` while every applicable code gate passes).
+- **Read-only reviews:** every applicable gate (code gates when code is supplied; visual gates on screenshots/previews) has been evaluated against the supplied artifacts and every failing item is reported.

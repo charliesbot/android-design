@@ -1,6 +1,6 @@
 # Component Snippets
 
-Read when implementing production Jetpack Compose; explorations use `compose-signatures.md` in `android-design-explore`. Snippets use `Icons.Rounded.*` as shorthand; production apps load Material Symbols drawables ([production-setup.md, Icons](production-setup.md#icons)).
+Icons load bundled Material Symbols drawables via `painterResource(R.drawable.ic_...)` ([production-setup.md#icons](production-setup.md#icons)).
 
 ## Flexible app bar
 
@@ -15,7 +15,7 @@ Scaffold(
             navigationIcon = { /* back icon button */ },
             actions = {
                 FilledTonalIconButton(onClick = onAdd, shapes = IconButtonDefaults.shapes()) {
-                    Icon(Icons.Rounded.Add, contentDescription = "Add habit")
+                    Icon(painterResource(R.drawable.ic_add), contentDescription = "Add habit")
                 }
             },
             scrollBehavior = scrollBehavior,
@@ -47,19 +47,17 @@ Box(Modifier.fillMaxSize()) {
         expanded = expanded,
         floatingActionButton = {
             FloatingToolbarDefaults.VibrantFloatingActionButton(onClick = onCompose) {
-                Icon(Icons.Rounded.Edit, contentDescription = "Compose")
+                Icon(painterResource(R.drawable.ic_edit), contentDescription = "Compose")
             }
         },
         colors = FloatingToolbarDefaults.vibrantFloatingToolbarColors(),
         modifier = Modifier.align(Alignment.BottomEnd).offset(x = -FloatingToolbarDefaults.ScreenOffset, y = -FloatingToolbarDefaults.ScreenOffset),
     ) {
-        IconButton(onClick = onArchive) { Icon(Icons.Rounded.Archive, contentDescription = "Archive") }
-        IconButton(onClick = onLabel) { Icon(Icons.Rounded.Label, contentDescription = "Label") }
+        IconButton(onClick = onArchive, shapes = IconButtonDefaults.shapes()) { Icon(painterResource(R.drawable.ic_archive), contentDescription = "Archive") }
+        IconButton(onClick = onLabel, shapes = IconButtonDefaults.shapes()) { Icon(painterResource(R.drawable.ic_label), contentDescription = "Label") }
     }
 }
 ```
-
-Collapse on scroll by attaching `Modifier.floatingToolbarVerticalNestedScroll(expanded, onExpand = { expanded = true }, onCollapse = { expanded = false })` to the scrolling container.
 
 ## FAB menu
 
@@ -69,17 +67,17 @@ FloatingActionButtonMenu(
     expanded = open,
     button = {
         ToggleFloatingActionButton(checked = open, onCheckedChange = { open = it }) {
-            val icon = if (checkedProgress > 0.5f) Icons.Rounded.Close else Icons.Rounded.Add
+            val iconRes = if (checkedProgress > 0.5f) R.drawable.ic_close else R.drawable.ic_add
             Icon(
-                icon,
+                painterResource(iconRes),
                 contentDescription = if (open) "Close menu" else "Add",
                 modifier = Modifier.animateIcon({ checkedProgress }),
             )
         }
     },
 ) {
-    FloatingActionButtonMenuItem(onClick = onPhoto, text = { Text("Photo") }, icon = { Icon(Icons.Rounded.PhotoCamera, null) })
-    FloatingActionButtonMenuItem(onClick = onNote, text = { Text("Note") }, icon = { Icon(Icons.Rounded.Notes, null) })
+    FloatingActionButtonMenuItem(onClick = onPhoto, text = { Text("Photo") }, icon = { Icon(painterResource(R.drawable.ic_photo_camera), null) })
+    FloatingActionButtonMenuItem(onClick = onNote, text = { Text("Note") }, icon = { Icon(painterResource(R.drawable.ic_notes), null) })
 }
 ```
 
@@ -106,9 +104,9 @@ Row(horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSp
 
 ```kotlin
 ButtonGroup(overflowIndicator = { ButtonGroupDefaults.OverflowIndicator(it) }) {
-    clickableItem(onClick = onPrevious, label = "Previous", icon = { Icon(Icons.Rounded.SkipPrevious, null) })
-    toggleableItem(checked = playing, label = "Play", onCheckedChange = onPlayToggle, icon = { Icon(Icons.Rounded.PlayArrow, null) }, weight = 2f)
-    clickableItem(onClick = onNext, label = "Next", icon = { Icon(Icons.Rounded.SkipNext, null) })
+    clickableItem(onClick = onPrevious, label = "Previous", icon = { Icon(painterResource(R.drawable.ic_skip_previous), null) })
+    toggleableItem(checked = playing, label = "Play", onCheckedChange = onPlayToggle, icon = { Icon(painterResource(R.drawable.ic_play_arrow), null) }, weight = 2f)
+    clickableItem(onClick = onNext, label = "Next", icon = { Icon(painterResource(R.drawable.ic_skip_next), null) })
 }
 ```
 
@@ -119,7 +117,7 @@ SplitButtonLayout(
     leadingButton = { SplitButtonDefaults.LeadingButton(onClick = onSend) { Text("Send") } },
     trailingButton = {
         SplitButtonDefaults.TrailingButton(checked = menuOpen, onCheckedChange = { menuOpen = it }) {
-            Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = "More send options")
+            Icon(painterResource(R.drawable.ic_keyboard_arrow_down), contentDescription = "More send options")
         }
     },
 )
@@ -133,14 +131,13 @@ Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)
         SegmentedListItem(
             onClick = { onOpen(setting) },
             shapes = ListItemDefaults.segmentedShapes(index, settings.size),
-            leadingContent = { Icon(setting.icon, null) },
+            colors = ListItemDefaults.segmentedColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+            leadingContent = { Icon(painterResource(setting.iconRes), null) },
             supportingContent = { Text(setting.summary) },
         ) { Text(setting.title) }
     }
 }
 ```
-
-Separate groups with a larger gap (16 to 24dp) between columns of segmented items.
 
 ## Grouped vertical menu
 
@@ -162,16 +159,6 @@ DropdownMenuPopup(expanded = open, onDismissRequest = { open = false }) {
 }
 ```
 
-## Loading and progress
-
-```kotlin
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-fun Loading() = Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { ContainedLoadingIndicator() }
-
-LinearWavyProgressIndicator(progress = { playback.fraction }, modifier = Modifier.fillMaxWidth())
-```
-
 ## Navigation by window size
 
 ```kotlin
@@ -181,12 +168,10 @@ NavigationSuiteScaffold(
             NavigationSuiteItem(
                 selected = dest == current,
                 onClick = { onNavigate(dest) },
-                icon = { Icon(dest.icon, contentDescription = null) },
+                icon = { Icon(painterResource(dest.iconRes), contentDescription = null) },
                 label = { Text(dest.label) },
             )
         }
     },
 ) { /* current destination */ }
 ```
-
-Use the `navigationItems` + `NavigationSuiteItem` overload (`material3-adaptive-navigation-suite` `1.5.0` stable) instead of the older `navigationSuiteItems` scope overload. For explicit control, use `ShortNavigationBar` on compact and `WideNavigationRail` on medium and up.

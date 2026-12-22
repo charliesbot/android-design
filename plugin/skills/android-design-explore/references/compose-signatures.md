@@ -7,21 +7,21 @@ Use exact signatures below rather than guessing parameter names from older Mater
 
 ```kotlin
 val preview = designBoard(name = "Exploration", seed = 0xFFB5523BL, variant = PaletteVariant.TonalSpot, brandFont = BundledFont.Fraunces) { ... }
-fun direction(name: String, block: DirectionScope.() -> Unit)
+fun direction(name: String, block: DirectionScope.() -> Unit) // non-@Composable DSL scope; hoist shared state in a plain object or inside screen {}
 fun screen(id: String = "main", content: @Composable () -> Unit) // first screen declared is start
 fun listDetail(id: String = "list", detailId: String = "detail", list: @Composable (onOpenDetail: () -> Unit) -> Unit, detail: @Composable () -> Unit, placeholder: (@Composable () -> Unit)? = null, listPaneWidth: Dp? = null) // listPaneWidth defaults to 360.dp expanded, 412.dp large
 fun shell(content: @Composable (screenId: String, content: @Composable () -> Unit) -> Unit) // app chrome around every screen; screenId is top of back stack
 fun supportingPane(id: String = "main", supportingId: String = "supporting", main: @Composable (onOpenSupporting: () -> Unit) -> Unit, supporting: @Composable () -> Unit)
 fun overlay(id: String, screen: String? = null, content: @Composable () -> Unit) // opens on active overlay inspection
-@Composable fun SymbolIcon(name: String, contentDescription: String? = null, modifier: Modifier = Modifier, filled: Boolean = false, size: Dp = 24.dp, tint: Color = LocalContentColor.current) // Wear: pass tint = LocalContentColor.current (Wear M3) inside Wear buttons
+@Composable fun SymbolIcon(name: String, contentDescription: String? = null, modifier: Modifier = Modifier, filled: Boolean = false, size: Dp = 24.dp, tint: Color = LocalContentColor.current)
 @Composable fun designPainter(relativePath: String): Painter // confined beneath .explore.kt dir, e.g. "assets/cover.jpg"
-fun bundledFontFamily(font: BundledFont, weight: Int = 400, variation: String? = null): FontFamily
+fun bundledFontFamily(font: BundledFont, weight: Int = 400, variation: String? = null): FontFamily // CSS axes, e.g. "'wdth' 40, 'ROND' 100"
 // Responsive breakpoints (LocalConfiguration/android.content.* are blocked in preview sandbox):
 BoxWithConstraints { val compact = maxWidth < 600.dp; val expanded = maxWidth >= 840.dp; ... }
 FlexBox(config = { wrap(FlexWrap.Wrap); gap(8.dp) }) { ... } // import androidx.compose.foundation.layout.{FlexBox, FlexWrap} (NoWrap default; replaces FlowRow)
 ```
 
-- `PaletteVariant` (phone): `TonalSpot`, `Fidelity`, `Content` (all kit variants: `TonalSpot`, `Neutral`, `Vibrant`, `Expressive`, `Monochrome`, `Fidelity`, `Content`, `Rainbow`, `FruitSalad`).
+- `PaletteVariant` (phone): `TonalSpot`, `Fidelity`, `Content`.
 - `BundledFont`: `GoogleSansFlex`, `GoogleSansCode`, `Fraunces`, `BricolageGrotesque`, `BigShouldersDisplay`, `Doto` (pass `brandFont = BundledFont.<Face>` on `designBoard(...)`, or `bundledFontFamily(..., variation = ...)` on a hero `Text`).
 - Primary CTA tag: `Modifier.testTag("ad:primary")` (alias `AD_PRIMARY_TAG`).
 
@@ -48,25 +48,26 @@ ModalWideNavigationRail(state = rememberWideNavigationRailState(), hideOnCollaps
 NavigationSuiteScaffold(navigationItems = { NavigationSuiteItem(selected = ..., onClick = {}, icon = { ... }, label = { Text(...) }) }) { ... } // import androidx.compose.material3.adaptive.navigationsuite.*; around panes, call inside shell { _, content -> ... }
 
 // Buttons, Toggle/Split/Button Groups, Chips, Sliders & FABs (XS 32.dp, S 40.dp, M 56.dp, L 96.dp, XL 136.dp)
-Button(onClick = {}, shapes = ButtonDefaults.shapesFor(56.dp), contentPadding = ButtonDefaults.contentPaddingFor(56.dp)) { ... }
+Button(onClick = {}, modifier = Modifier.heightIn(56.dp), shapes = ButtonDefaults.shapesFor(56.dp), contentPadding = ButtonDefaults.contentPaddingFor(56.dp)) { Text("...", style = ButtonDefaults.textStyleFor(56.dp)) }
 FilledTonalButton(onClick = {}, shapes = ButtonDefaults.shapesFor(40.dp)) { ... }
+IconButton(onClick = {}, shapes = IconButtonDefaults.shapes()) { ... } // also FilledTonalIconButton, IconToggleButton(checked = ..., onCheckedChange = {}, shapes = IconButtonDefaults.toggleableShapes()); Modifier.size(IconButtonDefaults.mediumContainerSize())
 ButtonGroup(overflowIndicator = { ButtonGroupDefaults.OverflowIndicator(it) }) { clickableItem(onClick = {}, label = "...") }
-Row(horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
+Row(horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) { // one color style per group: ToggleButton, FilledTonalToggleButton, or OutlinedToggleButton
   ToggleButton(checked = ..., onCheckedChange = {}, shapes = ButtonGroupDefaults.connectedLeadingButtonShapes()) { ... }
   ToggleButton(checked = ..., onCheckedChange = {}, shapes = ButtonGroupDefaults.connectedMiddleButtonShapes()) { ... }
-  FilledTonalToggleButton(checked = ..., onCheckedChange = {}, shapes = ButtonGroupDefaults.connectedTrailingButtonShapes()) { ... }
+  ToggleButton(checked = ..., onCheckedChange = {}, shapes = ButtonGroupDefaults.connectedTrailingButtonShapes()) { ... }
 }
 SplitButtonLayout(leadingButton = { SplitButtonDefaults.LeadingButton(onClick = {}) { Text("...") } }, trailingButton = { SplitButtonDefaults.TrailingButton(checked = ..., onCheckedChange = {}) { ... } })
 FilterChip(selected = ..., onClick = {}, label = { Text("...") }, shapes = FilterChipDefaults.shapes(), colors = FilterChipDefaults.tonalFilterChipColors()) // also ElevatedFilterChip, InputChip(shapes = InputChipDefaults.shapes(), colors = InputChipDefaults.tonalInputChipColors())
-val sliderState = rememberSliderState(value = 0.5f); Slider(state = sliderState, onValueChange = { sliderState.value = it }) // also VerticalSlider
+val sliderState = rememberSliderState(value = 0.5f, trackRange = 0f..1f); Slider(state = sliderState, onValueChange = { sliderState.value = it }) // also VerticalSlider
 val rangeState = rememberRangeSliderState(startValue = 0.2f, endValue = 0.8f); RangeSlider(state = rangeState, onValueChange = { rangeState.startValue = it.start; rangeState.endValue = it.endInclusive })
-MediumFloatingActionButton(onClick = {}) { ... } // or LargeFloatingActionButton
+MediumFloatingActionButton(onClick = {}) { ... } // or LargeFloatingActionButton; extended: MediumExtendedFloatingActionButton(text = { Text("...") }, icon = { ... }, onClick = {}, expanded = true)
 FloatingActionButtonMenu(expanded = ..., button = { ToggleFloatingActionButton(checked = ..., onCheckedChange = {}) { ... } }) { FloatingActionButtonMenuItem(onClick = {}, text = {}, icon = {}) }
 
 // Lists (main body uses trailing `content` lambda, never headlineContent), Indicators, Menus, Blur & Shapes
 ListItem(onClick = {}, verticalAlignment = ListItemDefaults.verticalAlignment()) { Text("...") }
 Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
-  SegmentedListItem(onClick = {}, shapes = ListItemDefaults.segmentedShapes(index = i, count = n), leadingContent = {}, supportingContent = {}, trailingContent = {}) { Text("...") }
+  SegmentedListItem(onClick = {}, shapes = ListItemDefaults.segmentedShapes(index = i, count = n), colors = ListItemDefaults.segmentedColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh), leadingContent = {}, supportingContent = {}, trailingContent = {}) { Text("...") }
 }
 LoadingIndicator(modifier = Modifier.size(48.dp)) // or ContainedLoadingIndicator()
 LinearWavyProgressIndicator(progress = { 0.65f }) // or CircularWavyProgressIndicator(progress = { 0.65f })
@@ -78,13 +79,13 @@ DropdownMenuPopup(expanded = ..., onDismissRequest = {}) { // submenus: MenuDefa
   }
 }
 Modifier.clip(MaterialShapes.Cookie9Sided.toShape()) // shapes below
-Modifier.blur(radius = 8.dp, edgeTreatment = BlurredEdgeTreatment(RoundedCornerShape(16.dp))) // progressive BlurRadiusSpec & BlurScope: see android-design/references/blur.md
+Modifier.blur(radius = 8.dp, edgeTreatment = BlurredEdgeTreatment(RoundedCornerShape(16.dp))) // progressive BlurRadiusSpec & BlurScope: see ../../android-design/references/blur.md
 
 // Text Fields & Search (state-based TextFieldState; SecureTextField / OutlinedSecureTextField for passwords)
 TextField(state = rememberTextFieldState(), label = { Text(...) }, shape = TextFieldDefaults.roundedShape, colors = TextFieldDefaults.tonalColors(), lineLimits = TextFieldLineLimits.SingleLine)
 OutlinedTextField(state = rememberTextFieldState(), label = { Text(...) }, shape = OutlinedTextFieldDefaults.roundedShape, colors = OutlinedTextFieldDefaults.tonalColors(), labelPosition = TextFieldLabelPosition.Inside())
 OutlinedSecureTextField(state = rememberTextFieldState(), label = { Text("Password") }) // or SecureTextField(...)
-val searchState = rememberSearchBarState(); SearchBar(state = searchState, inputField = { SearchBarDefaults.InputField(textFieldState = rememberTextFieldState(), searchBarState = searchState, onSearch = {}) })
+val searchState = rememberContainedSearchBarState(); SearchBar(state = searchState, colors = SearchBarDefaults.containedColors(searchState), inputField = { SearchBarDefaults.InputField(textFieldState = rememberTextFieldState(), searchBarState = searchState, onSearch = {}) })
 ExpandedDockedSearchBarWithGap(state = searchState, inputField = { ... }) { ... } // expanded/large; compact: ExpandedFullScreenContainedSearchBar(...)
 AppBarWithSearch(state = searchState, inputField = { ... })
 

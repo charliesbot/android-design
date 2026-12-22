@@ -7,11 +7,13 @@ Use exact signatures below rather than guessing parameter names from older Mater
 
 ```kotlin
 val preview = wearBoard(name = "Wear", seed = 0xFF3E8E7EL) { ... } // top-level property returning ExplorationBoard
-fun direction(name: String, block: DirectionScope.() -> Unit)
+fun direction(name: String, block: DirectionScope.() -> Unit) // non-@Composable DSL scope; hoist shared state in a plain object or inside screen {}
 fun screen(id: String = "main", content: @Composable () -> Unit) // first screen declared is start
 fun overlay(id: String, screen: String? = null, content: @Composable () -> Unit) // opens on active overlay inspection
 @Composable fun SymbolIcon(name: String, contentDescription: String? = null, modifier: Modifier = Modifier, filled: Boolean = false, size: Dp = 24.dp, tint: Color = LocalContentColor.current) // Wear: pass tint = LocalContentColor.current (Wear M3) inside Wear buttons
 @Composable fun designPainter(relativePath: String): Painter // confined beneath .explore.kt dir, e.g. "assets/cover.jpg"
+// Responsive breakpoints (LocalConfiguration/android.content.* are blocked in preview sandbox):
+BoxWithConstraints { val large = maxWidth >= 225.dp; ... }
 ```
 
 - Primary CTA tag: `Modifier.testTag("ad:primary")` (alias `AD_PRIMARY_TAG`).
@@ -20,14 +22,15 @@ fun overlay(id: String, screen: String? = null, content: @Composable () -> Unit)
 
 ```kotlin
 AppScaffold(timeText = { TimeText { timeTextCurvedText("10:08") } }) { ... } // wrap once at direction/root
-val listState = rememberTransformingLazyColumnState()
+val listState = rememberTransformingLazyColumnState(); val spec = rememberTransformationSpec()
 ScreenScaffold(scrollState = listState, edgeButton = { Box(Modifier.testTag("ad:primary")) { EdgeButton(onClick = {}, buttonSize = EdgeButtonSize.Medium) { Text(...) } } }) { contentPadding ->
-  TransformingLazyColumn(state = listState, contentPadding = contentPadding) { ... }
+  TransformingLazyColumn(state = listState, contentPadding = contentPadding) { item { Button(onClick = {}, modifier = Modifier.fillMaxWidth().transformedHeight(this, spec), transformation = SurfaceTransformation(spec)) { Text(...) } } }
 }
 ScreenScaffold { contentPadding -> /* non-scrolling fixed watch screen */ }
 CircularProgressIndicator(progress = { 0.62f }, modifier = Modifier.fillMaxSize().padding(1.dp), startAngle = 295f, endAngle = 245f, strokeWidth = CircularProgressIndicatorDefaults.largeStrokeWidth)
 Button(onClick = {}, modifier = Modifier.fillMaxWidth()) { Text(...) } // FilledTonalButton, OutlinedButton
-IconButton(onClick = {}) { ... } // or FilledIconButton(onClick = {})
+IconButton(onClick = {}, shapes = IconButtonDefaults.animatedShapes()) { ... } // or FilledIconButton(onClick = {}, shapes = IconButtonDefaults.animatedShapes())
+val s1 = remember { MutableInteractionSource() }; ButtonGroup { FilledIconButton(onClick = {}, interactionSource = s1, modifier = Modifier.animateWidth(s1), shapes = IconButtonDefaults.animatedShapes()) { ... } }
 TitleCard(onClick = {}, title = { Text(...) }, time = { Text(...) }) { Text(...) } // or Card(onClick = {})
 SwitchButton(checked = ..., onCheckedChange = {}) { Text(...) }
 CheckboxButton(checked = ..., onCheckedChange = {}) { Text(...) }

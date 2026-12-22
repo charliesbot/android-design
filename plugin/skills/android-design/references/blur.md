@@ -1,6 +1,8 @@
 # Blur, shadows, and gradients
 
-- **Surface blur:** `Modifier.blur` renders a composable into a separate graphics layer and blurs its own drawn pixels (never background content behind it). Attach it only to the softened layer (`Image`, `LazyColumn`, or ruler `Canvas`), keeping needles, readouts, and overlaid text as sharp siblings.
+## Surface blur
+
+- **Layer blur:** `Modifier.blur` renders a composable into a separate graphics layer and blurs its own drawn pixels (never background content behind it). Attach it only to the softened layer (`Image`, `LazyColumn`, or ruler `Canvas`), keeping needles, readouts, and overlaid text as sharp siblings.
   - **Imports:** `androidx.compose.ui.draw.{blur, BlurredEdgeTreatment}`; `androidx.compose.ui.graphics.blur.{BlurRadiusSpec, BlurStop}`.
   - **Fallbacks:** Android 12 (API 31) for uniform blur, Android 13 (API 33, `ui` 1.13+) for progressive `BlurRadiusSpec` and `Modifier.blur { }`. Older versions render unblurred while still applying `BlurredEdgeTreatment` clipping and `alpha`, so keep an active-item cue (color, weight, indicator) and place text over blurred photos on a tonal `Surface` or `Brush.verticalGradient(listOf(Color.Transparent, MaterialTheme.colorScheme.scrim))`.
   - **Edge treatment:** `BlurredEdgeTreatment(shape)` (`TileMode.Clamp`) keeps card/image corners sharp (use instead of `Unbounded` + `.clip(shape)`, which feathers edges). `BlurredEdgeTreatment.Rectangle` (default, `TileMode.Clamp`) clips to rect bounds. `BlurredEdgeTreatment.Unbounded` (`TileMode.Decal`) feathers edges outside bounds for scrolling lists, canvases, and soft-edge strips.
@@ -58,5 +60,10 @@ val maskBlurSpec = remember(maskShader) {
 }
 ```
 
-- **Shadows:** rely primarily on tonal surface elevation; add `Modifier.shadow(elevation, shape)` only where a spec defines it. `dropShadow()` (before `background`) and `innerShadow()` (after `background`) follow any `MaterialShapes` path; reserve neumorphic/neobrutalist shadows for directions that specifically call for them.
-- **Gradients:** use `MeshGradientPainter` for multi-point organic backgrounds (`RuntimeShader` needs Android 13 + fallback); end sweep gradients on their start color.
+## Shadows
+
+Rely primarily on tonal surface elevation; add `Modifier.shadow(elevation, shape)` only where a spec defines it. `dropShadow()` (before `background`) and `innerShadow()` (after `background`) follow any `MaterialShapes` path; reserve neumorphic/neobrutalist shadows for directions that specifically call for them.
+
+## Gradients
+
+Use `MeshGradientPainter` for multi-point organic backgrounds (`RuntimeShader` needs Android 13 + fallback); end sweep gradients on their start color.
