@@ -1,11 +1,10 @@
 # Production Theme, Color, and Icon Setup
 
-Production Android app setup for Material 3 Expressive (`androidx.compose.material3` 1.5.0 stable). For explorations, `designBoard(...)` handles theme, colors, fonts, and motion automatically; read this only when implementing production Android modules.
-
 ## Versions
 
-- `androidx.compose.material3:material3`: **1.5.0+** (Compose BOM `2026.12.00`). (1.4.0 includes only `ShortNavigationBar`, `WideNavigationRail`, and `ModalWideNavigationRail`.)
-- Toolchain: Compose `1.13` / Material 3 `1.5.0` require **Kotlin 2.2+**, **compileSdk 37.1**, and **AGP 9.1+** (AGP 9.4 needs Gradle 9.6). Check [Maven metadata](https://dl.google.com/dl/android/maven2/androidx/compose/material3/material3/maven-metadata.xml) when upgrading beyond `1.5.0`; `androidx.compose.material` (M2) is deprecated.
+- `androidx.compose.material3:material3`: **1.5.0+** (Compose BOM `2026.12.00`).
+- Wear OS: `androidx.wear.compose:compose-material3` and `androidx.wear.compose:compose-foundation` (1.5+ stable, or latest Wear M3 release).
+- Toolchain: Compose `1.13` / Material 3 `1.5.0` require **Kotlin 2.2+**, **compileSdk 37.1**, and **AGP 9.1+**. Check [Maven metadata](https://dl.google.com/dl/android/maven2/androidx/compose/material3/material3/maven-metadata.xml) when upgrading beyond `1.5.0`.
 - `@ExperimentalMaterial3ExpressiveApi`: `MaterialShapes`, `RoundedPolygon.toShape()` / `toPath()`, `Morph.toPath()`, `LoadingIndicator`, `ContainedLoadingIndicator`, `LoadingIndicatorDefaults`, pull-to-refresh loading indicator. `@ExperimentalMaterial3Api`: `AppBarWithSearch`, `carouselParallaxScrollEffect`, `BottomSheet`, `ModalBottomSheet`, `BottomSheetScaffold`, tooltips. Shape morphing uses `androidx.graphics:graphics-shapes` (exposed by `material3`).
 
 ## Theme
@@ -29,11 +28,25 @@ fun AppTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> U
 ```
 
 - Top-level nulls default to `expressiveLightColorScheme()` (no dark counterpart; use `darkColorScheme()` or a generated scheme), `MotionScheme.expressive()`, `Shapes()`, and `Typography()`. Nested themes inherit outer values for nulls; plain `MaterialTheme(...)` defaults to `MotionScheme.standard()`.
-- Material 3 1.5.0 adds `LocalRippleThemeConfiguration` (`androidx.compose.material3:material3-ripple`, inset focus rings), `Typography(fontFamily = ...)` for single-family propagation, and `Text(..., color = { ... })` (`ColorProducer`) for draw-phase color updates.
+- Use `LocalRippleThemeConfiguration` (`androidx.compose.material3:material3-ripple`) for inset focus rings.
+
+## Wear OS theme
+
+```kotlin
+@Composable
+fun WearAppTheme(content: @Composable () -> Unit) {
+    val context = LocalContext.current
+    MaterialTheme(
+        colorScheme = dynamicColorScheme(context) ?: BrandWearColorScheme, // fallback required when watch face provides no theme
+        motionScheme = MotionScheme.expressive(), // Wear defaults to MotionScheme.standard()
+        content = content,
+    )
+}
+```
+
+(`androidx.wear.compose.material3.MaterialTheme`, `MotionScheme`, and `dynamicColorScheme`.)
 
 ## Color schemes
-
-Pick one source per app, plus at most one content-based scheme per screen.
 
 ### Dynamic (wallpaper)
 
@@ -41,7 +54,7 @@ Pick one source per app, plus at most one content-based scheme per screen.
 
 ### Brand (seed color)
 
-Compose has no built-in seed API. Either export static schemes from Material Theme Builder (enable "match color" for literal brand colors) or generate at runtime with [MaterialKolor](https://github.com/jordond/MaterialKolor) (`com.materialkolor:material-kolor`):
+Compose has no built-in seed API. Either export static schemes from Material Theme Builder (enable "match color" for literal brand colors) or generate at runtime with [MaterialKolor](https://github.com/jordond/MaterialKolor) (`com.materialkolor:material-kolor`; 5.x targets Kotlin 2.4, use 4.x on older Kotlin):
 
 ```kotlin
 val colorScheme = rememberDynamicColorScheme(
@@ -53,11 +66,11 @@ val colorScheme = rememberDynamicColorScheme(
 )
 ```
 
-Keep `TonalSpot` (or `Fidelity` for literal primary/secondary tones, noting `Fidelity` and `Content` move tertiary away from the seed's hue). Keep `PaletteStyle.Expressive` (unrelated to M3 Expressive; shifts hues and tints surfaces) and `Vibrant` (maxes primary chroma) out. A common pattern is brand scheme by default with dynamic color as a user setting.
+`Fidelity` and `Content` move tertiary away from the seed's hue.
 
 ### Content-based
 
-Color a contained area from a visible on-screen image (limit a screen to two scheme sources; never recolor semantic colors; decode a small thumbnail for extraction):
+Color a contained area from a visible on-screen image (keep error and status roles on the app scheme; decode a small thumbnail for extraction):
 
 ```kotlin
 val seed = remember(art) { art.themeColor(fallback = BrandColor) } // com.materialkolor.ktx, on an ImageBitmap
@@ -67,7 +80,7 @@ MaterialExpressiveTheme(colorScheme = scheme) {
 }
 ```
 
-Wrap the nested theme in `Surface(color = MaterialTheme.colorScheme.surface)` so `LocalContentColor` updates alongside `MaterialTheme.colorScheme`. MaterialKolor 5.x targets Kotlin 2.4; use 4.x if compiling on older Kotlin.
+Wrap the nested theme in `Surface(color = MaterialTheme.colorScheme.surface)` so `LocalContentColor` updates alongside `MaterialTheme.colorScheme`.
 
 ### Extra colors and contrast helper
 
@@ -76,7 +89,7 @@ Wrap the nested theme in `Surface(color = MaterialTheme.colorScheme.surface)` so
 data class ExtraColor(val color: Color, val onColor: Color, val container: Color, val onContainer: Color)
 
 @Composable
-fun rememberExtraColor(seed: Color, harmonize: Boolean = true): ExtraColor {
+fun rememberExtraColor(seed: Color, harmonize: Boolean = true): ExtraColor { // pass false for 3+ categories
     val scheme = MaterialTheme.colorScheme
     val source = if (harmonize) scheme.harmonizeWithPrimary(seed) else seed // com.materialkolor.ktx
     val generated = rememberDynamicColorScheme(
@@ -129,32 +142,29 @@ private val base = Typography()
 private val soft = arrayOf(FontVariation.Setting("SOFT", 100f), FontVariation.Setting("WONK", 1f))
 
 val AppTypography = base.copy(
-    // Set all Display, Headline, and Title Large styles plus their *Emphasized counterparts
-    // so internal component slots (such as large app bars using displaySmall) never fall back.
+    // Apply the brand face to all Display, Headline, and Title Large styles plus their *Emphasized counterparts
+    // so internal component slots (such as large app bars using displaySmall) match the direction.
     displayLarge = base.displayLarge.voice(R.font.fraunces, 600, *soft),
-    displayMedium = base.displayMedium.voice(R.font.fraunces, 600, *soft),
-    displaySmall = base.displaySmall.voice(R.font.fraunces, 600, *soft),
-    headlineLarge = base.headlineLarge.voice(R.font.fraunces, 600, *soft),
     headlineMedium = base.headlineMedium.voice(R.font.fraunces, 600, *soft),
-    headlineSmall = base.headlineSmall.voice(R.font.fraunces, 600, *soft),
     titleLarge = base.titleLarge.voice(R.font.fraunces, 600, *soft),
     // Title Medium/Small, Body, and Label: always Google Sans Flex at default axes.
     titleMedium = base.titleMedium.voice(R.font.google_sans_flex, 500),
     bodyLarge = base.bodyLarge.voice(R.font.google_sans_flex, 400),
-    bodyMedium = base.bodyMedium.voice(R.font.google_sans_flex, 400),
     labelLarge = base.labelLarge.voice(R.font.google_sans_flex, 500),
-    // ...remaining Title, Body, Label, and *Emphasized styles (one weight step heavier)
+    // ...remaining Display, Headline, Title, Body, Label, and *Emphasized styles (one weight step heavier)
 )
 
-@Composable
-fun numeralStyle(selected: Boolean) = MaterialTheme.typography.displayLarge
-    .voice(R.font.google_sans_flex, if (selected) 800 else 300, FontVariation.width(35f))
+private val NumeralSelectedStyle = base.displayLarge
+    .voice(R.font.google_sans_flex, 800, FontVariation.width(35f))
     .copy(fontFeatureSettings = "tnum")
-
-@Composable
-fun dataStyle() = MaterialTheme.typography.bodyMedium
+private val NumeralIdleStyle = base.displayLarge
+    .voice(R.font.google_sans_flex, 300, FontVariation.width(35f))
+    .copy(fontFeatureSettings = "tnum")
+val DataStyle = base.bodyMedium
     .voice(R.font.google_sans_code, 500)
     .copy(fontFeatureSettings = "tnum")
+
+fun numeralStyle(selected: Boolean) = if (selected) NumeralSelectedStyle else NumeralIdleStyle
 ```
 
 ## Shape morphing
@@ -183,12 +193,6 @@ fun MorphingBadge(done: Boolean, modifier: Modifier = Modifier) {
 ## Motion helpers
 
 ```kotlin
-val scale by animateFloatAsState(if (pressed) 0.94f else 1f, MaterialTheme.motionScheme.fastSpatialSpec())
-val tint by animateColorAsState(
-    if (selected) colors.primary else colors.surfaceContainerHigh,
-    MaterialTheme.motionScheme.defaultEffectsSpec(),
-)
-
 object ReducedMotionScheme : MotionScheme {
     override fun <T> defaultSpatialSpec(): FiniteAnimationSpec<T> = snap()
     override fun <T> fastSpatialSpec(): FiniteAnimationSpec<T> = snap()
@@ -199,11 +203,11 @@ object ReducedMotionScheme : MotionScheme {
 }
 ```
 
-Custom brand motion schemes override the same six specs with `spring(dampingRatio, stiffness)` (`Spring.DampingRatioNoBouncy` on effects).
+Custom brand motion schemes override the same six specs with `spring(dampingRatio, stiffness)` (`Spring.DampingRatioNoBouncy` on effects). Use `Text(..., color = { ... })` (`ColorProducer`) for draw-phase animated text colors.
 
 ## Icons
 
-Use Material Symbols in one style (outlined, rounded, or sharp) app-wide:
+To bundle Material Symbols drawables in production:
 
 1. Download Android vector drawable XMLs from [fonts.google.com/icons](https://fonts.google.com/icons) (Fill 0 default, Fill 1 selected).
 2. Remove `android:tint="?attr/colorControlNormal"` from `<vector>` (keeping `>`) so Compose `Icon` applies color.

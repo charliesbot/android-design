@@ -62,6 +62,20 @@ class ComposeSignaturesTest(unittest.TestCase):
                 continue
             self.assertIn(f"MaterialShapes.{shape}", inventory)
 
+        tokens_path = ROOT / "plugin/skills/android-design/references/tokens.md"
+        tokens_shapes_line = next(
+            line for line in tokens_path.read_text(encoding="utf-8").splitlines()
+            if line.startswith("`MaterialShapes` provides ")
+        )
+        tokens_shapes = [
+            s for s in re.findall(r"`([A-Z]\w+)`", tokens_shapes_line)
+            if s not in ("MaterialShapes", "RoundedPolygon")
+        ]
+        expected_shapes = sorted(
+            name.split(".", 1)[1] for name in inventory if name.startswith("MaterialShapes.")
+        )
+        self.assertEqual(sorted(tokens_shapes), expected_shapes)
+
     def test_verify_aar_specs_validates_wear_classes_and_symbols(self):
         with tempfile.TemporaryDirectory() as td:
             gradle_files = Path(td)

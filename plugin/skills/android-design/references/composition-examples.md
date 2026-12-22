@@ -1,6 +1,6 @@
 # Composition Examples and Shipped Patterns
 
-Use these only after choosing your composition when a pattern serves the screen's direction.
+Reference patterns and a four-screen emphasis walkthrough for calibrating **emphasis budget** after picking a direction.
 
 ## Patterns from shipped Expressive apps
 
